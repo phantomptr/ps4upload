@@ -193,6 +193,15 @@ pub struct Item {
 }
 
 impl Item {
+    /// The PS4's install of an earlier run is not this run's. One the PS4 has in hand (`attach`)
+    /// is, and an upload goes on with the transfer it had.
+    fn forget_install(&mut self) {
+        if self.kind == Kind::Install && !self.attach {
+            self.job = None;
+            self.phase = None;
+        }
+    }
+
     /// Whether an upload that ended with `code` waits for its PS4 to answer again.
     fn comes_back(&mut self, code: Option<&str>) -> bool {
         if self.kind == Kind::Install || !code.is_some_and(crate::transfers::went_away) {
@@ -849,6 +858,9 @@ impl Queue {
         i.code = None;
         i.ps4_code = None;
         i.runs += 1;
+        // The next thing written to disk says that it runs. With an earlier run's install still
+        // named there, an engine that stops now would follow that one after its restart.
+        i.forget_install();
         Step::Run(head)
     }
 
@@ -2130,6 +2142,10 @@ pub async fn resume(
                         "this archive's password was not kept over a restart: add it again",
                     );
                 }
+                // One that ended starts anew. A paused one that the PS4 still has in hand from
+                // before a restart is followed, as it was going to be.
+                i.attach &= i.status == Status::Paused;
+                i.forget_install();
                 i.status = Status::Queued;
                 i.error = None;
                 i.code = None;
@@ -2476,6 +2492,55 @@ mod tests {
             assert_eq!(book.items[0].attach, want == Status::Queued);
             assert_eq!(book.items[0].job.as_deref(), Some("7"));
         }
+    }
+
+    /// An install that failed runs again, and the engine stops before the PS4 has it: the earlier
+    /// run's install is not taken for this one's after the restart.
+    #[tokio::test]
+    async fn an_install_run_again_forgets_the_one_before() {
+        let q = Arc::new(Queue::quick());
+        let had = |id: &str, status, attach| Item {
+            kind: Kind::Install,
+            job: Some("7".into()),
+            phase: Some("installing".into()),
+            attach,
+            ..item(id, id, status)
+        };
+        // Nothing drives the line: what it does is asked step by step.
+        for id in ["again", "waits", "ended", "held"] {
+            q.book().drivers.insert(id.into());
+        }
+        q.book().items = vec![
+            had("again", Status::Queued, false),
+            had("waits", Status::Queued, true),
+            had("ended", Status::Interrupted, true),
+            had("held", Status::Paused, true),
+        ];
+        let of = |id: &str| {
+            let book = q.book();
+            let i = &book.items[book.find(id).unwrap()];
+            (i.status, i.job.clone(), i.phase.clone(), i.attach)
+        };
+        let in_hand = (Some("7".to_string()), Some("installing".to_string()), true);
+        for id in ["again", "waits"] {
+            assert!(matches!(q.next_step(id).await, Step::Run(_)));
+        }
+        assert_eq!(of("again"), (Status::Running, None, None, false));
+        let (job, phase, attach) = in_hand.clone();
+        assert_eq!(of("waits"), (Status::Running, job, phase, attach));
+        after_restart(&mut q.book());
+        assert_eq!(of("again").0, Status::Interrupted);
+        assert_eq!(of("waits").0, Status::Queued);
+        // Resume: what ended starts anew, what was paused before it was followed is followed.
+        let mut st = crate::tests::state(None);
+        st.queue = q.clone();
+        for id in ["ended", "held"] {
+            let r = resume(State(st.clone()), UrlPath(id.into()), Bytes::new()).await;
+            assert_eq!(r.status(), StatusCode::OK);
+        }
+        assert_eq!(of("ended"), (Status::Queued, None, None, false));
+        let (job, phase, attach) = in_hand;
+        assert_eq!(of("held"), (Status::Queued, job, phase, attach));
     }
 
     #[test]
