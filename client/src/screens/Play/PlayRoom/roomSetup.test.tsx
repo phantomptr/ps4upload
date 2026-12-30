@@ -90,7 +90,7 @@ describe("Share your screen with a friend: one screen", () => {
     expect(main(out)).toEqual(["pt-start-invite"]);
     expect(out).toContain("Start and get the link");
     expect(out).toContain("2 players · Private");
-    expect(out).toContain("Only people with your link can ask to join. Someone new gets in only when you press Let in.");
+    expect(out).toContain("Only people with your link, and people you&#x27;ve played with, can ask to join. Someone new gets in only when you press Let in.");
     expect(out).not.toContain('data-testid="room-create"');
     expect(out).toContain('data-testid="room-setup-change"');
     expect(view({ startOpen: true })).toContain('data-testid="room-create"');
