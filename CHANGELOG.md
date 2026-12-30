@@ -6,6 +6,15 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Hide or pin Play and Rooms** in the sidebar, like every other screen. **Edit** beside **Pinned** shows arrows to
+  change the order.
+- **New here?** While no PS4 is added, Home and Add a PS4 link to the first steps: from the network to your first
+  game and save backups.
+- **A short break when a job starts no longer fails it.** If the PS4 answered a moment ago, the app waits up to 10
+  seconds for it. Not tested on a PS4 yet.
+- **A slow install says why, where that is certain:** reading the package on this computer holds it back, or the
+  connection runs at the limit of 100 Mbit, which is most often the cable. Not tested on a PS4 yet.
+- **Help pages:** PS4Upload on a NAS, step by step, and how to build it yourself on Windows, macOS and Linux.
 - **GoldHEN: "The ELF loader was sent, but port 9021 stays closed".** Two people reported this on firmware the
   ELF loader knows: GoldHEN took the file and never started it. One of them found the cause: with GoldHEN
   2.4b18.7 it never started, and after updating to 2.4b18.10 it did. The message now says so. And when port 9021
