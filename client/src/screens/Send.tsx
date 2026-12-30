@@ -6,7 +6,7 @@ import { EngineError, cancelInstall, getVolumes, listGames, moveQueueItem, pause
 import { BatchReview } from "../components/BatchReview";
 import { BrowseEngine } from "../components/BrowseEngine";
 import { Button, ErrorCard, RateFigures, Spinner } from "../components";
-import { BrowserPick } from "../components/BrowserPick";
+import { BrowserPickButtons, useBrowserPick, usePageDrop, type BrowserPicker } from "../components/BrowserPick";
 import { InstallStageRail } from "../components/InstallStageRail";
 import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ArchiveDialog, startArchiveUpload, type ArchiveAsk } from "../components/ArchiveDialog";
@@ -96,13 +96,31 @@ type Notice = UploadSaid;
 export default function Send() {
   const tr = useTr();
   const ps4 = useSelectedConsole();
+  // In a browser. Held here, not per PS4: sending to the engine can take hours, and goes on when
+  // another PS4 is picked meanwhile.
+  const page = useRef<HTMLDivElement>(null);
+  const [arrived, setArrived] = useState<Arrived[]>([]);
+  const picker = useBrowserPick({
+    folder: true,
+    keepWhole: true,
+    onStaged: (paths, part) => setArrived((prev) => [...prev, { paths, part }]),
+  });
+  const dropOver = usePageDrop(page, picker, !isDesktopApp() && !!ps4);
   return (
-    <div className="app-page flex flex-col gap-4">
+    <div ref={page} className="app-page flex flex-col gap-4">
       <PageHeader title={tr("nav_install")} description={tr("install_intro")} />
       {ps4 ? (
         <>
           <ConsoleLine name={ps4.name} addr={ps4.addr} />
-          <SendView key={ps4.addr} addr={ps4.addr} name={ps4.name} />
+          <SendView
+            key={ps4.addr}
+            addr={ps4.addr}
+            name={ps4.name}
+            picker={picker}
+            dropOver={dropOver}
+            arrived={arrived}
+            onTaken={(taken) => setArrived((prev) => prev.filter((a) => !taken.includes(a)))}
+          />
         </>
       ) : (
         <NeedConsole />
@@ -111,7 +129,29 @@ export default function Send() {
   );
 }
 
-function SendView({ addr, name }: { addr: string; name?: string }) {
+/** What a browser sent to the engine, on its way to the list. */
+interface Arrived {
+  paths: string[];
+  /** The rest did not get there. */
+  part: boolean;
+}
+
+function SendView({
+  addr,
+  name,
+  picker,
+  dropOver,
+  arrived,
+  onTaken,
+}: {
+  addr: string;
+  name?: string;
+  picker: BrowserPicker;
+  /** Files are being dragged over the page in a browser. */
+  dropOver: boolean;
+  arrived: Arrived[];
+  onTaken: (taken: Arrived[]) => void;
+}) {
   const tr = useTr();
   const desktop = isDesktopApp();
   const everyItem = useInstallQueue((s) => s.items);
@@ -125,7 +165,8 @@ function SendView({ addr, name }: { addr: string; name?: string }) {
   const installOver = useInstallQueue((s) => s.installOver);
   const refresh = useInstallQueue((s) => s.refresh);
   const listError = useInstallQueue((s) => s.error);
-  const [dragOver, setDragOver] = useState(false);
+  const [windowOver, setDragOver] = useState(false);
+  const dragOver = windowOver || dropOver;
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<InstallItem | null>(null);
   /** The package on this computer whose details are open. */
@@ -149,19 +190,30 @@ function SendView({ addr, name }: { addr: string; name?: string }) {
   }, [batch]);
 
   /** From this computer. Several at once (or more for the list that is open) are reviewed first;
-   *  one package goes to the install checks, one of anything else is uploaded. */
-  const addLocal = useCallback((paths: string[]) => {
-    if (paths.length > 1 || (paths.length > 0 && batchRef.current.length > 0)) {
+   *  one package goes to the install checks, one of anything else is uploaded. `review`: on the
+   *  list whatever it is. */
+  const addLocal = useCallback((paths: string[], review = false) => {
+    if (paths.length > 1 || (paths.length > 0 && (review || batchRef.current.length > 0))) {
       setNotice(null);
       setBatch((rows) => addRows(rows, paths));
       return;
     }
     const pkgs = paths.filter(isInstallPath);
     const others = paths.filter((p) => !isInstallPath(p));
-    if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs]);
+    if (pkgs.length > 0) setPending((prev) => [...(prev ?? []), ...pkgs.filter((p) => !(prev ?? []).includes(p))]);
     if (others.length > 0) setToUpload((prev) => [...prev, ...others.filter((p) => !prev.includes(p))]);
     if (paths.length > 0) setNotice(null);
   }, []);
+
+  // From a browser. Where not all of it arrived, the list says what did.
+  useEffect(() => {
+    if (arrived.length === 0) return;
+    addLocal(
+      arrived.flatMap((a) => a.paths),
+      arrived.some((a) => a.part),
+    );
+    onTaken(arrived);
+  }, [arrived, addLocal, onTaken]);
 
   const upload = async (dest: string) => {
     const sources = toUpload;
@@ -273,7 +325,7 @@ function SendView({ addr, name }: { addr: string; name?: string }) {
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] text-[var(--color-accent-bright)] shadow-[var(--edge-highlight),var(--shadow-1)]">
               <Upload size={18} aria-hidden />
             </span>
-            <h2 className="text-start text-base font-semibold sm:text-lg">{tr(desktop ? "install_drop_title" : "install_add_title")}</h2>
+            <h2 className="text-start text-base font-semibold sm:text-lg">{tr("install_drop_title")}</h2>
           </div>
           {desktop ? (
             <>
@@ -295,7 +347,7 @@ function SendView({ addr, name }: { addr: string; name?: string }) {
             </>
           ) : (
             <>
-              <BrowserPick folder onStaged={(st) => addLocal(st.root ? [st.root] : st.paths)} />
+              <BrowserPickButtons picker={picker} folder hint={tr("browser_pick_hint_drop")} />
               <details className="w-full max-w-2xl text-start">
                 <summary className="cursor-pointer text-xs text-[var(--color-muted)]">{tr("browser_pick_by_path")}</summary>
                 <div className="mt-2">
@@ -321,7 +373,8 @@ function SendView({ addr, name }: { addr: string; name?: string }) {
           folder={batchDest.trim().startsWith("/") ? normalize(batchDest.trim()) : null}
           destination={<DestField addr={addr} value={batchDest} onChange={setBatchDest} />}
           onRows={(rows) => {
-            for (const r of batch) if (!rows.some((x) => x.path === r.path)) releaseCopy(r.path);
+            const left = new Set(rows.map((r) => r.path));
+            for (const r of batch) if (!left.has(r.path)) releaseCopy(r.path);
             setBatch(rows);
           }}
           onStart={(plan) => void startBatch(plan)}

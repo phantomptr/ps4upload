@@ -123,8 +123,8 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
             <p className="text-sm text-[var(--color-muted)]">{tr("payloads_web_hint")}</p>
             <BrowserPick
               accept=".elf,.bin,.ELF,.BIN"
-              onStaged={(st) => {
-                const path = droppedPayload(st.paths);
+              onStaged={(paths) => {
+                const path = droppedPayload(paths);
                 if (path) void send(path, true);
                 else setNotice({ ok: false, text: tr("payloads_drop_wrong") });
               }}

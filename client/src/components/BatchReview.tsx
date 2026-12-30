@@ -11,7 +11,9 @@ import {
   batchPlan,
   choicesFor,
   comesWithFirstVolume,
+  drawnRows,
   kindOf,
+  ROWS_STEP,
   sameNames,
   type BatchPlan,
   type BatchRow,
@@ -60,6 +62,8 @@ export function BatchReview({
   const goesUp = plan.upload.length + plan.unpack.length;
   const same = sameNames(plan.upload);
   const found = useLocalEntries(rows);
+  const [shown, setShown] = useState(ROWS_STEP);
+  const drawn = drawnRows(rows, shown, same);
 
   // What the folder holds already, so a row can say so before anything starts.
   const [here, setHere] = useState<{ folder: string; names: ReadonlyMap<string, FsEntry["kind"]> } | null>(null);
@@ -96,7 +100,7 @@ export function BatchReview({
           </Button>
         </header>
         <ul className="divide-y divide-[var(--color-border)]">
-          {rows.map((r) => {
+          {drawn.map((r) => {
             const name = localBaseName(r.path);
             const entry = found.get(r.path);
             const choices = choicesFor(r.path);
@@ -178,6 +182,13 @@ export function BatchReview({
             );
           })}
         </ul>
+        {drawn.length < rows.length && (
+          <div className="border-t border-[var(--color-border)] px-4 py-2 text-center">
+            <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + ROWS_STEP)} data-testid="batch-show-more">
+              {tr("batch_show_more", { count: rows.length - drawn.length })}
+            </Button>
+          </div>
+        )}
       </div>
 
       {goesUp > 0 && <div className="surface-panel p-4">{destination}</div>}

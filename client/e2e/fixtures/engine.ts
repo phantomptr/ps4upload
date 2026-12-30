@@ -297,6 +297,11 @@ export async function mockEngine(
   return asked;
 }
 
+/** The files a browser's upload request carries; none for the one that only says their size. */
+export function stagedNames(req: Request): string[] {
+  return [...(req.postDataBuffer()?.toString("latin1") ?? "").matchAll(/filename="([^"]*)"/g)].map((m) => m[1]);
+}
+
 /** Before the page loads: `TEST_PS4` is the saved, selected PS4. */
 export async function seedConsole(page: Page): Promise<void> {
   await page.addInitScript((ps4) => {
