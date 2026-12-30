@@ -139,25 +139,41 @@ impl Store {
         let key = load_or_create_key(&dir.join("sources.key"))?;
         let path = dir.join("sources.json");
         let mut state = Vec::new();
+        let mut cleaned = 0;
         if path.exists() {
             let bytes = std::fs::read(&path)
                 .map_err(|e| anyhow::anyhow!(describe("saved sources", &path, &e)))?;
             for st in parse_or_set_aside(&path, &bytes)?.connections {
                 // A secret that no longer decrypts (key replaced) is dropped, not guessed at:
                 // the user re-enters it, and the connection itself survives.
-                let secret = st
+                let mut conn = st.conn;
+                let mut secret = st
                     .secret
                     .as_deref()
                     .and_then(|blob| decrypt(&key, blob))
                     .unwrap_or(Secret::None);
-                state.push((st.conn, secret));
+                cleaned += usize::from(super::typed_host::clean_saved(&mut conn, &mut secret));
+                state.push((conn, secret));
             }
         }
-        Ok(Self {
+        let store = Self {
             dir: dir.to_path_buf(),
             key,
             state: Mutex::new(state),
-        })
+        };
+        if cleaned > 0 {
+            let written = store.save(&store.lock());
+            ps4upload_core::clog!(
+                Info,
+                "sources",
+                "saved sources: a sign-in typed into Server of {cleaned} moved to its own fields{}",
+                match written {
+                    Ok(()) => String::new(),
+                    Err(e) => format!(" (not written to the file yet: {e})"),
+                }
+            );
+        }
+        Ok(store)
     }
 
     pub fn list(&self) -> Vec<ConnectionView> {
@@ -192,10 +208,8 @@ impl Store {
             .ok_or_else(|| anyhow::anyhow!("no connection {id}"))?;
         conn.id = id.to_string();
         // A changed server or protocol invalidates the accepted host key.
-        let moved = slot.0.host != conn.host
-            || slot.0.port != conn.port
-            || slot.0.protocol != conn.protocol;
         let other_machine = !same_machine(&slot.0, &conn);
+        let moved = other_machine || slot.0.port != conn.port;
         if moved {
             conn.host_key = None;
         } else if conn.host_key.is_none() {
@@ -273,9 +287,11 @@ impl Store {
 }
 
 /// Whether a password saved for `saved` may be sent to `conn`. It belongs to that machine and must
-/// not go to a different one; a port fix or a host spelt in another case is still the same machine.
+/// not go to a different one; a port fix or a host spelt in another case, or once with its port or
+/// folder and once without, is still the same machine.
 pub(crate) fn same_machine(saved: &Connection, conn: &Connection) -> bool {
-    saved.host.trim().eq_ignore_ascii_case(conn.host.trim()) && saved.protocol == conn.protocol
+    let name = |c: &Connection| super::typed_host::server_name(&c.protocol, &c.host);
+    saved.protocol == conn.protocol && name(saved) == name(conn)
 }
 
 fn view(c: &Connection, s: &Secret) -> ConnectionView {
@@ -507,6 +523,37 @@ mod tests {
         assert_eq!(s.list()[0].conn.name, "Home NAS");
         s.update(&c.id, c.clone(), Some(Secret::None)).unwrap();
         assert!(!s.list()[0].has_secret);
+    }
+
+    /// Before 14.0.21 a sign-in typed into Server was kept there, readable: in the file, in the
+    /// list and in bug reports.
+    #[test]
+    fn a_sign_in_saved_in_server_moves_to_its_own_fields_when_the_file_is_read() {
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        let mut bare = conn("Bare", Protocol::Sftp);
+        bare.host = "sftp://me:hunter2@nas/x".into();
+        bare.user = String::new();
+        let bare = s.add(bare, Secret::None).unwrap().conn.id;
+        let mut both = conn("Both", Protocol::Ftp);
+        both.host = "old:hunter3@nas".into();
+        let both = s.add(both, pw("mine")).unwrap().conn.id;
+        assert!(std::fs::read_to_string(dir.join("sources.json"))
+            .unwrap()
+            .contains("hunter2"));
+
+        let read = Store::open(&dir).unwrap();
+        let raw = std::fs::read_to_string(dir.join("sources.json")).unwrap();
+        assert!(!raw.contains("hunter"), "{raw}");
+        for s in [read, Store::open(&dir).unwrap()] {
+            let (c, secret) = s.get(&bare).unwrap();
+            assert_eq!((c.host.as_str(), c.user.as_str()), ("nas", "me"));
+            assert_eq!((c.start_path.as_str(), secret), ("/x", pw("hunter2")));
+            // Its own user and password stay.
+            let (c, secret) = s.get(&both).unwrap();
+            assert_eq!((c.host.as_str(), c.user.as_str()), ("nas", "me"));
+            assert_eq!(secret, pw("mine"));
+        }
     }
 
     #[test]

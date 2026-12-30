@@ -65,8 +65,15 @@ fn err(code: StatusCode, msg: impl Into<String>) -> Response {
 
 /// Validate the form and split it into the connection and its secret. A connection with no
 /// user is a guest/anonymous one and never keeps a secret.
-fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<Response>> {
-    let c = body.source;
+fn parse_body(mut body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<Response>> {
+    let mut c = body.source;
+    // `me:password@nas`: the server is listed, logged and in bug reports, so a sign-in never
+    // stays in it.
+    let (typed, sign_in) = super::typed_host::without_sign_in(&c.host);
+    c.host = typed;
+    if let Some(s) = sign_in.filter(|_| c.protocol != Protocol::Nfs) {
+        super::typed_host::fill_in(s, &mut c.user, &mut body.password);
+    }
     if c.name.trim().is_empty() || c.host.trim().is_empty() {
         return Err(Box::new(err(
             StatusCode::BAD_REQUEST,
@@ -85,13 +92,18 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
         (host, share)
     } else if c.protocol == Protocol::Nfs {
         // `nas:/volume1/games`, as a mount command spells it: the export goes in its place.
-        match c.host.trim().split_once(":/") {
-            Some((host, export)) if c.share.trim().is_empty() => {
-                (host.to_string(), export.to_string())
-            }
-            Some((host, _)) => (host.to_string(), c.share.clone()),
-            None => (c.host.trim().to_string(), c.share.clone()),
-        }
+        let t = super::typed_host::parse(&c.host);
+        let export = if c.share.trim().is_empty() {
+            t.path
+        } else {
+            c.share.clone()
+        };
+        let host = t.host.trim_end_matches(':').to_string();
+        // Its port, back in its place for what follows.
+        (
+            t.port.map_or(host.clone(), |p| format!("{host}:{p}")),
+            export,
+        )
     } else {
         (c.host.trim().to_string(), c.share.clone())
     };
@@ -106,8 +118,11 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
                 None => c.protocol.clone(),
             };
             (t.host, t.port, t.path, protocol)
-        } else {
+        } else if c.protocol == Protocol::Smb {
             (host, None, String::new(), c.protocol.clone())
+        } else {
+            let t = super::typed_host::parse(&host);
+            (t.host, t.port, t.path, c.protocol.clone())
         };
     if host.is_empty() {
         return Err(Box::new(err(
@@ -832,6 +847,50 @@ mod tests {
         assert_eq!((c.host.as_str(), c.port), ("fe80::1", 5006));
         // Only an address's scheme is no address.
         assert!(parse_body(webdav_form("https://", None, "")).is_err());
+    }
+
+    #[test]
+    fn a_sign_in_typed_into_server_goes_into_its_own_fields() {
+        let parsed = |protocol: Protocol, host: &str, user: &str, password: Option<&str>| {
+            let mut body = smb_form(host, "", "");
+            body.source.protocol = protocol;
+            body.source.user = user.into();
+            body.password = password.map(str::to_string);
+            parse_body(body).map_err(|_| "refused").unwrap()
+        };
+        let pw = |p: &str| Some(Secret::Password { password: p.into() });
+        for (protocol, host) in [
+            (Protocol::Sftp, "sftp://me:pw@nas/x"),
+            (Protocol::Ftp, "ftp://me:pw@nas/x"),
+            (Protocol::Ftps, "me:pw@nas"),
+            (Protocol::Smb, "smb://me:pw@nas/x"),
+            (Protocol::Webdavs, "https://me:pw@nas/x"),
+        ] {
+            let (c, secret) = parsed(protocol.clone(), host, "", None);
+            assert_eq!(c.host, "nas", "{host}");
+            assert_eq!(c.user, "me", "{host}");
+            assert_eq!(secret, pw("pw"), "{host}");
+            assert!(!serde_json::to_string(&c).unwrap().contains("pw"));
+            // What the form says itself wins.
+            let (c, secret) = parsed(protocol, host, "you", Some("mine"));
+            assert_eq!((c.host.as_str(), c.user.as_str()), ("nas", "you"));
+            assert_eq!(secret, pw("mine"), "{host}");
+        }
+        // The folder and the port of an address go where they belong.
+        let (c, _) = parsed(Protocol::Sftp, "sftp://nas:2222/srv/games", "me", None);
+        assert_eq!((c.host.as_str(), c.port), ("nas", 2222));
+        assert_eq!(c.start_path, "/srv/games");
+        // NFS has no passwords, and its user is a number.
+        for (host, export, port) in [
+            ("nas:/volume1/games", "volume1/games", 2049),
+            ("me:pw@nas:/volume1", "volume1", 2049),
+            ("nfs://nas:2050/volume1", "volume1", 2050),
+        ] {
+            let (c, secret) = parsed(Protocol::Nfs, host, "", None);
+            assert_eq!((c.host.as_str(), c.port), ("nas", port), "{host}");
+            assert_eq!((c.share.as_str(), c.user.as_str()), (export, ""), "{host}");
+            assert_eq!(secret, Some(Secret::None));
+        }
     }
 
     #[test]

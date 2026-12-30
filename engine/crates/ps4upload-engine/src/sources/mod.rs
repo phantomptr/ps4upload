@@ -30,6 +30,7 @@ pub mod sftp_fs;
 pub mod smb_fs;
 pub mod store;
 pub mod stream;
+pub(crate) mod typed_host;
 pub mod webdav_fs;
 
 #[cfg(test)]
