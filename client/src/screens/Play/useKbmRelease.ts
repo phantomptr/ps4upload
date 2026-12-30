@@ -108,6 +108,7 @@ export function useKbmRelease({
     if (reason !== "first") {
       const now = performance.now();
       if (now - lastAttempt.current < HINT_COOLDOWN_MS) return;
+      if (reason === "attempt" && !useKbmStore.getState().takeAttemptHint()) return;
       lastAttempt.current = now;
     }
     setHint((h) => ({ reason, n: (h?.n ?? 0) + 1 }));
@@ -262,6 +263,7 @@ export function useKbmRelease({
         e.preventDefault();
         e.stopPropagation();
         // The chord's modifiers went to the PS4 as they happened: release lets go of them.
+        useKbmStore.getState().markReleaseKnown();
         release();
         return true;
       }

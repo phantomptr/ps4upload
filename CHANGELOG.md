@@ -6,6 +6,45 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Web page: drop files and whole folders anywhere on Upload & Install.** Drop files, folders or a mix, or choose
+  a folder; subfolders are kept. If the computer running the engine doesn't have enough space, you are told before
+  anything is copied. If a file fails or you press Cancel, what arrived whole stays on the list and a half-copied
+  folder is removed. Empty folders are left out. Tried in Chromium; not in Firefox, Safari or on a phone yet.
+- **PlayStation Portal: the on-screen controller also goes away after an update.** Older versions could save it as
+  on, and that setting stayed. It is now dropped once on a Portal. If you switch it on again, it stays on. A
+  PS5Upload user found this on a real Portal. We haven't tried the fix on one.
+- **PlayStation Portal: no more "Connect a controller" in a friend's room.** The Portal has its own.
+- **Cancelling a copy or move on the PS4 says "stopped" again.** The app said that the helper was restarted and that
+  nobody knows how it ended. AI agents now get "cancelled" too. A cancelled delete is no longer called failed.
+- **A copy or move cancelled in its last moment says how it really ended.** It could count as cancelled although
+  everything was already in its place. Needs the new helper. Not tested on a real PS4 yet.
+- **Play Together: no more leftover "wants to join" notice on the TV when you answer in the app.** It can't be taken
+  back there, so it now comes only when nobody has answered for 5 seconds.
+- **Play Together: the page's PS button goes away once your controller's own PS button works there.** Many devices
+  keep that button for themselves, so the page finds out when you press it.
+- **Playing nearby says what to do on a guest Wi-Fi:** devices often can't find each other there, but the room code
+  and the link work.
+- **Payload downloads work where github.com can't be reached.** When it doesn't answer for 8 seconds, the file comes
+  from GitHub's other address. This also helps the offline sign-in, which fetches its tool this way.
+- **Remote Play with keyboard and mouse: the computer's cursor stays away after Esc in full screen.** It came up over
+  the game's own menu. The next key or click gives the game the mouse again. Not tried on a real Windows PC yet.
+- **Remote Play: the "press Ctrl+Alt" card no longer comes up in the middle of a game.** Quick camera turns looked like
+  someone who wants the mouse back. Now it comes twice at most, and never again once you know the shortcut.
+- **Bug reports now show why a cheat could not be switched,** and how much of the game a switched one changed.
+- **Save backups survive a short break of the connection.** One dropped connection ended the whole automatic backup,
+  and the other games then said "a game is open" when none was. Now each file is tried again for up to 30 seconds,
+  and the reason shown is the right one. The backup of the whole PS4 does the same.
+- **A download from the PS4 no longer stops at its very end** when the connection breaks just then.
+- **After a reconnect the PS4 no longer reads a large unfinished file again from the start.** Needs the new helper. Not
+  tested on a real PS4 yet.
+- **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
+- **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
+  "done" could still damage it.
+- **Bug Report: "Where reports go" is easy to read on small wide screens.** The buttons go below the text when there
+  isn't enough room.
+
+## 14.0.18
+
 - **A running automatic save backup shows among the running tasks,** with its progress and a Stop. Before, the
   app said nothing about it until it was over, so with Docker you could restart in the middle of one.
 - **Esc in full screen reaches the game, and the mouse stays with it.** With the mouse captured, the first Esc

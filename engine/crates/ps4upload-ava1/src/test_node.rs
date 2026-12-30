@@ -32,6 +32,8 @@ pub const NODE_NAME: &str = "test-ps4";
 pub const NODE_VERSION: &str = "0.1.0-test";
 /// A delete of a path ending in this name runs until it is cancelled (for the jobs tests).
 pub const SLOW_DELETE: &str = "slow";
+/// A copy to a path with this name stays running until it is cancelled.
+pub const SLOW_COPY: &str = "slow-copy";
 
 #[derive(Clone, Debug)]
 struct FakeJob {
@@ -41,6 +43,8 @@ struct FakeJob {
     cause: Option<String>,
     /// The operation's answer (`Status.result`).
     result: Option<Vec<u8>>,
+    /// A copy or move: the helper forgets a cancelled one.
+    copy: bool,
 }
 
 /// A stand-in user's account keys: (account id, NP/env, login_flag).
@@ -153,6 +157,7 @@ fn extract_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcRep
         files: 0,
         cause: None,
         result: None,
+        copy: false,
     };
     let result = (|| -> Result<u32, String> {
         let zl = local(root, zp).ok_or("zip_path_not_allowed")?;
@@ -215,6 +220,7 @@ fn snapshot_job(r: &gen::JobRun, root: &Path, state: &Mutex<NodeState>) -> RpcRe
         files: 0,
         cause: None,
         result: None,
+        copy: false,
     };
     let mut st = state.lock().unwrap();
     let mut answer = |files: u64, ts: i64, failed: u64| {
@@ -279,8 +285,11 @@ fn handle_files(
                 files: 1,
                 cause: None,
                 result: None,
+                copy: true,
             };
-            if to.exists() && q.flags & gen::JF_OVERWRITE == 0 {
+            if to.file_name().is_some_and(|n| n == SLOW_COPY) {
+                job.state = 0;
+            } else if to.exists() && q.flags & gen::JF_OVERWRITE == 0 {
                 job.state = 2;
                 job.cause = Some("exists".into());
             } else if let Err(e) = copy_tree(&from, &to) {
@@ -1283,6 +1292,7 @@ fn handle(
                 files: 0,
                 cause: None,
                 result: None,
+                copy: false,
             };
             match local(root, &path)
                 .filter(|_| (!protected(&path) || whole_delete_ok(&path)) && path != "/data")
@@ -1343,7 +1353,10 @@ fn handle(
                 return err(gen::ERR_UNKNOWN_JOB, "unknown job");
             };
             if method == gen::METHOD_JOB_CANCEL {
-                if j.state == 0 {
+                if j.copy {
+                    // One that is over stays as it is.
+                    st.jobs.retain(|j| j.id != r.job_id || j.state != 0);
+                } else if j.state == 0 {
                     j.state = 2;
                     j.cause = Some("cancelled".into());
                 }
@@ -1522,6 +1535,11 @@ impl TestNode {
         self.state.lock().unwrap().minion.clone()
     }
 
+    /// The jobs that are over are listed no more, as some time after their end.
+    pub fn forget_jobs(&self) {
+        self.state.lock().unwrap().jobs.retain(|j| j.state == 0);
+    }
+
     /// The next `times` calls of `method` are refused with `code`.
     pub fn refuse(&self, method: u16, times: usize, code: u16) {
         let mut st = self.state.lock().unwrap();
@@ -1539,6 +1557,7 @@ impl TestNode {
             files: 1,
             cause: None,
             result: None,
+            copy: false,
         });
         id
     }

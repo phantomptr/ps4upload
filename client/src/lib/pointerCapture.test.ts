@@ -7,8 +7,10 @@ import {
   captureDelta,
   captureState,
   isCaptured,
+  onBrowserUnlock,
   releaseCapture,
   requestCapture,
+  showCursorAgain,
   subscribeCapture,
 } from "./pointerCapture";
 
@@ -231,6 +233,39 @@ describe("pointer capture", () => {
     expect(captureState()).toMatchObject({ kind: "none", failed: true, engaged: el });
     releaseCapture();
     expect(captureState().engaged).toBeNull();
+  });
+});
+
+describe("a lock the web view ends on Esc, for a picture that keeps the keyboard", () => {
+  it("this computer's cursor stays hidden until the mouse is back, given back or not wanted any more", () => {
+    setup(false);
+    const el = stage("never");
+    const off = onBrowserUnlock(() => true);
+    requestCapture(el);
+    grantLock(el);
+    expect(el.style.cursor).toBe("");
+    const esc = () => doc.exitPointerLock();
+    esc();
+    expect(captureState()).toMatchObject({ kind: "none", engaged: el });
+    expect(el.style.cursor).toBe("none");
+    // The next key has the mouse again.
+    requestCapture(el);
+    grantLock(el);
+    expect(el.style.cursor).toBe("");
+    esc();
+    releaseCapture("release_keys");
+    expect(el.style.cursor).toBe("");
+    requestCapture(el);
+    grantLock(el);
+    esc();
+    showCursorAgain(); // full screen was left, or the window
+    expect(el.style.cursor).toBe("");
+    off();
+    // A picture that does not keep the keyboard: the cursor shows at once.
+    requestCapture(el);
+    grantLock(el);
+    esc();
+    expect(el.style.cursor).toBe("");
   });
 });
 

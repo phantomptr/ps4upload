@@ -494,7 +494,12 @@ pub(crate) async fn zip_folder(
                 return Err(format!("{from} changed while it was copied"));
             }
         }
-        z.finish().map_err(|e| e.to_string())?;
+        let out = z.finish().map_err(|e| e.to_string())?;
+        // On the disk before it has its name: older backups are deleted once this one is there.
+        tokio::task::spawn_blocking(move || ps4upload_fpkg::durable::sync_all(&out))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| format!("{}: {e}", part.display()))?;
         Ok::<(), String>(())
     }
     .await;

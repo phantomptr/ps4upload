@@ -10,6 +10,7 @@ import {
   mockEngine,
   openScreen,
   seedConsole,
+  stagedNames,
   watchErrors,
   type Answer,
 } from "./fixtures/engine";
@@ -521,6 +522,7 @@ test("files and folders are added from the toolbar, and the list comes right aft
     if (path === "/api/ps4/fs/list") return listing(req);
     if (path === "/api/upload/stage") {
       const rel = new URL(req.url()).searchParams.get("relpath");
+      if (stagedNames(req).length === 0) return { body: { upload_id: "u1", files: [], root: null } };
       staged.push(rel ?? "file");
       return { body: { upload_id: "u1", files: [{ path: `/srv/u1/${rel ?? "new.pkg"}` }], root: rel ? `/srv/u1/${rel.split("/")[0]}` : null } };
     }

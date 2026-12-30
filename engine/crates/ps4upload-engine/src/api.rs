@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path as UrlPath, Query, State};
@@ -31,6 +32,25 @@ pub fn started_jobs() -> &'static Mutex<HashMap<String, &'static str>> {
     static J: std::sync::OnceLock<Mutex<HashMap<String, &'static str>>> =
         std::sync::OnceLock::new();
     J.get_or_init(Mutex::default)
+}
+
+/// How long a cancelled job is still told of: the helper takes a cancelled copy off its list.
+const CANCELLED_FOR: Duration = Duration::from_secs(600);
+
+/// A job a PS4 took the cancel of.
+struct CancelledJob {
+    addr: String,
+    id: String,
+    kind: &'static str,
+    at: Instant,
+}
+
+/// The jobs cancelled lately. The helper lists a cancelled operation as failed with the word
+/// "cancelled", but a cancelled copy or move no more at all: without this it looked like one
+/// whose helper was restarted.
+fn cancelled_jobs() -> &'static Mutex<Vec<CancelledJob>> {
+    static J: Mutex<Vec<CancelledJob>> = Mutex::new(Vec::new());
+    &J
 }
 
 fn absolute(p: Option<String>) -> Option<String> {
@@ -556,11 +576,37 @@ pub async fn jobs(State(st): State<AppState>, Query(q): Query<AddrOnly>) -> Resp
         out.push(json!({
             "id": id,
             "kind": named.unwrap_or(job_kind(j.kind)),
-            "state": match j.state { 0 => "running", 1 => "done", _ => "failed" },
+            "state": match j.state {
+                0 => "running",
+                1 => "done",
+                _ if error.as_deref() == Some("cancelled") => "cancelled",
+                _ => "failed",
+            },
             "done": done,
             "total": total,
             "error": error,
         }));
+    }
+    let mut cancelled = cancelled_jobs().lock().unwrap_or_else(|e| e.into_inner());
+    // One whose cancel came too late ended in its own way (AVA1 1.0.33): that is what counts, also
+    // once the helper has forgotten it.
+    let over = |id: &str| {
+        out.iter()
+            .any(|o| o["id"] == id && matches!(o["state"].as_str(), Some("done" | "failed")))
+    };
+    cancelled.retain(|j| j.at.elapsed() < CANCELLED_FOR && !over(&j.id));
+    for j in cancelled.iter().filter(|j| j.addr == addr) {
+        // Still listed: it is stopping, or it is an operation.
+        if !out.iter().any(|o| o["id"] == j.id.as_str()) {
+            out.push(json!({
+                "id": j.id,
+                "kind": j.kind,
+                "state": "cancelled",
+                "done": 0,
+                "total": 0,
+                "error": "cancelled",
+            }));
+        }
     }
     Json(json!({ "jobs": out })).into_response()
 }
@@ -583,7 +629,25 @@ pub async fn job_cancel(
         );
     };
     match c.job_cancel(&addr, job).await {
-        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Ok(()) => {
+            // In the helper's own writing, whatever case the caller used.
+            let id = ava1::hex::encode(&job);
+            let kind = started_jobs()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(&id)
+                .copied();
+            let at = Instant::now();
+            let mut cancelled = cancelled_jobs().lock().unwrap_or_else(|e| e.into_inner());
+            cancelled.retain(|j| j.id != id && j.at.elapsed() < CANCELLED_FOR);
+            cancelled.push(CancelledJob {
+                addr,
+                id,
+                kind: kind.unwrap_or("copy"),
+                at,
+            });
+            Json(json!({ "ok": true })).into_response()
+        }
         Err(e) => ava1_err(&e),
     }
 }

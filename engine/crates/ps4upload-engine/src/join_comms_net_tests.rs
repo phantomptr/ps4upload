@@ -258,12 +258,14 @@ async fn a_player_and_viewers_talk_while_the_controller_plays_on() {
         }
     }
     assert!(host_heard.load(Ordering::Relaxed) >= 3 * FRAMES as usize * 85 / 100);
-    // Bytes against the budget: 3 speakers × 50 frames/s × (60 B Opus + 4 B) + 2 B a bundle.
+    // Bytes against the budget: 3 speakers × 50 frames/s × (60 B Opus + 4 B) + 2 B a bundle. By the
+    // frames this test really sent a second: a busy computer sends them later than every 20 ms.
     let bytes = kim_h.bytes.load(Ordering::Relaxed) as f64;
     let bundles = kim_h.bundles.load(Ordering::Relaxed) as f64;
     let kbps = bytes * 8.0 / 1000.0 / talk_s;
+    let per_s = f64::from(FRAMES) / talk_s;
     let want =
-        3.0 * 50.0 * (OPUS as f64 + 4.0) * 8.0 / 1000.0 + bundles * 2.0 * 8.0 / 1000.0 / talk_s;
+        3.0 * per_s * (OPUS as f64 + 4.0) * 8.0 / 1000.0 + bundles * 2.0 * 8.0 / 1000.0 / talk_s;
     assert!((kbps - want).abs() <= want * 0.2, "{kbps:.1} vs {want:.1}");
 
     // Kim's route turns Poor: her voice pauses within a second or so (the status tick).

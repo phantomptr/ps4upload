@@ -1,7 +1,8 @@
 //! Written files flushed to the disk, also where the disk is a folder shared by another computer.
 
 use std::fs::File;
-use std::io;
+use std::io::{self, Write};
+use std::path::Path;
 
 /// `File::sync_all`, for a folder that may be on a network share. A Mac asks the drive itself to
 /// empty its cache (`F_FULLFSYNC`), and a share answers that it can't (PS5Upload #1393: every save backup into
@@ -20,6 +21,13 @@ pub fn sync_data(file: &File) -> io::Result<()> {
         Err(e) if cannot_flush(&e) => plain_sync(file),
         done => done,
     }
+}
+
+/// `std::fs::write` whose bytes are on the disk when it returns.
+pub fn write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(bytes.as_ref())?;
+    sync_all(&file)
 }
 
 /// The filesystem has no such flush: nothing went wrong with the data.
@@ -57,6 +65,16 @@ fn plain_sync(_file: &File) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn write_replaces_what_was_there_and_says_when_it_cannot() {
+        let file = std::env::temp_dir().join(format!("ps4u-durable-write-{}", std::process::id()));
+        write(&file, b"longer than the next").unwrap();
+        write(&file, b"new").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        std::fs::remove_file(&file).unwrap();
+        assert!(write(file.join("no such folder"), b"x").is_err());
+    }
 
     #[test]
     fn a_share_without_the_flush_is_fine_and_a_real_failure_is_not() {

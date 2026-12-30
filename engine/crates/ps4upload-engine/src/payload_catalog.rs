@@ -210,6 +210,9 @@ pub struct ReleaseFile {
     pub size: u64,
     #[serde(skip)]
     url: String,
+    /// The number its host's list has for it, by which GitHub also hands it out ([`other_address`]).
+    #[serde(skip)]
+    id: u64,
     /// The SHA-256 the release lists for it ("" = none; GitHub lists one).
     #[serde(skip)]
     sha256: String,
@@ -557,6 +560,7 @@ fn payload_files(assets: &[serde_json::Value], hint: &str) -> Vec<ReleaseFile> {
             name: a["name"].as_str().unwrap_or("").to_string(),
             size: a["size"].as_u64().unwrap_or(0),
             url: a["browser_download_url"].as_str().unwrap_or("").to_string(),
+            id: a["id"].as_u64().unwrap_or(0),
             sha256: a["digest"]
                 .as_str()
                 .and_then(|d| d.strip_prefix("sha256:"))
@@ -836,6 +840,60 @@ fn check_download(f: &ReleaseFile, bytes: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// How long github.com gets to start answering while there is another address to ask.
+const GITHUB_PATIENCE: Duration = Duration::from_secs(8);
+
+/// Where GitHub hands out the same file besides github.com, which some networks don't let through
+/// while api.github.com and GitHub's file host answer. None for another host.
+fn other_address(s: &Source, f: &ReleaseFile) -> Option<String> {
+    (s.host == "github.com" && f.id != 0).then(|| {
+        format!(
+            "https://api.github.com/repos/{}/{}/releases/assets/{}",
+            s.owner, s.repo, f.id
+        )
+    })
+}
+
+/// The bytes at `usual`; at `other` when `usual` gives no answer within `patience` or breaks off.
+/// An answer is final, also a refusal, and when neither has the file the reason is `usual`'s.
+fn read_file(usual: &str, other: Option<&str>, patience: Duration) -> Result<Vec<u8>, ureq::Error> {
+    let read = |url: &str, patience: Option<Duration>| {
+        agent()
+            .get(url)
+            .config()
+            .timeout_connect(patience)
+            .timeout_recv_response(patience)
+            .build()
+            .header("User-Agent", "ps4upload")
+            // What makes api.github.com give the file and not its description.
+            .header("Accept", "application/octet-stream")
+            .call()?
+            .into_body()
+            .with_config()
+            .limit(MAX_BYTES + 1)
+            .read_to_vec()
+    };
+    let why = match read(usual, other.map(|_| patience)) {
+        Err(e) if !matches!(e, ureq::Error::StatusCode(_)) => e,
+        done => return done,
+    };
+    let Some(other) = other else {
+        return Err(why);
+    };
+    ps4upload_core::clog!(
+        Info,
+        "payloads",
+        "{}: {}; asking {other}",
+        shown(usual),
+        request_error(&why)
+    );
+    // Slow, not silent: its usual time, when the other has nothing either.
+    read(other, None).or_else(|_| match why {
+        ureq::Error::Timeout(_) => read(usual, None),
+        why => Err(why),
+    })
+}
+
 // Each early return is an answer for the client; boxed once, in download_blocking.
 #[allow(clippy::result_large_err)]
 fn download_inner(
@@ -883,26 +941,17 @@ fn download_inner(
             "the release's file is not a .elf or .bin",
         ));
     }
-    let resp = agent()
-        .get(&f.url)
-        .header("User-Agent", "ps4upload")
-        .call()
-        .map_err(|e| match e {
-            // Some sites put a browser check in front of their files: a program is turned away
-            // while a person in a browser gets the file. Said as it is, and not got around.
-            ureq::Error::StatusCode(403) => api_err(
-                StatusCode::BAD_GATEWAY,
-                "browser_only",
-                format!("{}: HTTP 403, for a web browser only", shown(&f.url)),
-            ),
-            e => unreachable(format!("{}: {}", shown(&f.url), request_error(&e))),
-        })?;
-    let bytes = resp
-        .into_body()
-        .with_config()
-        .limit(MAX_BYTES + 1)
-        .read_to_vec()
-        .map_err(|e| unreachable(format!("{}: {}", shown(&f.url), request_error(&e))))?;
+    let other = other_address(s, f);
+    let bytes = read_file(&f.url, other.as_deref(), GITHUB_PATIENCE).map_err(|e| match e {
+        // Some sites put a browser check in front of their files: a program is turned away
+        // while a person in a browser gets the file. Said as it is, and not got around.
+        ureq::Error::StatusCode(403) => api_err(
+            StatusCode::BAD_GATEWAY,
+            "browser_only",
+            format!("{}: HTTP 403, for a web browser only", shown(&f.url)),
+        ),
+        e => unreachable(format!("{}: {}", shown(&f.url), request_error(&e))),
+    })?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
         return Err(api_err(
             StatusCode::BAD_REQUEST,
@@ -1150,6 +1199,7 @@ mod tests {
             name: name.into(),
             size,
             url: String::new(),
+            id: 0,
             sha256: sha,
         };
         let n = elf.len() as u64;
@@ -1164,6 +1214,88 @@ mod tests {
         let page = file("a.elf", 0, String::new());
         assert_eq!(check_download(&page, b"<html>"), Err("not_payload"));
         assert!(check_download(&file("a.bin", 0, String::new()), b"raw").is_ok());
+    }
+
+    /// Answers every connection with `reply` (nothing at all when it is empty); its address, and how
+    /// often it was asked.
+    fn host(reply: &'static str) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file.elf", l.local_addr().unwrap());
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n = asked.clone();
+        std::thread::spawn(move || {
+            let mut open = Vec::new();
+            for mut c in l.incoming().flatten() {
+                n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                if reply.is_empty() {
+                    open.push(c);
+                    continue;
+                }
+                let _ = c.read(&mut [0; 2048]);
+                let _ = c.write_all(reply.as_bytes());
+            }
+        });
+        (url, asked)
+    }
+
+    #[test]
+    fn a_file_comes_from_githubs_other_address_only_when_the_usual_is_silent() {
+        const FILE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfile";
+        const CUT: &str = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\nConnection: close\r\n\r\nfile";
+        const GONE: &str =
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let soon = Duration::from_millis(300);
+        let asked = |n: &std::sync::Arc<std::sync::atomic::AtomicUsize>| {
+            n.load(std::sync::atomic::Ordering::SeqCst)
+        };
+        let long = Duration::from_secs(20);
+        // It answers: nobody else is asked, whatever the answer is.
+        for (reply, good) in [(FILE, true), (GONE, false)] {
+            let (other, n) = host(FILE);
+            assert_eq!(read_file(&host(reply).0, Some(&other), long).is_ok(), good);
+            assert_eq!(asked(&n), 0);
+        }
+        // Silent, not there, or broken off.
+        let nobody = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            format!("http://{}/file.elf", l.local_addr().unwrap())
+        };
+        for (usual, patience) in [
+            (host("").0, soon),
+            (nobody.clone(), long),
+            (host(CUT).0, long),
+        ] {
+            let (other, n) = host(FILE);
+            assert_eq!(read_file(&usual, Some(&other), patience).unwrap(), b"file");
+            assert_eq!(asked(&n), 1);
+        }
+        // Neither has it: the reason is the usual address's.
+        let e = read_file(&nobody, Some(&host(GONE).0), long).unwrap_err();
+        assert!(!matches!(e, ureq::Error::StatusCode(_)), "{e}");
+        assert!(read_file(&nobody, None, long).is_err());
+    }
+
+    #[test]
+    fn only_github_has_another_address() {
+        let entry = |host: &str| Source {
+            id: "x".into(),
+            name: "x".into(),
+            host: host.into(),
+            owner: "o".into(),
+            repo: "r".into(),
+            asset_hint: String::new(),
+        };
+        let list = [serde_json::json!({"name": "a.elf", "id": 77, "size": 1,
+            "browser_download_url": "https://github.com/o/r/releases/download/1/a.elf"})];
+        let f = &payload_files(&list, "")[0];
+        assert_eq!(
+            other_address(&entry("github.com"), f).as_deref(),
+            Some("https://api.github.com/repos/o/r/releases/assets/77")
+        );
+        assert_eq!(other_address(&entry("git.example.org"), f), None);
+        let f = &payload_files(&[serde_json::json!({"name": "a.elf"})], "")[0];
+        assert_eq!(other_address(&entry("github.com"), f), None);
     }
 
     #[test]
@@ -1191,6 +1323,7 @@ mod tests {
             name: "loader.BIN".into(),
             size: 3,
             url: String::new(),
+            id: 0,
             sha256: String::new(),
         };
         assert!(check_download(&bin, b"raw").is_ok());
@@ -1290,6 +1423,7 @@ mod tests {
                     name: n.to_string(),
                     size: 1,
                     url: "http://x".into(),
+                    id: 0,
                     sha256: String::new(),
                 })
                 .collect(),

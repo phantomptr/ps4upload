@@ -87,7 +87,8 @@ export default function BugReport() {
 
       <Card title={tr("bug_where_title")} icon={Send}>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-sm text-[var(--color-muted)]">
+          {/* The buttons go below when beside them the text would be a narrow column. */}
+          <div className="flex min-w-0 flex-1 basis-96 flex-col gap-1 text-sm text-[var(--color-muted)]">
             <p>{tr("bug_where_body")}</p>
             <p>{tr("br_where_security_hint")}</p>
           </div>

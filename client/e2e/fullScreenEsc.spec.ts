@@ -120,6 +120,8 @@ test("a web view that takes Esc: still Circle, once, and the next key has the mo
   await expect.poll(() => pads.filter((b, i) => (b & CIRCLE) !== 0 && !((pads[i - 1] ?? 0) & CIRCLE)).length).toBe(1);
   expect(await full(page)).toBeTruthy();
   expect(await locked(page)).toBe(false);
+  // This computer's cursor does not show over the game's menu meanwhile.
+  await expect(page.getByTestId("rp-stage")).toHaveCSS("cursor", "none");
   await page.keyboard.press("Enter");
   await expect.poll(() => locked(page)).toBe(true);
 });

@@ -42,7 +42,7 @@ body:
     id: platform
     attributes:
       label: The app runs on
-      description: "One of: macOS · Windows · Linux · Android · iOS / iPadOS"
+      description: "One of: macOS · Windows · Linux · Android · PlayStation Portal · iOS / iPadOS"
     validations:
       required: true
   - type: input

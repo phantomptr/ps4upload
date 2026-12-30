@@ -784,6 +784,11 @@ pub async fn toggle(State(st): State<AppState>, Json(b): Json<ToggleBody>) -> Re
             "id is a cheat's id, as cheats/get has it",
         );
     };
+    // A report has to tell "it was refused" from "it is in the game and does nothing".
+    let refused = |why: &str| {
+        ps4upload_core::clog!(Info, "cheats", "{title} {id}: not switched, {why}");
+        refused(why)
+    };
     let Some(c) = st.client.clone() else {
         return no_client();
     };
@@ -862,7 +867,11 @@ pub async fn toggle(State(st): State<AppState>, Json(b): Json<ToggleBody>) -> Re
         (_, true) => "on",
         _ => "off",
     };
-    ps4upload_core::clog!(Info, "cheats", "{title} {id}: {word}");
+    ps4upload_core::clog!(
+        Info,
+        "cheats",
+        "{title} {id}: {word}, {changed} place(s) changed"
+    );
     if !ch.button {
         if let Err(e) = live.set_on(&addr, &title, cheat, on) {
             return api_err(

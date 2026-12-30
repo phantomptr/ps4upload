@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRows, alreadyThere, batchPlan, choicesFor, comesWithFirstVolume, kindOf, sameNames } from "./uploadBatch";
+import { addRows, alreadyThere, batchPlan, choicesFor, comesWithFirstVolume, drawnRows, kindOf, ROWS_STEP, sameNames } from "./uploadBatch";
 
 describe("the review list", () => {
   it("knows what each source is", () => {
@@ -61,5 +61,20 @@ describe("the review list", () => {
     expect([...sameNames(["/a/x.txt", "/b/X.txt", "/c/y.txt"])]).toEqual(["/a/x.txt", "/b/X.txt"]);
     expect(alreadyThere("/a/x.txt", new Map([["x.txt", "file"]]))).toBe(true);
     expect(alreadyThere("/a/x.txt", null)).toBe(false);
+  });
+});
+
+describe("a list of thousands", () => {
+  it("draws the first rows, and those that hold it back wherever they are", () => {
+    const rows = addRows([], [...Array.from({ length: 3000 }, (_, i) => `/a/f${i}`), "/b/f5", "/b/f2999"]);
+    const stops = sameNames(batchPlan(rows).upload);
+    const drawn = drawnRows(rows, ROWS_STEP, stops).map((r) => r.path);
+    expect(drawn).toHaveLength(ROWS_STEP + 3);
+    expect(drawn.slice(-3)).toEqual(["/a/f2999", "/b/f5", "/b/f2999"]);
+    expect(drawnRows(rows, 2 * ROWS_STEP, new Set())).toHaveLength(2 * ROWS_STEP);
+  });
+  it("draws no more than a step of the rows that hold it back", () => {
+    const rows = addRows([], ["a", "b"].flatMap((d) => Array.from({ length: 1000 }, (_, i) => `/${d}/f${i}`)));
+    expect(drawnRows(rows, ROWS_STEP, sameNames(batchPlan(rows).upload)).length).toBeLessThanOrEqual(2 * ROWS_STEP);
   });
 });

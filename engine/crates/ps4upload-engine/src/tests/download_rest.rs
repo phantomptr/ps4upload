@@ -86,3 +86,18 @@ async fn the_app_may_ask_for_the_rest() {
         "{head}"
     );
 }
+
+/// The last question of a download, whether it is still the same file, waits for a PS4 that is not
+/// heard for a moment: all of the file was there already.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_break_at_the_very_end_does_not_stop_it() {
+    use ps4upload_ava1::gen;
+    let node = TestNode::start().await;
+    node.put("/data/a.bin", data(5000));
+    let (c, addr) = (&node.client, "127.0.0.1");
+    let is = c.fs_stat(addr, "/data/a.bin").await.unwrap();
+    let began = crate::folder_zip::Began::new((is.size, is.mtime), 0, &data(5000));
+    node.refuse(gen::METHOD_FS_STAT, 2, gen::ERR_BUSY);
+    let read = crate::folder_zip::read_on(c, addr, "/data/a.bin", 0, 5000, 0, &began).await;
+    assert!(read.unwrap().data == data(5000));
+}

@@ -20,6 +20,8 @@ use ps4upload_ava1::{gen, Client};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::folder_zip::waiting;
+use crate::saves::COPY_WAITS;
 use crate::{api_err, AppState};
 
 /// System files and folders copied as they are (read with the unsafe-read flag; never written).
@@ -280,8 +282,7 @@ async fn tree(
     while let Some(dir) = todo.pop() {
         let mut offset = 0u32;
         loop {
-            let r = c
-                .fs_list(addr, &dir, offset, 500)
+            let (r, _) = waiting(COPY_WAITS, || c.fs_list(addr, &dir, offset, 500))
                 .await
                 .map_err(|e| format!("{dir}: {e}"))?;
             offset += r.entries.len() as u32;
@@ -367,7 +368,7 @@ async fn run(
                 .collect()
         })
         .unwrap_or_default();
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         folder.join("users.json"),
         serde_json::to_vec_pretty(&users.clone().unwrap_or(Value::Null)).unwrap_or_default(),
     )
@@ -380,7 +381,7 @@ async fn run(
     match crate::registry::read_items(st, addr, &crate::registry::plan_items(&slots, true)).await {
         Ok(r) => {
             let entries: Vec<&Value> = r.entries.values().collect();
-            std::fs::write(
+            ps4upload_fpkg::durable::write(
                 folder.join("registry.json"),
                 serde_json::to_vec_pretty(
                     &json!({ "slots": slots, "complete": r.complete, "entries": entries }),
@@ -404,7 +405,7 @@ async fn run(
     // 3. Saves, in the layout Saves › Restore reads: saves/<title>/<stamp>/<user>/.
     update(id, |j| j.step = "saves");
     let stamp = crate::saves::chrono_like_stamp();
-    let titles = crate::saves::collect_all(c, addr)
+    let (titles, _) = waiting(COPY_WAITS, || crate::saves::collect_all(c, addr))
         .await
         .map_err(|e| format!("saves: {e}"))?;
     let mut by_title: HashMap<String, Vec<crate::saves::TitleSaves>> = HashMap::new();
@@ -481,12 +482,13 @@ async fn run(
     manifest["skipped"] = json!(skipped);
     manifest["saves_missing"] = json!(saves_missing);
     manifest["saves_titles"] = json!(held);
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         folder.join("backup.json"),
         serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
     )
     .map_err(|e| e.to_string())?;
-    std::fs::write(folder.join("RESTORE.md"), checklist(&manifest)).map_err(|e| e.to_string())?;
+    ps4upload_fpkg::durable::write(folder.join("RESTORE.md"), checklist(&manifest))
+        .map_err(|e| e.to_string())?;
     update(id, |j| j.step = "done");
     Ok(())
 }

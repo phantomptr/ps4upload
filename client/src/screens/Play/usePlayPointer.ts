@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { isCaptured, onBrowserUnlock, releaseCapture, requestCapture, subscribeCapture } from "../../lib/pointerCapture";
+import { isCaptured, onBrowserUnlock, releaseCapture, requestCapture, showCursorAgain, subscribeCapture } from "../../lib/pointerCapture";
 import { keepEscFor } from "../../lib/escKeeper";
 import { useGameControlsStore } from "../../state/gameControls";
 import { docFullscreen } from "./immersive";
@@ -53,6 +53,7 @@ export function usePlayPointer(
   );
   useEffect(() => {
     if (captured || !full || !playing) {
+      if (taken.current && !captured) showCursorAgain();
       taken.current = false;
       return;
     }
@@ -62,7 +63,10 @@ export function usePlayPointer(
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code === "Escape") return;
       requestCapture(el);
     };
-    const gone = () => void (taken.current = false);
+    const gone = () => {
+      if (taken.current) showCursorAgain();
+      taken.current = false;
+    };
     document.addEventListener("keydown", again, true);
     window.addEventListener("blur", gone);
     return () => {

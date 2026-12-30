@@ -47,6 +47,7 @@ import { trStatic } from "../lib/trStatic";
 import { currentControls, rpControls } from "./gameControls";
 import { CAPTURE_LIGHT, captureWanted } from "../lib/capturePicture";
 import { readOldRpPrefs } from "./rpOldPrefs";
+import { isPlayStationPortal } from "../lib/platform";
 
 /** How Remote Play looks and behaves on this device. */
 export interface RpPrefs {
@@ -202,8 +203,23 @@ export function refusedAtBitrate(code: string, askedKbps: number, played: boolea
   );
 }
 
+/** Set once a PlayStation Portal's old "on" was looked at ([dropOldPortalPad]). */
+const PORTAL_PAD_KEY = "ps4upload.rp_portal_pad.v1";
+
+/** Before 14.0.16 the on-screen controller could be saved as on, on a PlayStation Portal too, and that
+ *  came before its default (off) after an update. Such an "on" is dropped once; one chosen after
+ *  that stays. Seen on a real Portal with PS5Upload. */
+function dropOldPortalPad(): void {
+  if (!isPlayStationPortal() || safeGetItem(PORTAL_PAD_KEY)) return;
+  safeSetItem(PORTAL_PAD_KEY, "1");
+  const raw = safeGetItem(PREFS_KEY);
+  const saved = raw ? (JSON.parse(raw) as Partial<RpPrefs>) : readOldRpPrefs();
+  if (saved.touchControls === "on") safeSetItem(PREFS_KEY, JSON.stringify({ ...saved, touchControls: "auto" }));
+}
+
 export function loadRpPrefs(): RpPrefs {
   try {
+    dropOldPortalPad();
     const raw = safeGetItem(PREFS_KEY);
     const p = { ...DEFAULT_RP_PREFS, ...(raw ? (JSON.parse(raw) as Partial<RpPrefs>) : readOldRpPrefs()) };
     const bitrateKbps = RP_BITRATES.includes(p.bitrateKbps) ? p.bitrateKbps : 0;
