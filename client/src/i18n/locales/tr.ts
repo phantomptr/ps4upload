@@ -6283,6 +6283,8 @@ const tr: Translations = {
   "netdoctor.hint.untested": "Bu yükleme {speed} hızında ve onu yavaşlatan ağ.",
   "netdoctor.hint.hundred": "Bu yükleme {speed} hızında: 100 Mbit bir bağlantı ancak bu kadarını taşır. Çoğunlukla sebep kablodur (Cat5e veya daha iyisini kullanın) ya da yönlendiricideki eski bir bağlantı noktasıdır. Wi-Fi'da ise yalnızca sinyal olabilir.",
   "netdoctor.hint.runs_at": "Bu yükleme {speed} hızında.",
+  install_slow_source: "Bu kurulum {speed} hızında ilerliyor. Onu yavaşlatan ağ değil, paketin bu bilgisayarda okunması. Dahili SSD'den daha hızlı olur.",
+  install_slow_hundred: "Bu kurulum {speed} hızında ilerliyor; 100 Mbit bir bağlantı bundan fazlasını taşıyamaz. Çoğu zaman neden kablodur (Cat5e veya daha iyisini kullanın) ya da yönlendiricideki eski bir porttur. Wi-Fi'de sinyal olabilir.",
   "netdoctor.hint.cause_source": "Onu yavaşlatan ağ değil, bu bilgisayardaki dosyaların okunması: bir USB sürücü ya da sabit disk, bir ağ paylaşımı (NAS) veya bir arşivin açılması bağlantıdan yavaştır. Oyunu önce dahili bir SSD'ye kopyalamak ya da arşivin dosyalarını açtıktan sonra yüklemek tam hız sağlar.",
   "netdoctor.hint.cause_cap_v2": "Onu yavaşlatan, yükleme hız sınırı (yaklaşık {cap} MiB/sn, Ayarlar › Yüklemeler › Hız'da ayarlı).",
   "netdoctor.hint.open": "Teşhis et",

@@ -6283,6 +6283,8 @@ const ja: Translations = {
   "netdoctor.hint.untested": "このアップロードは {speed} で動いており、原因はネットワークです。",
   "netdoctor.hint.hundred": "このアップロードの速度は{speed}です。これは100 Mbit接続の上限です。たいていはケーブル（Cat5e以上を使ってください）か、ルーターの古いポートが原因です。Wi-Fiの場合は、単に電波のせいかもしれません。",
   "netdoctor.hint.runs_at": "このアップロードは {speed} で動いています。",
+  install_slow_source: "このインストールの速度は{speed}です。遅い原因はネットワークではなく、このパソコンでのパッケージの読み込みです。内蔵SSDからだと速くなります。",
+  install_slow_hundred: "このインストールの速度は{speed}で、100 Mbit接続の上限です。多くの場合、原因はケーブル(Cat5e以上を使ってください)かルーターの古いポートです。Wi-Fiでは電波のこともあります。",
   "netdoctor.hint.cause_source": "遅いのはネットワークではなく、このコンピューター上のファイルの読み取りです。USB ドライブやハードディスク、ネットワーク共有（NAS）、アーカイブの展開は回線より遅くなります。先にゲームを内蔵 SSD にコピーするか、アーカイブを展開してからそのファイルをアップロードすると全速が出ます。",
   "netdoctor.hint.cause_cap_v2": "アップロード速度の上限(約 {cap} MiB/s、設定 › アップロード › 速度 で設定)が速度を抑えています。",
   "netdoctor.hint.open": "診断",

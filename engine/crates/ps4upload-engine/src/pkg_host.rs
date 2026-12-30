@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
+use crate::serve_pace::{Flow, Lately};
 use crate::{api_err, AppState};
 
 /// The package server's port: PS4Upload's own (PS5Upload's engine serves on 19113).
@@ -80,6 +81,64 @@ where
         }
     });
     futures_util::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|p| (p, rx)) })
+}
+
+/// One answer to the PS4 that is going out: how it flows is kept with its registration.
+struct Going {
+    host: Arc<PkgHost>,
+    token: String,
+    /// The piece the PS4 takes now: its bytes, how long it was waited for here, and since when.
+    out: Option<(u64, Duration, Instant)>,
+}
+
+impl Going {
+    /// The PS4 took the piece it was given.
+    fn taken(&mut self) {
+        if let Some((n, read, since)) = self.out.take() {
+            self.host
+                .flow(&self.token, |f| f.piece(n, read, since.elapsed()));
+        }
+    }
+}
+
+impl Drop for Going {
+    fn drop(&mut self) {
+        self.taken();
+        self.host.flow(&self.token, |f| f.end(Instant::now()));
+    }
+}
+
+/// `pieces` as they are, with the time each was waited for here and the time the PS4 took it in
+/// (the next one is asked for once it did) kept for [`PkgHost::lately`].
+fn watched<S>(
+    host: &Arc<PkgHost>,
+    token: &str,
+    pieces: S,
+) -> impl futures_util::Stream<Item = std::io::Result<axum::body::Bytes>>
+where
+    S: futures_util::Stream<Item = std::io::Result<axum::body::Bytes>> + Send + 'static,
+{
+    host.flow(token, |f| f.begin(Instant::now()));
+    let going = Going {
+        host: host.clone(),
+        token: token.to_string(),
+        out: None,
+    };
+    futures_util::stream::unfold(
+        (Box::pin(pieces), going),
+        |(mut pieces, mut going)| async move {
+            going.taken();
+            let asked = Instant::now();
+            let piece = pieces.next().await?;
+            if let Ok(b) = &piece {
+                going.host.touch(&going.token, b.len() as u64);
+                going.out = Some((b.len() as u64, asked.elapsed(), Instant::now()));
+            } else {
+                going.host.touch(&going.token, 0);
+            }
+            Some((piece, (pieces, going)))
+        },
+    )
 }
 
 /// What the installer needs from a package's header (offsets checked on a real PS4 package).
@@ -195,6 +254,7 @@ struct Entry {
     fetches: u64,
     /// Bytes sent for it (a part asked for twice counts twice).
     sent: u64,
+    flow: Flow,
     /// The link the PS4 was given, and what it is (its content ID); "" until [`PkgHost::describe`].
     url: String,
     name: String,
@@ -298,6 +358,7 @@ impl PkgHost {
                 last,
                 fetches: 0,
                 sent: 0,
+                flow: Flow::default(),
                 url: k.url,
                 name: k.name,
             };
@@ -332,6 +393,7 @@ impl PkgHost {
                     last: Instant::now().checked_sub(age).unwrap_or_else(Instant::now),
                     fetches: 0,
                     sent: 0,
+                    flow: Flow::default(),
                     url: k.url,
                     name: k.name,
                 };
@@ -405,6 +467,26 @@ impl PkgHost {
         }
     }
 
+    fn flow(&self, token: &str, f: impl FnOnce(&mut Flow)) {
+        if let Some(e) = self.entries.lock().unwrap().get_mut(token) {
+            f(&mut e.flow);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn say_lately(&self, token: &str, l: Lately) {
+        self.flow(token, |f| f.say(l));
+    }
+
+    /// How the package went out lately, where a cause can be named for its speed. Reading it is
+    /// named only for one on this computer: a server or another PS4 is read over the network too.
+    pub(crate) fn lately(&self, token: &str) -> Option<Lately> {
+        let mut entries = self.entries.lock().unwrap();
+        let e = entries.get_mut(token)?;
+        let here = local_file(&e.src).is_some();
+        e.flow.lately(Instant::now()).filter(|l| here || !l.reading)
+    }
+
     /// Whether the PS4 was given bytes of any package within `within`.
     pub fn any_served_within(&self, within: Duration) -> bool {
         self.entries
@@ -444,6 +526,7 @@ impl PkgHost {
                 last: Instant::now(),
                 fetches: 0,
                 sent: 0,
+                flow: Flow::default(),
                 url: String::new(),
                 name: String::new(),
             },
@@ -673,10 +756,9 @@ async fn serve(
                         std::io::Error::other(e.to_string())
                     })
                 }
-            })
-            .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
+            });
             return resp
-                .body(Body::from_stream(stream))
+                .body(Body::from_stream(watched(&host, &token, stream)))
                 .unwrap()
                 .into_response();
         }
@@ -700,9 +782,8 @@ async fn serve(
             buf.truncate(n);
             Ok(axum::body::Bytes::from(buf))
         }
-    })
-    .inspect(move |r| host.touch(&token, r.as_ref().map_or(0, |b| b.len() as u64)));
-    resp.body(Body::from_stream(stream))
+    });
+    resp.body(Body::from_stream(watched(&host, &token, stream)))
         .unwrap()
         .into_response()
 }
@@ -797,6 +878,9 @@ pub async fn install_stream(State(st): State<AppState>, Json(b): Json<StreamBody
             "src is the .pkg on this computer",
         );
     };
+    if let Some(c) = &st.client {
+        crate::just_there::wait(c, &addr).await;
+    }
     // The PS4 fetches the package from this device, which Tailscale does not carry.
     if let Some(r) = crate::tailnet_api::home_only(&addr, "Installing from this device").await {
         return r;
@@ -1332,6 +1416,64 @@ mod tests {
         std::fs::rename(d.join("Game_1.pkg"), d.join("Other.bin")).unwrap();
         assert!(open_source(&src).await.is_err());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// What goes out is timed with a request open for as long as the PS4 takes it, also one it cuts
+    /// short.
+    #[tokio::test]
+    async fn how_a_package_goes_out_is_kept() {
+        let slow = |ms| async move {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            Ok(axum::body::Bytes::from(vec![0u8; 1000]))
+        };
+        let host = Arc::new(PkgHost::default());
+        let token = host.register(Path::new("/x/game.pkg"), 3000);
+        let ask = || {
+            let pieces = futures_util::stream::iter([30u64, 30, 30]).then(slow);
+            Box::pin(watched(&host, &token, pieces))
+        };
+        let now = || host.entries.lock().unwrap()[&token].flow.totals();
+        let mut whole = ask();
+        while let Some(p) = whole.next().await {
+            assert_eq!(p.unwrap().len(), 1000);
+        }
+        drop(whole);
+        let (bytes, read, _, open) = now();
+        assert_eq!((bytes, open), (3000, 0));
+        assert!(read >= Duration::from_millis(90));
+        let mut cut = ask();
+        cut.next().await.unwrap().unwrap();
+        assert_eq!(now().3, 1);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(cut);
+        let (bytes, _, wait, open) = now();
+        assert_eq!((bytes, open), (4000, 0));
+        assert!(wait >= Duration::from_millis(50));
+        assert_eq!(host.list()[0].sent, 4000);
+    }
+
+    /// Reading is a cause only where this computer's drive is read.
+    #[test]
+    fn a_slow_server_is_not_told_as_this_computers_drive() {
+        let host = PkgHost::default();
+        let here = host.register(Path::new("/x/game.pkg"), 9);
+        let far = Src::Remote(
+            Arc::new(crate::split_pkg::SplitFile::new(Vec::new())),
+            "remote://nas/game.pkg".into(),
+        );
+        let far = host.register_src(far, 9);
+        let says = |reading| Lately {
+            bytes_per_sec: 20_000_000,
+            reading,
+        };
+        for (token, reading, told) in [
+            (&here, true, true),
+            (&far, true, false),
+            (&far, false, true),
+        ] {
+            host.say_lately(token, says(reading));
+            assert_eq!(host.lately(token), told.then(|| says(reading)));
+        }
     }
 
     #[test]

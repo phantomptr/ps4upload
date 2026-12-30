@@ -6283,6 +6283,8 @@ const id: Translations = {
   "netdoctor.hint.untested": "Unggahan ini berjalan pada {speed}, dan jaringanlah yang menahannya.",
   "netdoctor.hint.hundred": "Unggahan ini berjalan pada {speed}: hanya itu yang bisa dibawa koneksi 100 Mbit. Paling sering penyebabnya kabel (pakai Cat5e atau lebih baik) atau port lama di router. Di Wi-Fi bisa jadi hanya sinyalnya.",
   "netdoctor.hint.runs_at": "Unggahan ini berjalan pada {speed}.",
+  install_slow_source: "Instalasi ini berjalan pada {speed}. Yang menahannya adalah pembacaan paket di komputer ini, bukan jaringan. Dari SSD internal lebih cepat.",
+  install_slow_hundred: "Instalasi ini berjalan pada {speed}, batas yang bisa dibawa koneksi 100 Mbit. Biasanya penyebabnya kabel (pakai Cat5e atau lebih baik) atau port lama di router. Di Wi-Fi bisa jadi sinyalnya.",
   "netdoctor.hint.cause_source": "Yang menahannya adalah membaca file di komputer ini, bukan jaringan: drive USB atau hard disk, folder jaringan (NAS) atau membongkar arsip lebih lambat dari koneksi. Menyalin game ke SSD internal terlebih dahulu, atau mengunggah file arsip setelah dibongkar, memberi kecepatan penuh.",
   "netdoctor.hint.cause_cap_v2": "Batas kecepatan unggah (sekitar {cap} MiB/s, diatur di Pengaturan › Unggahan › Kecepatan) yang menahannya.",
   "netdoctor.hint.open": "Diagnosis",

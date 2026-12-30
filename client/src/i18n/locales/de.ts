@@ -6283,6 +6283,8 @@ const de: Translations = {
   "netdoctor.hint.untested": "Dieser Upload läuft mit {speed}, und das Netzwerk bremst ihn.",
   "netdoctor.hint.hundred": "Dieser Upload läuft mit {speed}: Mehr schafft eine Verbindung mit 100 Mbit nicht. Meist liegt es am Kabel (nimm Cat5e oder besser) oder an einem alten Anschluss am Router. Im WLAN kann es einfach das Signal sein.",
   "netdoctor.hint.runs_at": "Dieser Upload läuft mit {speed}.",
+  install_slow_source: "Diese Installation läuft mit {speed}. Gebremst wird sie vom Lesen des Pakets auf diesem Computer, nicht vom Netzwerk. Von einer internen SSD geht es schneller.",
+  install_slow_hundred: "Diese Installation läuft mit {speed}: Mehr schafft eine 100-Mbit-Verbindung nicht. Meist liegt es am Kabel (nimm Cat5e oder besser) oder an einem alten Anschluss am Router. Bei WLAN kann es am Signal liegen.",
   "netdoctor.hint.cause_source": "Ausgebremst wird er durch das Lesen der Dateien auf diesem Computer, nicht durch das Netzwerk: Ein USB-Laufwerk oder eine Festplatte, eine Netzwerkfreigabe (NAS) oder das Entpacken eines Archivs ist langsamer als die Verbindung. Wenn du das Spiel zuerst auf eine interne SSD kopierst oder die Dateien eines Archivs entpackt hochlädst, gibt es volle Geschwindigkeit.",
   "netdoctor.hint.cause_cap_v2": "Das Upload-Tempolimit (etwa {cap} MiB/s, eingestellt unter Einstellungen › Uploads › Geschwindigkeit) bremst den Upload.",
   "netdoctor.hint.open": "Diagnose starten",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HINT_AFTER_MS, LINK_100_BPS, etaParts, slowCause } from "./slowHint";
+import { HINT_AFTER_MS, LINK_100_BPS, etaParts, slowCause, slowInstallKey } from "./slowHint";
 
 const MIB = 1024 * 1024;
 
@@ -44,5 +44,16 @@ describe("etaParts", () => {
       total: 10,
     });
     expect(etaParts({ bytesTotal: 100, bytesSent: 50, bytesDone: 50, speedBps: 0 })).toBeNull();
+  });
+});
+
+describe("why a running install is slow", () => {
+  it("names the drive here or a 100 Mbit link, and nothing it can't know", () => {
+    expect(slowInstallKey({ bytesPerSec: 11_000_000, reading: false })).toBe("install_slow_hundred");
+    expect(slowInstallKey({ bytesPerSec: 20_000_000, reading: true })).toBe("install_slow_source");
+    // The PS4 took it slowly: its drive or the network, no telling which.
+    expect(slowInstallKey({ bytesPerSec: 30_000_000, reading: false })).toBeNull();
+    expect(slowInstallKey({ bytesPerSec: 110_000_000, reading: true })).toBeNull();
+    expect(slowInstallKey(null)).toBeNull();
   });
 });

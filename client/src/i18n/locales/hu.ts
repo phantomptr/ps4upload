@@ -6283,6 +6283,8 @@ const hu: Translations = {
   "netdoctor.hint.untested": "Ez a feltöltés {speed} sebességgel fut, és a hálózat fogja vissza.",
   "netdoctor.hint.hundred": "Ez a feltöltés {speed} sebességgel megy: ennél többet egy 100 Mbites kapcsolat nem bír. Legtöbbször a kábel az oka (használj Cat5e-t vagy jobbat), vagy egy régi port a routeren. Wi-Fin lehet, hogy egyszerűen a jel gyenge.",
   "netdoctor.hint.runs_at": "Ez a feltöltés {speed} sebességgel fut.",
+  install_slow_source: "Ez a telepítés {speed} sebességgel halad. A csomag beolvasása ezen a gépen fogja vissza, nem a hálózat. Belső SSD-ről gyorsabb.",
+  install_slow_hundred: "Ez a telepítés {speed} sebességgel halad: ennyit bír egy 100 Mbites kapcsolat. Legtöbbször a kábel (használj Cat5e-t vagy jobbat) vagy a router egy régi portja az ok. Wi-Finél a jel is lehet.",
   "netdoctor.hint.cause_source": "Nem a hálózat fogja vissza, hanem a fájlok olvasása ezen a számítógépen: egy USB-meghajtó vagy merevlemez, egy hálózati megosztás (NAS) vagy egy archívum kibontása lassabb a kapcsolatnál. Ha a játékot előbb egy belső SSD-re másolod, vagy az archívum fájljait kibontva töltöd fel, teljes sebességet kapsz.",
   "netdoctor.hint.cause_cap_v2": "A feltöltési sebességkorlát (kb. {cap} MiB/s, a Beállítások › Feltöltések › Sebesség alatt) fogja vissza.",
   "netdoctor.hint.open": "Diagnosztika",

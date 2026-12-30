@@ -6283,6 +6283,8 @@ const it: Translations = {
   "netdoctor.hint.untested": "Questo caricamento va a {speed}, ed è la rete a frenarlo.",
   "netdoctor.hint.hundred": "Questo caricamento va a {speed}: è il massimo di una connessione a 100 Mbit. Quasi sempre è il cavo (usa Cat5e o superiore) o una vecchia porta del router. Con il Wi-Fi può essere semplicemente il segnale.",
   "netdoctor.hint.runs_at": "Questo caricamento va a {speed}.",
+  install_slow_source: "Questa installazione va a {speed}. A rallentarla è la lettura del pacchetto su questo computer, non la rete. Da un SSD interno è più veloce.",
+  install_slow_hundred: "Questa installazione va a {speed}: è tutto ciò che una connessione da 100 Mbit può trasportare. Di solito è il cavo (usa Cat5e o superiore) o una vecchia porta del router. Con il Wi-Fi può essere il segnale.",
   "netdoctor.hint.cause_source": "A rallentarlo è la lettura dei file su questo computer, non la rete: un'unità USB o un disco rigido, una condivisione di rete (NAS) o l'estrazione di un archivio sono più lenti del collegamento. Copiare prima il gioco su un SSD interno, o caricare i file di un archivio dopo averlo estratto, dà la piena velocità.",
   "netdoctor.hint.cause_cap_v2": "Il limite di velocità di caricamento (circa {cap} MiB/s, impostato in Impostazioni › Caricamenti › Velocità) è ciò che lo rallenta.",
   "netdoctor.hint.open": "Diagnostica",

@@ -242,3 +242,32 @@ async fn the_reach_check_connects_from_both_sides() {
     let (code, v) = req(a, "GET", "/api/ps4/install/reach", b"").await;
     assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
 }
+
+/// Whoever follows a stream install hears how it goes, for as long as the PS4 fetches it here.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_status_of_a_stream_install_says_how_it_went_lately() {
+    let node = TestNode::start().await;
+    let st = state(Some(node.client.clone()));
+    let a = start(st.clone()).await;
+    let token = st
+        .pkg_host
+        .register(std::path::Path::new("/x/game.pkg"), 10);
+    let says = crate::serve_pace::Lately {
+        bytes_per_sec: 11_000_000,
+        reading: false,
+    };
+    st.pkg_host.say_lately(&token, says);
+    // Task 9 stands at 4 of 10 on the stand-in, task 7 is over.
+    let run = crate::install_runs::RunHandle::begin(&st, "localhost", "stream", "/x/game.pkg");
+    for (task, told) in [(9, json!(says)), (7, serde_json::Value::Null)] {
+        run.update(|r| {
+            r.task = Some(task.to_string());
+            r.url = Some(format!("http://127.0.0.1:1/pkg-host/{token}/game.pkg"));
+        });
+        let route = format!("/api/ps4/install/status?addr=localhost&task={task}");
+        let (code, v) = req(a, "GET", &route, b"").await;
+        assert_eq!(code, 200, "{v}");
+        assert_eq!(v["lately"], told, "{v}");
+    }
+    run.finish("over");
+}

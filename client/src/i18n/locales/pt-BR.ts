@@ -6283,6 +6283,8 @@ const ptBR: Translations = {
   "netdoctor.hint.untested": "Este envio está a {speed}, e é a rede que o segura.",
   "netdoctor.hint.hundred": "Este envio está a {speed}: é tudo o que uma conexão de 100 Mbit aguenta. Na maioria das vezes é o cabo (use Cat5e ou melhor) ou uma porta antiga do roteador. No Wi-Fi pode ser simplesmente o sinal.",
   "netdoctor.hint.runs_at": "Este envio está a {speed}.",
+  install_slow_source: "Esta instalação está a {speed}. O que a segura é a leitura do pacote neste computador, não a rede. De um SSD interno é mais rápido.",
+  install_slow_hundred: "Esta instalação está a {speed}, tudo o que uma conexão de 100 Mbit consegue levar. Quase sempre é o cabo (use Cat5e ou melhor) ou uma porta antiga do roteador. No Wi-Fi pode ser o sinal.",
   "netdoctor.hint.cause_source": "O que o segura é a leitura dos arquivos neste computador, não a rede: um pendrive ou HD, uma pasta de rede (NAS) ou descompactar um arquivo é mais lento que a conexão. Copiar o jogo antes para um SSD interno, ou enviar os arquivos de um compactado já descompactados, dá a velocidade total.",
   "netdoctor.hint.cause_cap_v2": "O limite de velocidade de envio (cerca de {cap} MiB/s, definido em Configurações › Envios › Velocidade) é o que o segura.",
   "netdoctor.hint.open": "Diagnosticar",
