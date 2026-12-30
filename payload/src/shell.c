@@ -45,6 +45,8 @@
 #define SH_REPLY_MAX (32u * 1024u) /* what the reply may hold, as on the PS5 */
 #define SH_COPY_BUF (64u * 1024u)
 #define SH_COPY_MAX (256LL * 1024 * 1024)
+/* Names a copy tries for its temporary file before it gives up (each one taken is someone's). */
+#define SH_PART_TRIES 128
 #define SH_DEPTH 64
 /* A search of a big drive stops after this long and says so: every other command waits for it. */
 #define SH_WALK_S 30
@@ -683,7 +685,7 @@ static int c_help(sh_t *s) {
         "  rmdir <path>...         remove empty directory\n"
         "  rm [-rf] <path>...      delete\n"
         "  cp [-r] SRC... DST      file or dir copy (256 MiB a file)\n"
-        "  mv SRC... DST           rename; a file also to another drive\n"
+        "  mv SRC... DST           rename; a file also to another drive (256 MiB)\n"
         "  chmod [-R] OCT <path>   change mode (octal only)\n"
         "  ln -s TARGET LINK       create symbolic link\n"
         "  which <name>            find a homebrew file by name\n"
@@ -1229,23 +1231,49 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
     const char *why = "";
     char *v;
     ssize_t r = -1;
-    int in = open_file(from, &why), out = -1, ok = 0;
+    int in = open_file(from, &why), out = -1, ok = 0, tries;
     if (in < 0) {
         say(b, "%s: %s: %s\n", cmd, from, why);
         return -1;
     }
+    if (fstat(in, &a) != 0) {
+        say(b, "%s: %s: %s\n", cmd, from, strerror(errno));
+        close(in);
+        return -1;
+    }
+    /* Every other command waits while this one copies: a big file is for Files, which copies it as
+     * a job. Here, so that `cp -r` and a `mv` to another drive keep to it too. */
+    if ((long long)a.st_size > SH_COPY_MAX) {
+        close(in);
+        say(b, "%s: %s: %lld bytes is more than 256 MiB; %s it in Files\n", cmd, from, (long long)a.st_size,
+            !strcmp(cmd, "mv") ? "move" : "copy");
+        return -1;
+    }
     /* Opening the target empties it: never the file being copied, under another name. */
-    if (fstat(in, &a) == 0 && stat(to, &t) == 0 && a.st_dev == t.st_dev && a.st_ino == t.st_ino) {
+    if (stat(to, &t) == 0 && a.st_dev == t.st_dev && a.st_ino == t.st_ino) {
         close(in);
         say(b, "%s: %s and %s are the same file\n", cmd, from, to);
         return -1;
     }
     /* (A link is written through, as ever: only its own file is replaced.) */
-    if (lstat(to, &t) == 0 && !S_ISREG(t.st_mode)) part[0] = 0;
-    else snprintf(part, sizeof part, "%.*s/.ps4u-part-%u", (int)(strrchr(to, '/') - to), to,
-                  __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
-    if ((out = open(part[0] ? part : to, O_WRONLY | O_CREAT | O_TRUNC, a.st_mode & 0777)) < 0) {
-        say(b, "%s: %s: %s\n", cmd, to, strerror(errno));
+    if (lstat(to, &t) == 0 && !S_ISREG(t.st_mode)) {
+        part[0] = 0;
+        out = open(to, O_WRONLY | O_CREAT | O_TRUNC, a.st_mode & 0777);
+    } else {
+        /* A new file of this copy's own (O_EXCL, never through a link): a name that is already
+         * there is someone's. A link put at it would be written through, over whatever file it
+         * names: the helper's keys too. The next number is taken instead, and nothing there is
+         * removed. */
+        for (tries = 0; tries < SH_PART_TRIES; tries++) {
+            snprintf(part, sizeof part, "%.*s/.ps4u-part-%u", (int)(strrchr(to, '/') - to), to,
+                     __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
+            out = open(part, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, a.st_mode & 0777);
+            if (out >= 0 || errno != EEXIST) break;
+        }
+    }
+    if (out < 0) {
+        if (part[0] && errno == EEXIST) say(b, "%s: %s: .ps4u-part-* files in that folder are in the way: remove them\n", cmd, to);
+        else say(b, "%s: %s: %s\n", cmd, to, strerror(errno));
         close(in);
         return -1;
     }
@@ -1401,12 +1429,7 @@ static int c_cp(sh_t *s) {
             continue;
         }
         if (!S_ISDIR(st.st_mode)) {
-            if ((long long)st.st_size > SH_COPY_MAX) {
-                say(&s->b, "cp: %s: %lld bytes is more than 256 MiB; copy it in Files\n", s->argv[i], (long long)st.st_size);
-                bad = 1;
-            } else if (copy_file(&s->b, "cp", from, to) != 0) {
-                bad = 1;
-            }
+            if (copy_file(&s->b, "cp", from, to) != 0) bad = 1;
             continue;
         }
         if (!rec) {
