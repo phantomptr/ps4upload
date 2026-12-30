@@ -1774,6 +1774,61 @@ pub async fn helper_log(State(st): State<AppState>, Query(q): Query<HelperLogQue
 }
 
 /// `POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`
+#[derive(Deserialize)]
+pub struct ReportFileQuery {
+    name: Option<String>,
+}
+
+/// `GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` → that report, made before
+/// with `POST /api/bugreport`, as a download. For a page in a browser and for the phone app: their
+/// reports lie where the person cannot reach them. Only a report's own name is taken, never a
+/// path: 400 `bad_request`. None of that name: 404 `not_found`.
+pub async fn bugreport_file(
+    State(st): State<AppState>,
+    Query(q): Query<ReportFileQuery>,
+) -> Response {
+    let name = q.name.unwrap_or_default();
+    if !crate::bugreport::is_report_name(&name) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "name: a report's name, as POST /api/bugreport answered it",
+        );
+    }
+    let none = || {
+        api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("no report {name}"),
+        )
+    };
+    let Some(dir) = crate::bugreport::report_dir(st.report_dir.as_deref(), st.data_dir.as_deref())
+    else {
+        return none();
+    };
+    let path = dir.join(&name);
+    // A file of its own, no link to another: the folder may be Downloads, where anything can lie.
+    match tokio::fs::symlink_metadata(&path).await {
+        Ok(m) if m.is_file() && m.len() <= crate::bugreport::REPORT_FILE_MAX => {}
+        _ => return none(),
+    }
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, "application/zip".to_string()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    disposition_as("attachment", &name),
+                ),
+                (header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => none(),
+    }
+}
+
 pub async fn bugreport(
     State(st): State<AppState>,
     body: Option<Json<crate::bugreport::Request>>,

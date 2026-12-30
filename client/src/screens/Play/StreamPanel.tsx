@@ -33,7 +33,7 @@ import { useTr } from "../../state/lang";
 import { phaseText } from "../../lib/rpPhaseText";
 import { useAndroidPipStore } from "../../lib/androidPip";
 import { isTauriEnv } from "../../lib/tauriEnv";
-import { isLinuxDesktop, isMobile, isPlayStationPortal } from "../../lib/platform";
+import { hasMouse, isLinuxDesktop, isMobile, isPlayStationPortal } from "../../lib/platform";
 import {
   streamRefusal,
   stopEngineSession,
@@ -1409,7 +1409,7 @@ export function StreamPanel({
             </div>
           )}
           {/* While the stream has the keyboard and mouse: the key that gives them back. */}
-          {playing && kbmKeys.held && prefs.kbmChip && !kbm.captureHint && !settingsOpen && !pip && !kbmKeys.hint && (
+          {playing && kbmKeys.held && prefs.kbmChip && hasMouse() && !kbm.captureHint && !settingsOpen && !pip && !kbmKeys.hint && (
             <KbmReleaseChip low={showBar && !compact} />
           )}
           {playing && kbmKeys.hint && !settingsOpen && !pip && (

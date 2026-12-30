@@ -1684,7 +1684,7 @@ const hu: Translations = {
   loader_closed_help: "Súgó",
   loader_closed_9090_closed: "A 9090-es porton sem válaszolt semmi: a GoldHEN BinLoader kiszolgálója ki van kapcsolva, vagy már nem figyel. Kapcsold be a GoldHEN beállításaiban, a Server Settings alatt. Ha már be van kapcsolva, kapcsold ki, majd újra be.",
   loader_closed_9090_gone: "A 9090-es port átvette az ELF-betöltőt, aztán nem válaszolt többé. Indítsd újra a PS4-et, töltsd be újra a GoldHEN-t, és küldd el újra a segédet: az alkalmazás akkor először a másik formájában küldi az ELF-betöltőt.",
-  loader_closed_still: "Az ELF-betöltő .elf és .bin fájlként is elment, de a 9021-es port zárva marad. Lehet, hogy nem ismeri ennek a PS4-nek a firmware-ét: akkor használd a nexHEN-t. Különben várj egy kicsit, majd küldd el újra a segédet. Még mindig zárva van? Előbb indítsd újra a PS4-et, és töltsd be újra a GoldHEN-t.",
+  loader_closed_still: "Az ELF-betöltő .elf és .bin fájlként is elment, de a 9021-es port zárva marad. Egy bejelentés szerint a 2.4b18.10-nél régebbi GoldHEN nem indítja el: frissítsd a GoldHEN-t. Vagy az ELF-betöltő nem ismeri ennek a PS4-nek a firmware-ét: akkor használd a nexHEN-t. Különben várj egy kicsit, majd küldd el újra a segédet.",
   loader_need_nexhen: "Nem ismert olyan ELF-betöltő-kiadás, amely elindul ennek a PS4-nek a firmware-én, ezért a GoldHEN ott nem tudja elindítani. Használd inkább a nexHEN-t: saját ELF-betöltőt indít, és az oldala a 4.74 és 14.04 közötti firmware-eket sorolja fel.",
   loader_fw_ask: "Milyen firmware van a PS4-en? Ott megtalálod: Beállítások > Rendszer > Rendszerinformációk.",
   loader_fw_other: "Másik firmware",

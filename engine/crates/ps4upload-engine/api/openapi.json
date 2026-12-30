@@ -8003,6 +8003,13 @@
               "null"
             ]
           },
+          "device": {
+            "description": "One line from the app about the device it runs on: which kind of app, what its browser part\ncalls itself, the screen, the controllers it sees. At most [`DEVICE_MAX`] characters are\nkept, on one line.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "screenshots": {
             "description": "Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],\neach at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.",
             "items": {
@@ -10108,7 +10115,6 @@
     },
     "/api/bugreport": {
       "post": {
-        "description": "`POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`",
         "requestBody": {
           "content": {
             "application/json": {
@@ -10211,6 +10217,53 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/bugreport/file": {
+      "get": {
+        "description": "`GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` → that report, made before\nwith `POST /api/bugreport`, as a download. For a page in a browser and for the phone app: their\nreports lie where the person cannot reach them. Only a report's own name is taken, never a\npath: 400 `bad_request`. None of that name: 404 `not_found`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A bug report made before, as a download",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },

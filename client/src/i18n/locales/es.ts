@@ -1684,7 +1684,7 @@ const es: Translations = {
   loader_closed_help: "Ayuda",
   loader_closed_9090_closed: "Tampoco respondió nada en el puerto 9090: el servidor BinLoader de GoldHEN está apagado o dejó de escuchar. Actívalo en los ajustes de GoldHEN, en Server Settings. Si ya está activado, desactívalo y vuelve a activarlo.",
   loader_closed_9090_gone: "El puerto 9090 recibió el cargador ELF y después dejó de responder. Reinicia la PS4, vuelve a cargar GoldHEN y envía el asistente de nuevo: la app enviará entonces primero el cargador ELF en su otra forma.",
-  loader_closed_still: "El cargador ELF se envió como archivo .elf y como archivo .bin, pero el puerto 9021 sigue cerrado. Puede que no conozca el firmware de esta PS4: en ese caso usa nexHEN. Si no, espera un momento y vuelve a enviar el asistente. ¿Sigue cerrado? Reinicia primero la PS4 y vuelve a cargar GoldHEN.",
+  loader_closed_still: "El cargador ELF se envió como archivo .elf y como archivo .bin, pero el puerto 9021 sigue cerrado. Según un aviso, un GoldHEN anterior a 2.4b18.10 no lo pone en marcha: actualiza GoldHEN. O el cargador ELF no conoce el firmware de esta PS4: en ese caso usa nexHEN. Si no, espera un momento y vuelve a enviar el asistente.",
   loader_need_nexhen: "No se conoce ninguna versión del cargador ELF que arranque en el firmware de esta PS4, así que GoldHEN no puede abrirlo ahí. Usa nexHEN: abre su propio cargador ELF y su página indica firmware de 4.74 a 14.04.",
   loader_fw_ask: "¿Qué firmware tiene la PS4? Lo verás en ella en Ajustes > Sistema > Información del sistema.",
   loader_fw_other: "Otro firmware",

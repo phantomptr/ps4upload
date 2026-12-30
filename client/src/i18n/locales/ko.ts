@@ -1684,7 +1684,7 @@ const ko: Translations = {
   loader_closed_help: "도움말",
   loader_closed_9090_closed: "포트 9090에서도 응답이 없습니다. GoldHEN의 BinLoader 서버가 꺼져 있거나 더 이상 연결을 받지 않습니다. GoldHEN 설정의 Server Settings에서 켜세요. 이미 켜져 있다면 껐다가 다시 켜세요.",
   loader_closed_9090_gone: "포트 9090이 ELF 로더를 받은 뒤 응답을 멈췄습니다. PS4를 다시 시작하고 GoldHEN을 다시 로드한 다음 헬퍼를 다시 보내세요. 그러면 앱이 ELF 로더를 다른 형식으로 먼저 보냅니다.",
-  loader_closed_still: "ELF 로더를 .elf 파일과 .bin 파일로 보냈지만 포트 9021이 계속 닫혀 있습니다. 이 PS4의 펌웨어를 모를 수 있습니다. 그렇다면 nexHEN을 사용하세요. 아니라면 잠시 기다린 다음 헬퍼를 다시 보내세요. 그래도 닫혀 있나요? 먼저 PS4를 다시 시작하고 GoldHEN을 다시 로드하세요.",
+  loader_closed_still: "ELF 로더를 .elf 파일과 .bin 파일로 보냈지만 포트 9021이 계속 닫혀 있습니다. 2.4b18.10보다 오래된 GoldHEN은 이를 시작하지 못한다는 보고가 있습니다. GoldHEN을 업데이트하세요. 또는 ELF 로더가 이 PS4의 펌웨어를 모릅니다. 그렇다면 nexHEN을 사용하세요. 아니라면 잠시 기다린 다음 헬퍼를 다시 보내세요.",
   loader_need_nexhen: "이 PS4의 펌웨어에서 시작된다고 알려진 ELF 로더 릴리스가 없어서 GoldHEN으로는 시작할 수 없습니다. 대신 nexHEN을 사용하세요. 자체 ELF 로더를 시작하며, 그 페이지에는 펌웨어 4.74부터 14.04까지 나와 있습니다.",
   loader_fw_ask: "PS4의 펌웨어는 무엇인가요? PS4의 설정 > 시스템 > 시스템 정보에서 확인할 수 있습니다.",
   loader_fw_other: "다른 펌웨어",

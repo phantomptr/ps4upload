@@ -79,15 +79,16 @@ on **ELF Loader**.
 
 ### With GoldHEN
 
-1. Run your jailbreak and load GoldHEN.
+1. Run your jailbreak and load GoldHEN. Use **2.4b18.10 or newer**: a user's 2.4b18.7 took the
+   ELF loader and never started it, and with 2.4b18.10 it worked.
 2. In GoldHEN's settings, under **Server Settings**, turn on the **BinLoader** server (newer
    versions call it the payload loader). It listens on port 9090 and is only used to start the ELF
    loader.
 3. In PS4Upload, press **Send helper**. If nothing answers on port 9021, the app offers **Start the
    ELF loader with GoldHEN**: it downloads the ELF loader, sends it to port 9090, waits a few
    seconds, then sends the helper to port 9021. If port 9021 is still closed then, the app sends
-   the same ELF loader once more as a `.bin` file: GoldHEN's loader was made for those, and an
-   older GoldHEN may not start an `.elf`. The app remembers which way worked for this PS4.
+   the same ELF loader once more as a `.bin` file, which GoldHEN's loader was first made for, and
+   remembers which way worked for this PS4.
 
 You do this again after each PS4 restart, unless GoldHEN starts the ELF loader for you:
 
@@ -121,14 +122,25 @@ listening. Turn it off and on again in GoldHEN's Server Settings, or restart the
 jailbreak again.
 
 **The ELF loader was sent, but port 9021 stays closed**: the app has sent it as an `.elf` and as a
-`.bin` file by then. Most likely that version of the ELF loader does not know your firmware:
-[the table above](#how-do-i-get-it-working-with-goldhen-or-nexhen) says which one to use, or
-whether you need nexHEN. Otherwise wait a moment and send the helper again. Still closed? Restart
-the PS4, load GoldHEN again, and send the helper once more.
+`.bin` file by then. Two things are known to cause this:
+
+- **GoldHEN is older than 2.4b18.10.** A user's 2.4b18.7 took the ELF loader and never started it;
+  after updating to 2.4b18.10 it worked. Update GoldHEN, or use nexHEN.
+- **That version of the ELF loader does not know your firmware.**
+  [The table above](#how-do-i-get-it-working-with-goldhen-or-nexhen) says which one to use, or
+  whether you need nexHEN.
+
+Otherwise wait a moment and send the helper again. Still closed? Restart the PS4, load GoldHEN
+again, and send the helper once more.
 
 **Port 9090 took the ELF loader and then stopped answering**: GoldHEN's loader stopped after the
 file it was sent. Restart the PS4, load GoldHEN again, and send the helper again: the app then
 sends the ELF loader in its other form first.
+
+**Still stuck? Send us a report.** In GoldHEN's Server Settings, turn on **Klog Server**. Press
+**Send helper** once more, then open **Bug Report** in the app and create a report right away. It
+holds what the PS4 itself said while the ELF loader and the helper started, which is the only way
+for us to see why they stop on a PS4 we don't have. Please also tell us your GoldHEN version.
 
 **The helper was sent but never answers**: on a firmware its toolkit does not know, it stops at
 once (the PS4 may say "Unsupported firmware"). It knows firmware up to 14.04.

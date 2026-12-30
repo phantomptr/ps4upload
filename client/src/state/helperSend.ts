@@ -234,8 +234,9 @@ async function deliver(
     } catch (e) {
       if (isLoaderClosed(e) && !other) {
         // Port 9090 took the other form moments ago and is gone now: that form stopped it. After a
-        // restart of the PS4 this one goes first.
-        usePayloadsStore.getState().say(addr, { form });
+        // restart of the PS4 this one goes first, and by itself: the person started the loader
+        // through GoldHEN here, and its port took a file.
+        usePayloadsStore.getState().say(addr, { runs: "goldhen", form });
         why(tr("loader_closed_9090_gone"));
       } else {
         why(isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e));

@@ -1684,7 +1684,7 @@ const tr: Translations = {
   loader_closed_help: "Yardım",
   loader_closed_9090_closed: "9090 numaralı bağlantı noktasında da yanıt yok: GoldHEN'in BinLoader sunucusu kapalı ya da dinlemeyi bıraktı. GoldHEN ayarlarında, Server Settings altında açın. Zaten açıksa kapatıp yeniden açın.",
   loader_closed_9090_gone: "9090 numaralı bağlantı noktası ELF yükleyiciyi aldı, sonra yanıt vermeyi bıraktı. PS4'ü yeniden başlatın, GoldHEN'i yeniden yükleyin ve yardımcıyı yeniden gönderin: uygulama o zaman ELF yükleyiciyi önce öteki biçimiyle gönderir.",
-  loader_closed_still: "ELF yükleyici hem .elf hem de .bin dosyası olarak gönderildi ama 9021 kapalı kalıyor. Bu PS4'ün yazılımını tanımıyor olabilir: o zaman nexHEN kullanın. Değilse biraz bekleyin, sonra yardımcıyı yeniden gönderin. Hâlâ kapalı mı? Önce PS4'ü yeniden başlatın ve GoldHEN'i yeniden yükleyin.",
+  loader_closed_still: "ELF yükleyici hem .elf hem de .bin dosyası olarak gönderildi ama 9021 kapalı kalıyor. Bir bildirime göre 2.4b18.10'dan eski GoldHEN onu başlatmıyor: GoldHEN'i güncelleyin. Ya da ELF yükleyici bu PS4'ün yazılımını tanımıyor: o zaman nexHEN kullanın. Değilse biraz bekleyin, sonra yardımcıyı yeniden gönderin.",
   loader_need_nexhen: "Bu PS4'ün yazılımında başladığı bilinen bir ELF yükleyici sürümü yok, bu yüzden GoldHEN onu orada başlatamaz. Bunun yerine nexHEN kullanın: kendi ELF yükleyicisini başlatır ve sayfası 4.74 ile 14.04 arası yazılımları listeler.",
   loader_fw_ask: "PS4'te hangi yazılım var? PS4'te Ayarlar > Sistem > Sistem Bilgileri bölümünde görürsünüz.",
   loader_fw_other: "Başka bir yazılım",

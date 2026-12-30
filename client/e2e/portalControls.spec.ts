@@ -153,6 +153,11 @@ test.describe("a PlayStation Portal", () => {
     await page.getByTestId("rp-fullscreen").filter({ visible: true }).tap();
     await expect(stage).toHaveAttribute("data-full", /./);
     await expect(onScreen(page)).toHaveCount(0);
+    // The picture has the keys, and there is neither a keyboard nor a mouse: nothing about them
+    // is said on it (reported from a real one: "Ctrl+Alt to release" sat on the picture).
+    await stage.tap({ position: { x: 60, y: 200 } });
+    await expect.poll(() => page.evaluate(() => !!document.querySelector('[data-testid="rp-stage"]')?.contains(document.activeElement))).toBe(true);
+    await expect(page.getByTestId("rp-kbm-chip")).toHaveCount(0);
 
     // The menu still has the switch.
     await page.getByTestId("rp-menu-handle").tap();

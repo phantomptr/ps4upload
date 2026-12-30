@@ -1619,7 +1619,7 @@ const en: Translations = {
   loader_closed_help: "Help",
   loader_closed_9090_closed: "Nothing answered on port 9090 either: GoldHEN's BinLoader server is off, or it stopped listening. Turn it on in GoldHEN's settings, under Server Settings. If it is on already, turn it off and on again.",
   loader_closed_9090_gone: "Port 9090 took the ELF loader and then stopped answering. Restart the PS4, load GoldHEN again, and send the helper again: the app then sends the ELF loader in its other form first.",
-  loader_closed_still: "The ELF loader was sent as an .elf and as a .bin file, but port 9021 stays closed. It may not know this PS4's firmware: then use nexHEN. Otherwise wait a moment and send the helper again. Still closed? Restart the PS4 and load GoldHEN again first.",
+  loader_closed_still: "The ELF loader was sent as an .elf and as a .bin file, but port 9021 stays closed. A GoldHEN older than 2.4b18.10 is reported not to start it: update GoldHEN. Or the ELF loader does not know this PS4's firmware: then use nexHEN. Otherwise wait a moment and send the helper again.",
   loader_need_nexhen: "No release of the ELF loader is known to start on this PS4's firmware, so GoldHEN can't start it there. Use nexHEN instead: it starts its own ELF loader, and its page lists firmware 4.74 to 14.04.",
   loader_fw_ask: "Which firmware is on the PS4? You find it there in Settings > System > System Information.",
   loader_fw_other: "Another firmware",

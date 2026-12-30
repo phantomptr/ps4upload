@@ -127,6 +127,8 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
         Ok(v) => v,
         Err(e) => return json_err(StatusCode::NOT_FOUND, format!("read {path}: {e}")),
     };
+    // (Of the file as it is on this computer, also when it goes out as raw code.)
+    let file_sha = crate::payload_catalog::sha256_hex(&image);
     let mut image = image;
     let mut elf = payload::is_elf(&image);
     // Made raw code here: no longer an ELF, whatever the file is called.
@@ -177,6 +179,25 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     let Some(_slot) = st.sending.take(&addr) else {
         return busy();
     };
+    // Which file it is, in the log and among what the PS4 says while it starts (a bug report has
+    // both): the same size can be more than one build.
+    let named = format!(
+        "{} (sha256 {}…){}",
+        std::path::Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        &file_sha[..12],
+        if made_raw {
+            ", made raw code for a loader that starts no ELF"
+        } else {
+            ""
+        }
+    );
+    ps4upload_core::clog!(Info, "payload", "{named} goes to {addr} port {port}");
+    if port == ps4upload_core::LOADER_PORT || port == ps4upload_core::BIN_LOADER_PORT {
+        ps4upload_core::start_log::note(&addr, &format!("next: {named}"));
+    }
     let pass = crate::helper_send::Pass::new(b.confirm, b.force);
     if let Err(r) = crate::helper_send::check(&st, &addr, &image, pass).await {
         return *r;

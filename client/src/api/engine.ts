@@ -1315,6 +1315,12 @@ export interface BugReport {
   bytes: number;
 }
 
+/** A report made before, as a download from the engine: for a page in a browser and for the phone
+ *  app, whose reports lie where the person cannot reach them. */
+export function bugReportFileUrl(name: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/bugreport/file?name=${encodeURIComponent(name)}`;
+}
+
 export async function createBugReport(
   input: {
     addr?: string;
@@ -1324,10 +1330,16 @@ export async function createBugReport(
     screenshots?: { name: string; base64: string }[];
     /** Unix ms: only engine log lines from then on. */
     sinceMs?: number;
+    /** This app's version: the engine knows only its own. */
+    appVersion?: string;
+    /** One line about the device the app runs on (lib/deviceLine). */
+    device?: string;
   },
   opts?: RequestOptions,
 ): Promise<BugReport> {
   const body: Record<string, unknown> = {};
+  if (input.appVersion) body.app_version = input.appVersion;
+  if (input.device) body.device = input.device;
   if (input.sinceMs !== undefined) body.since_ms = Math.floor(input.sinceMs);
   if (input.addr) body.addr = input.addr;
   if (input.whatHappened) body.what_happened = input.whatHappened;

@@ -7,10 +7,23 @@ What's new in PS4Upload, written for humans.
 ## Unreleased
 
 - **GoldHEN: "The ELF loader was sent, but port 9021 stays closed".** Two people reported this on firmware the
-  ELF loader knows: GoldHEN took the file and never started it. GoldHEN's loader was made for `.bin` files, and
-  an older GoldHEN may not start an `.elf`. When port 9021 is still closed after the `.elf`, the app now sends the
-  same ELF loader once more as a `.bin` file by itself, and uses the way that worked first from then on. Not tested
-  on a PS4 yet.
+  ELF loader knows: GoldHEN took the file and never started it. One of them found the cause: with GoldHEN
+  2.4b18.7 it never started, and after updating to 2.4b18.10 it did. The message now says so. And when port 9021
+  is still closed after the `.elf`, the app sends the same ELF loader once more as a `.bin` file by itself, which
+  GoldHEN's loader was first made for, and uses the way that worked first from then on. The `.bin` way is not
+  tested on a PS4 yet.
+- **Bug reports show why the ELF loader or the helper doesn't start.** For 40 seconds after it sends one of them,
+  the app listens to what the PS4 itself says (the Klog Server of GoldHEN and nexHEN), and a bug report made
+  afterwards has it, also when the helper never answered. It only listens, and nothing is sent anywhere unless you
+  share the report. If you are stuck at "port 9021 stays closed": turn on Klog Server in GoldHEN's Server
+  Settings, press Send helper once more, then create a bug report. Not tested on a PS4 yet.
+- **Bug reports can be taken off a phone, and say which app made them.** A report made in the Android app stayed
+  in a folder that only developer tools reach: there is a **Share** button now, and in a browser a **Download**
+  button (the report lies on the computer the engine runs on). Every report said "App: unknown": it now names
+  the app's version, and the device the app runs on (which kind of app, its screen, the controllers it sees).
+  Reported from a real PlayStation Portal. Share is not tested on a phone yet.
+- **Remote Play on a PlayStation Portal, a phone or a TV:** "Ctrl+Alt to release" no longer sits on the picture
+  where there is no mouse. Reported from a real PlayStation Portal.
 
 ## 14.0.20
 

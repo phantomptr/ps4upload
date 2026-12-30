@@ -1585,13 +1585,18 @@ there.
 
 | Route | Answer |
 |---|---|
-| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>, "app_version"?: "...", "device"?: "<one line about the device the app runs on, at most 900 characters>"}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` | That report as a download (`application/zip`), for a page in a browser and for the phone app, whose reports lie where the person cannot reach them. Only the `name` a `POST /api/bugreport` answered is taken, never a path: 400 `bad_request`; none of that name: 404 `not_found` |
 | `POST /api/bugreport/ai-help` `{"title":"...", "detail"?, "app_version"?, "platform"?, "helper_version"?, "firmware"?, "app_log"?: [{"ts":<unix ms>,"level":"error","message":"..."}]}` | `{"text":"..."}`: the error as a question to paste into an AI app, with the engine's and the app's log lines around it (at most 40), masked like a bug report. Nothing is sent anywhere. |
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
 `console/startup.log`, `console/startup.log.old`, `console/stderr.log`, `console/stderr.log.old`,
-`console/ava1_events.log`. Addresses and user names
+`console/ava1_events.log`. `logs/ps4-start-kernel.log` is what the PS4's kernel said while the
+last payloads started there (the ELF loader, the helper), with a line for each send and how it
+went: the engine listens on the PS4's kernel log port (3232, GoldHEN's and nexHEN's Klog Server)
+for 40 seconds after a send to port 9021 or 9090, so this is there when no helper runs. It never
+writes to that port; `PS4UPLOAD_START_LOG=0` turns the listening off. Addresses and user names
 are masked (`<ip-1>`), never keys. Written to the user's Downloads folder (desktop) or the app's
 data folder (phone), returned as `path`.
 

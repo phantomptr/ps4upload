@@ -1011,6 +1011,7 @@ pub fn router(state: AppState) -> Router {
             "/api/bugreport",
             post(api::bugreport).layer(DefaultBodyLimit::max(24 << 20)),
         )
+        .route("/api/bugreport/file", get(api::bugreport_file))
         .route("/api/bugreport/ai-help", post(ai_help::ai_help))
         .route(
             "/api/payload/send",

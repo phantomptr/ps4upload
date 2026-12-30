@@ -12,6 +12,9 @@
 //!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
 //!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
 //!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
+//! - `logs/ps4-start-kernel.log`: what the PS4's kernel said while the last payloads started there
+//!   (the ELF loader, the helper), with a line for each send. Heard by the engine on the PS4's
+//!   kernel log port, so it is there when no helper runs (`ps4upload_core::start_log`).
 //!
 //! Masked in every file: IPv4 and IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
@@ -34,6 +37,10 @@ pub const ENGINE_LOG_MAX: u64 = 2 << 20;
 /// The newest crash reports (crash_reports.rs) a bug report takes, and the most of each.
 const CRASHES_MAX: usize = 10;
 const CRASH_MAX_BYTES: usize = 64 * 1024;
+/// What the PS4's kernel said while payloads started (`ps4upload_core::start_log`), in the zip.
+pub const START_LOG: &str = "logs/ps4-start-kernel.log";
+/// The most kept of what the app says about its device.
+pub const DEVICE_MAX: usize = 900;
 /// The console logs, as named in the zip.
 pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/startup.log", "console/startup.log"),
@@ -356,6 +363,10 @@ pub struct Request {
     pub what_happened: Option<String>,
     pub app_log: Option<Vec<Value>>,
     pub app_version: Option<String>,
+    /// One line from the app about the device it runs on: which kind of app, what its browser part
+    /// calls itself, the screen, the controllers it sees. At most [`DEVICE_MAX`] characters are
+    /// kept, on one line.
+    pub device: Option<String>,
     /// Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],
     /// each at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.
     pub screenshots: Option<Vec<Screenshot>>,
@@ -465,6 +476,30 @@ pub(crate) async fn console_tail(
     }
 }
 
+/// Whether `name` is one this module gives a report (`ps4upload-report-YYYYMMDD-HHMMSS.zip`, with
+/// `-2`, `-3`... for one made in the same second). Only such a name is ever read back.
+pub fn is_report_name(name: &str) -> bool {
+    let Some(rest) = name
+        .strip_prefix("ps4upload-report-")
+        .and_then(|r| r.strip_suffix(".zip"))
+    else {
+        return false;
+    };
+    let digits = |s: &str, n: std::ops::RangeInclusive<usize>| {
+        n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+    };
+    let mut parts = rest.split('-');
+    let (Some(day), Some(time), again, None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    digits(day, 8..=8) && digits(time, 6..=6) && again.is_none_or(|n| digits(n, 1..=4))
+}
+
+/// The most of a report that is given out again: more is none of ours.
+pub const REPORT_FILE_MAX: u64 = 96 << 20;
+
 /// The folder a report goes to: `explicit`, else Downloads, else the data folder.
 pub fn report_dir(explicit: Option<&Path>, data_dir: Option<&Path>) -> Option<PathBuf> {
     if let Some(d) = explicit {
@@ -541,6 +576,15 @@ pub async fn build(
             }
         }
     }
+    // What the PS4 said while the last payloads started there: there also when no helper answers.
+    if let Some(text) = req
+        .addr
+        .as_deref()
+        .and_then(ps4upload_core::start_log::text)
+    {
+        console_files.push(START_LOG);
+        files.push((START_LOG.to_string(), red.text(&text).into_bytes()));
+    }
     // What the engine or the app left behind when something in it failed.
     let crashes = data_dir
         .map(|d| crate::crash_reports::newest(d, req.since_ms, CRASHES_MAX, CRASH_MAX_BYTES))
@@ -552,8 +596,23 @@ pub async fn build(
             red.text(&text).into_bytes(),
         ));
     }
+    // What the app says of its device, as one bounded line: it is typed by nobody, but a report
+    // takes no more than it needs.
+    let device: Option<String> = req
+        .device
+        .as_deref()
+        .map(|d| {
+            d.chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .take(DEVICE_MAX)
+                .collect::<String>()
+                .trim()
+                .to_string()
+        })
+        .filter(|d| !d.is_empty());
     let report = json!({
         "app_version": req.app_version,
+        "app_device": device,
         "engine_version": crate::VERSION,
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
@@ -587,9 +646,10 @@ pub async fn build(
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
     let what = red.text(req.what_happened.as_deref().unwrap_or("").trim());
     let md = format!(
-        "# PS4Upload bug report\n\n- Created: {} UTC\n- App: {}\n- Engine: {}\n- Computer: {} ({})\n- Console: {}\n- Firmware: {}\n\n## What happened\n\n{}\n",
+        "# PS4Upload bug report\n\n- Created: {} UTC\n- App: {}\n- App's device: {}\n- Engine: {}\n- Computer: {} ({})\n- Console: {}\n- Firmware: {}\n\n## What happened\n\n{}\n",
         stamp(now),
         req.app_version.as_deref().unwrap_or("unknown"),
+        device.as_deref().unwrap_or("not said"),
         crate::VERSION,
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -765,6 +825,36 @@ mod tests {
         assert_eq!(out[0].1, png);
         let many: Vec<_> = (0..9).map(|_| shot("p", enc(&png))).collect();
         assert_eq!(screenshot_files(&many).len(), SCREENSHOTS_MAX);
+    }
+
+    #[test]
+    fn only_a_reports_own_name_is_one() {
+        for ok in [
+            "ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-20261230-195812-2.zip",
+            "ps4upload-report-20261230-195812-1234.zip",
+        ] {
+            assert!(is_report_name(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "report.zip",
+            "ps4upload-report-.zip",
+            "ps4upload-report-20261230-195812",
+            "ps4upload-report-20261230-195812.zip.exe",
+            "ps4upload-report-2026123-195812.zip",
+            "ps4upload-report-20261230-19581a.zip",
+            "ps4upload-report-20261230-195812-.zip",
+            "ps4upload-report-20261230-195812-12345.zip",
+            "ps4upload-report-20261230-195812-2-3.zip",
+            "../ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-20261230-195812/../x.zip",
+            "ps4upload-report-20261230-195812\\x.zip",
+            "/tmp/ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-٢٠٢٦١٢٣٠-195812.zip",
+        ] {
+            assert!(!is_report_name(bad), "{bad}");
+        }
     }
 
     #[test]

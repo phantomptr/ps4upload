@@ -266,6 +266,7 @@ describe("how a send goes, for every place that shows it", () => {
     expect(forms).toEqual(["elf", "raw"]);
     expect(ports).toEqual(["9021", "9090", "9021", "9090", "9021"]);
     expect(view()).toMatchObject({ kind: "closed", port: 9021, why: expect.stringContaining("as an .elf and as a .bin file") });
+    expect(view()).toMatchObject({ why: expect.stringContaining("older than 2.4b18.10") });
     // Nothing was learned about this PS4.
     expect(usePayloadsStore.getState().said[A]).toEqual({ runs: "goldhen" });
   });
@@ -280,6 +281,28 @@ describe("how a send goes, for every place that shows it", () => {
     expect(ports).toEqual(["9021", "9090", "9021", "9090"]);
     expect(view()).toMatchObject({ kind: "closed", port: 9021, why: expect.stringContaining("then stopped answering") });
     expect(usePayloadsStore.getState().said[A]).toEqual({ runs: "goldhen", form: "raw" });
+  });
+
+  it("pressed on the card, and GoldHEN's port is gone after the ELF: the next press sends raw code by itself", async () => {
+    loaderClosed = true;
+    starts = "raw";
+    diesAfter = 1;
+    const p = sendHelperTo(A, "PS4", { how: "card", showsLoaderHelp: true, startLoader: { kind: "newest", atLeast: "v0.7" } }).then(
+      (v) => v,
+      () => "failed",
+    );
+    await vi.advanceTimersByTimeAsync(TWICE);
+    expect(await p).toBe("failed");
+    expect(forms).toEqual(["elf"]);
+    expect(usePayloadsStore.getState().said[A]).toEqual({ runs: "goldhen", form: "raw" });
+    // The PS4 was restarted and GoldHEN loaded again: its port is back.
+    diesAfter = Infinity;
+    forms = [];
+    ports = [];
+    useHelperSends.setState({ byAddr: {} });
+    expect(await run()).toBe(true);
+    expect(forms).toEqual(["raw"]);
+    expect(ports).toEqual(["9021", "9090", "9021"]);
   });
 
   it("starting it once through GoldHEN is remembered for the next press", async () => {

@@ -1684,7 +1684,7 @@ const zhTW: Translations = {
   loader_closed_help: "說明",
   loader_closed_9090_closed: "連接埠 9090 也沒有回應：GoldHEN 的 BinLoader 伺服器已關閉，或者不再接受連線。請在 GoldHEN 設定的 Server Settings 中打開它。如果已經打開，請關閉後再打開。",
   loader_closed_9090_gone: "連接埠 9090 收下了 ELF 載入器，隨後不再回應。請重新啟動 PS4，重新載入 GoldHEN，再重新傳送小幫手：屆時應用程式會先以另一種形式傳送 ELF 載入器。",
-  loader_closed_still: "ELF 載入器已當作 .elf 檔案和 .bin 檔案傳送，但連接埠 9021 仍然關閉。它可能不認得這台 PS4 的韌體：那就請用 nexHEN。否則請稍等片刻，再重新傳送小幫手。還是關閉？請先重新啟動 PS4 並重新載入 GoldHEN。",
+  loader_closed_still: "ELF 載入器已當作 .elf 檔案和 .bin 檔案傳送，但連接埠 9021 仍然關閉。有使用者回報，早於 2.4b18.10 的 GoldHEN 無法啟動它：請更新 GoldHEN。或者 ELF 載入器不認得這台 PS4 的韌體：那就請用 nexHEN。否則請稍等片刻，再重新傳送小幫手。",
   loader_need_nexhen: "目前沒有已知能在這台 PS4 的韌體上啟動的 ELF 載入器版本，所以 GoldHEN 無法在上面啟動它。請改用 nexHEN：它會啟動自己的 ELF 載入器，其頁面列出的韌體為 4.74 到 14.04。",
   loader_fw_ask: "PS4 是什麼韌體？可以在 PS4 的 設定 > 系統 > 系統資訊 中查看。",
   loader_fw_other: "其他韌體",

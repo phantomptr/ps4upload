@@ -46,11 +46,34 @@ test("Create report sends what was written, the PS4 and what was being done, the
   await expect(page.getByText("ps4upload-report-1.zip", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open GitHub issues" })).toBeVisible();
   expect(sent).toMatchObject({ addr: "192.0.2.10" });
+  // The app's own version and the device it runs on go along: the engine knows neither.
+  expect(String(sent!.app_version)).toMatch(/^\d+\.\d+\.\d+/);
+  expect(String(sent!.device)).toMatch(/^page in a browser \| Mozilla\/5\.0 .* \| controllers: /);
   expect(String(sent!.what_happened)).toContain("Installing");
   expect(String(sent!.what_happened)).toContain("The install stopped at 40%");
   expect(Array.isArray(sent!.app_log)).toBe(true);
   // Once made, the draft goes.
   await expect(page.getByLabel("What happened?")).toHaveValue("");
+  expect(errors).toEqual([]);
+});
+
+test("in a browser the report is on the engine's computer: Download fetches it", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await mockEngine(page, (path) => (path === "/api/bugreport" ? READY : undefined));
+  await openScreen(page, "/bug-report", "Bug Report");
+  await page.getByRole("button", { name: "Create report" }).click();
+  await expect(page.getByText("Report ready")).toBeVisible();
+  // No file manager to show it in, and nothing to share with: one way to get it.
+  await expect(page.getByRole("button", { name: "Show in folder" })).toHaveCount(0);
+  await expect(page.getByTestId("bug-report-share")).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByTestId("bug-report-download").click();
+  const got = await download;
+  expect(got.suggestedFilename()).toBe("ps4upload-report-1.zip");
+  // From the engine, by the report's own name.
+  const from = new URL(got.url());
+  expect(from.pathname).toBe("/api/bugreport/file");
+  expect(from.searchParams.get("name")).toBe("ps4upload-report-1.zip");
   expect(errors).toEqual([]);
 });
 

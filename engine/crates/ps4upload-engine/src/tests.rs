@@ -687,6 +687,7 @@ async fn a_payload_file_goes_to_the_loader() {
 /// with start code in front of it, and nothing else does.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_elf_loader_goes_as_raw_code_when_asked() {
+    crate::logs::init(None);
     let dir = TempDir::new("payload-raw");
     let mut st = state(None);
     st.data_dir = Some(dir.0.clone());
@@ -714,6 +715,20 @@ async fn the_elf_loader_goes_as_raw_code_when_asked() {
     assert_eq!(&got[start..got.len() - 4], &elf[..]);
     assert_eq!(got[got.len() - 4..], (elf.len() as u32).to_le_bytes());
     assert_eq!(got, crate::own_loader::raw_form(&elf));
+    // The log names the file by what is on this computer, not by what went out.
+    let named = format!(
+        "elfldr.elf (sha256 {}…), made raw code",
+        &crate::payload_catalog::sha256_hex(&elf)[..12]
+    );
+    let (_, log) = req(a, "GET", "/api/logs/recent?limit=2000", b"").await;
+    assert!(
+        log["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["message"].as_str().is_some_and(|m| m.contains(&named))),
+        "{named}"
+    );
 
     // Without `raw` the same file goes as the ELF it is.
     let (port, loader) = fake_loader();
@@ -2156,10 +2171,17 @@ async fn a_bug_report_zip_with_masked_addresses() {
     .unwrap();
     st.data_dir = Some(data);
     let a = start(st).await;
+    // What the PS4's kernel said while a payload started, and the engine's line about the send.
+    ps4upload_core::start_log::note(
+        "127.0.0.1:9130",
+        "sent an ELF of 199984 bytes to port 9090, asked by 10.0.0.7",
+    );
     let req_body = body(json!({
         "addr": "127.0.0.1",
         "what_happened": "it stopped at 10.0.0.7",
         "app_log": [{"msg": "sent to 10.0.0.7"}, "plain line"],
+        "app_version": "14.0.21",
+        "device": format!("phone app on a PlayStation Portal | Android 13\n| controllers: Wireless Controller{}", "x".repeat(2000)),
     }));
     let (code, v) = req(a, "POST", "/api/bugreport", &req_body).await;
     assert_eq!(code, 200, "{v}");
@@ -2194,12 +2216,37 @@ async fn a_bug_report_zip_with_masked_addresses() {
         md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),
         "{md}"
     );
+    // The app's own version and device: one line, and no longer than a report needs.
+    assert!(md.contains("- App: 14.0.21\n"), "{md}");
+    let device = md
+        .lines()
+        .find_map(|l| l.strip_prefix("- App's device: "))
+        .unwrap();
+    assert!(
+        device.starts_with(
+            "phone app on a PlayStation Portal | Android 13 | controllers: Wireless Controllerxxx"
+        ),
+        "{device}"
+    );
+    assert_eq!(device.chars().count(), crate::bugreport::DEVICE_MAX);
     let app = read("logs/app.jsonl");
     assert_eq!(app, "{\"msg\":\"sent to <ip-2>\"}\nplain line\n");
     let rj: serde_json::Value = serde_json::from_str(&read("report.json")).unwrap();
     assert_eq!(rj["console"]["reachable"], true);
     assert_eq!(rj["engine_version"], VERSION);
     let _ = read("logs/engine.log");
+    let started = read(crate::bugreport::START_LOG);
+    assert!(
+        started.contains("sent an ELF of 199984 bytes to port 9090, asked by <ip-2>"),
+        "{started}"
+    );
+    assert!(
+        rj["console_logs"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(crate::bugreport::START_LOG)),
+        "{rj}"
+    );
     // The console not answering is no failure: the report says so.
     let b = start({
         let mut st = state(Some(Arc::new(
@@ -2220,6 +2267,41 @@ async fn a_bug_report_zip_with_masked_addresses() {
     .await;
     assert_eq!(code, 200, "{v}");
     assert_ne!(v["name"], name);
+
+    // The report again, as a download: by its own name only.
+    let (code, head, bytes) = raw(a, "GET", &format!("/api/bugreport/file?name={name}"), b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(bytes, std::fs::read(&path).unwrap());
+    assert!(
+        head.contains("application/zip") && head.contains(&format!("filename=\"{name}\"")),
+        "{head}"
+    );
+    for bad in [
+        "".to_string(),
+        "report.json".to_string(),
+        format!("../reports/{name}"),
+        format!("{}/{name}", out.display()),
+        "ps4upload-report-20200101-000000.zip".to_string(),
+    ] {
+        let (code, v) = req(
+            a,
+            "GET",
+            &format!("/api/bugreport/file?name={}", bad.replace('/', "%2F")),
+            b"",
+        )
+        .await;
+        assert!(code == 400 || code == 404, "{bad}: {code} {v}");
+    }
+    // A link in the folder under a report's name is not followed.
+    #[cfg(unix)]
+    {
+        let secret = node.scratch().join("secret.txt");
+        std::fs::write(&secret, "not a report").unwrap();
+        let link = "ps4upload-report-20200101-000001.zip";
+        std::os::unix::fs::symlink(&secret, out.join(link)).unwrap();
+        let (code, _) = req(a, "GET", &format!("/api/bugreport/file?name={link}"), b"").await;
+        assert_eq!(code, 404);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
