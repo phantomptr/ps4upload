@@ -1020,6 +1020,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
                     key,
                     safety: safety.clone(),
                     at_ms: crate::logs::now_ms(),
+                    going_back: false,
                     problem: None,
                 })),
                 Ok((Some(image), None)) => Ready::Alone(dest.clone(), image_name, image),

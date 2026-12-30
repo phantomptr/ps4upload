@@ -12,7 +12,8 @@
 //!   as soon as the PS4 answers and no game runs there.
 //! - From before an image is sent until its save is whole, the pair is in
 //!   `<data dir>/save-restores.json`. An engine that stopped in between finishes the save when its
-//!   PS4 answers again and no game runs, or puts the old one back ([`go_on`]). When neither can be done, now or
+//!   PS4 answers again and no game runs, or puts the old one back ([`go_on`]; always when that was
+//!   decided before it stopped). When neither can be done, now or
 //!   while the engine ran, the entry stays with the reason: `GET /api/ps4/saves/backups` has it in `cut_off`, and Transfers shows a
 //!   failed transfer that names the safety backup.
 
@@ -88,6 +89,10 @@ pub struct Pair {
     /// Unix ms.
     #[serde(default)]
     pub at_ms: u64,
+    /// Its key did not arrive, so the image from before goes back: also after a restart, where the
+    /// person was told so already.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub going_back: bool,
     /// Why it could be neither finished nor undone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
@@ -592,6 +597,16 @@ async fn tend(
         }
     }
     let why = key.error.unwrap_or_else(|| "it was cancelled".into());
+    // Written down before anything is sent, as the restore itself was.
+    p.pair.going_back = true;
+    let kept = edit(dir, |l| {
+        for o in l.iter_mut().filter(|o| o.id == p.pair.id) {
+            o.going_back = true;
+        }
+    });
+    if let Err(e) = kept {
+        ps4upload_core::clog!(Warn, "saves", "cannot save {FILE}: {e}");
+    }
     let back = put_back(transfers, c, &p.pair);
     let said = match &back {
         Ok(id) => format!(
@@ -810,6 +825,15 @@ async fn settle(st: &AppState, c: &Arc<Client>, dir: &Path, p: &Pair) -> bool {
         let (f, want) = (h.new.clone(), h.new_hash.clone());
         async move { want.is_some() && hash_here(&f).await.ok() == want }
     };
+    let undo = || {
+        ps4upload_core::clog!(Info, "saves", "restore: {name} is undone");
+        put_back(&st.transfers, c, p)
+            .map(|id| Sent {
+                back: Some(id),
+                ..Sent::new(String::new(), String::new(), p.clone())
+            })
+            .map_err(Some)
+    };
     let sent = match (image, key) {
         (At::New, At::New) => {
             ps4upload_core::clog!(Info, "saves", "restore: {name} was whole");
@@ -822,20 +846,13 @@ async fn settle(st: &AppState, c: &Arc<Client>, dir: &Path, p: &Pair) -> bool {
             return true;
         }
         (At::Other, _) | (_, At::Other) => Err(None),
+        (At::New, _) if p.going_back && p.image.old.is_file() => undo(),
         _ if readable(&p.image).await && readable(&p.key).await => {
             ps4upload_core::clog!(Info, "saves", "restore: {name} goes on");
             send(&st.transfers, c, Some(dir), p.clone()).map_err(Some)
         }
         // The backup is gone: the save from before goes back.
-        (At::New, _) if p.image.old.is_file() => {
-            ps4upload_core::clog!(Info, "saves", "restore: {name} is undone");
-            put_back(&st.transfers, c, p)
-                .map(|id| Sent {
-                    back: Some(id),
-                    ..Sent::new(String::new(), String::new(), p.clone())
-                })
-                .map_err(Some)
-        }
+        (At::New, _) if p.image.old.is_file() => undo(),
         _ => Err(None),
     };
     match sent {

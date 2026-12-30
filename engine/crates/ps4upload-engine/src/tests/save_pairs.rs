@@ -49,6 +49,7 @@ async fn pair(node: &TestNode) -> Pair {
         key: half("S.bin").await.unwrap(),
         safety: old.clone(),
         at_ms: crate::logs::now_ms(),
+        going_back: false,
         problem: None,
     }
 }
@@ -316,6 +317,27 @@ async fn the_old_image_goes_back_when_the_game_is_closed() {
     })
     .await;
     until("settled", || kept(&st).is_empty()).await;
+}
+
+/// The app stops after it said that the image from before goes back: the next one puts it back too,
+/// and does not finish the restore instead.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_old_image_goes_back_after_a_restart_too() {
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    cut_by_a_game(&node, &st, pair(&node).await).await;
+    until("going back", || going_back(&st).is_some()).await;
+    let left = kept(&st);
+
+    // (Another PS4 and engine as they were then: the first engine still runs here.)
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    save_pairs::put(st.data_dir.as_deref(), &left[0]).unwrap();
+    let _a = start(st.clone()).await;
+    until("settled", || kept(&st).is_empty()).await;
+    assert_eq!(on_ps4(&node), (b"own image".to_vec(), b"own key".to_vec()));
 }
 
 /// Neither half can go any more: it is said, and the game's saves are backed up again.
