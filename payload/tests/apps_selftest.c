@@ -17,6 +17,28 @@ static int get(const char *body, const char *key, char *out, size_t cap) {
     return apps_json_str(body, strlen(body), key, out, cap);
 }
 
+/* The process table, as the tests set it: 1 a game's process is there, 0 none, -1 unreadable. */
+static int table, asked;
+static int game_runs(void) {
+    asked++;
+    return table;
+}
+static int front(int code, int t) {
+    table = t;
+    return apps_front_state(code, game_runs);
+}
+
+/* Which game is in front: a read that failed is never "no game" while one may run. */
+static void front_states(void) {
+    CHECK(front(0x60000101, 0) == 1 && front(0x60ffffff, -1) == 1);
+    CHECK(front(-1, 1) == 0 && front(0, 1) == 0 && asked == 0); /* the two plain "none"s: no look at the processes */
+    CHECK(front((int)0x80020010u, 1) == -1 && asked == 1);
+    CHECK(front((int)0x80020010u, -1) == -1);
+    CHECK(front((int)0x80020010u, 0) == 0); /* a code, and no game's process: none */
+    CHECK(front(7, 1) == -1 && front(7, 0) == 0); /* the home screen's own id, say */
+    CHECK(front(0x61000001, 1) == -1);
+}
+
 int main(void) {
     char v[16];
     CHECK(get("{\"title_id\":\"CUSA07211\"}", "title_id", v, sizeof v) == 0 && strcmp(v, "CUSA07211") == 0);
@@ -35,6 +57,7 @@ int main(void) {
         long long n = 0;
         CHECK(apps_json_int(b, sizeof b - 1, "slot", &n) == 0 && n == 3);
     }
+    front_states();
     CHECK(apps_title_id_ok("CUSA07211"));
     CHECK(apps_title_id_ok("NPXS20102"));
     CHECK(!apps_title_id_ok("cusa07211"));

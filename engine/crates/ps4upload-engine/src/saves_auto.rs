@@ -1552,11 +1552,20 @@ enum Runs {
     Nothing,
     /// A game or app is open.
     Game,
-    /// It did not answer this time.
+    /// It did not answer this time, or could not say.
     Unsaid,
 }
 
 impl Runs {
+    /// The helper's `running`: `null` when the PS4 did not say, which is no "nothing runs".
+    fn said(v: &Value) -> Self {
+        match v.get("running").and_then(Value::as_bool) {
+            Some(true) => Self::Game,
+            Some(false) => Self::Nothing,
+            None => Self::Unsaid,
+        }
+    }
+
     /// Why saves wait, if they do: the pass's reason, the row's step and its words.
     fn in_the_way(self) -> Option<(&'static str, &'static str, &'static str)> {
         match self {
@@ -1588,14 +1597,7 @@ async fn what_runs(c: &Client, addr: &str, wait_for: Duration) -> Runs {
         )
     });
     match asked.await {
-        Ok((r, _)) => {
-            let v = serde_json::from_slice::<Value>(&r).unwrap_or_default();
-            if v.get("running") == Some(&Value::Bool(true)) {
-                Runs::Game
-            } else {
-                Runs::Nothing
-            }
-        }
+        Ok((r, _)) => Runs::said(&serde_json::from_slice::<Value>(&r).unwrap_or_default()),
         Err(e) if ps4upload_ava1::classify(&e).reason == ps4upload_ava1::client::UNSUPPORTED => {
             Runs::Nothing
         }
@@ -2441,6 +2443,18 @@ mod tests {
         node.set_game(Some("CUSA00001"));
         assert!(open(None).await);
         assert_eq!(what_runs(c, a, Duration::ZERO).await, Runs::Game);
+    }
+
+    /// A helper whose read of "which game is in front" failed answers `null`: the saves wait.
+    #[test]
+    fn a_running_answer_of_null_is_not_no_game() {
+        assert_eq!(Runs::said(&json!({"running": true})), Runs::Game);
+        assert_eq!(Runs::said(&json!({"running": false})), Runs::Nothing);
+        assert_eq!(
+            Runs::said(&json!({"running": null, "app_id": 0})),
+            Runs::Unsaid
+        );
+        assert_eq!(Runs::said(&json!({})), Runs::Unsaid);
     }
 
     /// A backup that fails is said once, not with each pass, until one went well again; a PS4 that
