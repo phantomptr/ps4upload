@@ -8,6 +8,7 @@ import { setScreenWakeReason } from "../../lib/androidScreenWake";
 import { isMobile } from "../../lib/platform";
 import { pushNotification } from "../../state/notifications";
 import { useConsolesStore } from "../../state/consoles";
+import { selectAndGo } from "../../state/selectAndGo";
 import { useTr } from "../../state/lang";
 import { useStreamLaunch } from "./game/streamLaunch";
 import { selfApi, tookSelf, useSelfHost, useSelfHostPoll, type SelfView } from "./selfPlayState";
@@ -86,9 +87,9 @@ export function SelfPlayLine({ watch }: { watch: boolean }) {
               // Joins the stream that runs, through Play's own start (it asks what it has to).
               // As the app has it saved: the stream panel shows the selected PS4.
               const saved = useConsolesStore.getState().consoles.find((c) => hostOf(c.addr) === hostOf(host))?.addr;
-              if (saved) useConsolesStore.getState().select(saved);
+              if (saved) selectAndGo(saved, "/play?mode=mine", navigate);
+              else void navigate("/play?mode=mine");
               useStreamLaunch.getState().requestStream(saved ?? hostOf(host));
-              void navigate("/play?mode=mine");
             }
           : null
       }

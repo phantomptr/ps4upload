@@ -10,7 +10,8 @@ import { Ps4Tailscale } from "../../components/tailscale/Ps4Tailscale";
 import { logAction } from "../../lib/appLog";
 import { errorText } from "../../lib/errorText";
 import { isTauriEnv } from "../../lib/tauriEnv";
-import { useConsolesStore, type SavedConsole } from "../../state/consoles";
+import { type SavedConsole } from "../../state/consoles";
+import { selectAndGo } from "../../state/selectAndGo";
 import { helperStoppedByHand } from "../../state/bringUp";
 import { useConsoleSettings, useConsoleSettingsStore } from "../../state/consoleSettings";
 import { recheckSoon, useConsoleRuntime } from "../../state/consoleStatus";
@@ -135,10 +136,7 @@ export function Ps4TailscaleSection({ addr }: { addr: string }) {
 export function OnOtherScreens({ addr }: { addr: string }) {
   const tr = useTr();
   const navigate = useNavigate();
-  const open = (to: string) => {
-    if (useConsolesStore.getState().selected !== addr) useConsolesStore.getState().select(addr);
-    navigate(to);
-  };
+  const open = (to: string) => selectAndGo(addr, to, navigate);
   const links = [
     { to: "/console", key: "settings_ps4_fan_link" },
     { to: "/shared-folders", key: "settings_ps4_shares_link" },
