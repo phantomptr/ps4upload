@@ -31,6 +31,8 @@ What's new in PS4Upload, written for humans.
 - **Remote Play: the "press Ctrl+Alt" card no longer comes up in the middle of a game.** Quick camera turns looked like
   someone who wants the mouse back. Now it comes twice at most, and never again once you know the shortcut.
 - **Bug reports now show why a cheat could not be switched,** and how much of the game a switched one changed.
+- **Very large files get on better when the connection keeps dropping.** After every reconnect the whole file so far
+  was read and checked again. Needs the new helper too. Not tested on a real PS4 yet.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.
