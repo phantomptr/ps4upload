@@ -30,6 +30,7 @@ What's new in PS4Upload, written for humans.
   the game's own menu. The next key or click gives the game the mouse again. Not tried on a real Windows PC yet.
 - **Remote Play: the "press Ctrl+Alt" card no longer comes up in the middle of a game.** Quick camera turns looked like
   someone who wants the mouse back. Now it comes twice at most, and never again once you know the shortcut.
+- **Bug reports now show why a cheat could not be switched,** and how much of the game a switched one changed.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.
