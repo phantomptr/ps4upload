@@ -262,6 +262,12 @@ impl Row {
     fn is_there(&self) -> bool {
         self.status == "done" || self.code == "already_installed"
     }
+
+    /// Nobody knows how it ended (the engine stopped, the PS4 stopped answering about it): the PS4
+    /// may have it, or still be at it.
+    fn unknown(&self) -> bool {
+        self.status == "interrupted" || self.code == "install_lost"
+    }
 }
 
 /// What a folder holds for a PS4.
@@ -507,7 +513,8 @@ impl Job<'_> {
         })
     }
 
-    /// Moves what ended on the queue out of `queued`: on the PS4, or free to be tried again.
+    /// Moves what ended on the queue out of `queued`: on the PS4, or free to be tried again. What
+    /// may still be going on the PS4 stays.
     fn settle(&mut self) {
         if self.memory.queued.is_empty() {
             return;
@@ -516,8 +523,10 @@ impl Job<'_> {
         let before = self.memory.clone();
         let Memory { installed, queued } = &mut self.memory;
         queued.retain(|id, key| match rows.iter().find(|r| r.id == *id) {
-            // Someone paused it: it is theirs to start again, and never put on twice.
-            Some(r) if r.going() || r.status == "paused" => true,
+            // Someone paused it: it is theirs to start again, and never put on twice. The same for
+            // one whose end nobody knows: resumed, it is installed or found there, and once it is
+            // taken off the queue the next run looks at its package again.
+            Some(r) if r.going() || r.status == "paused" || r.unknown() => true,
             Some(r) if r.is_there() => {
                 installed.insert(std::mem::take(key));
                 false
