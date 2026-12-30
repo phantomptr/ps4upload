@@ -588,9 +588,15 @@ pub async fn jobs(State(st): State<AppState>, Query(q): Query<AddrOnly>) -> Resp
         }));
     }
     let mut cancelled = cancelled_jobs().lock().unwrap_or_else(|e| e.into_inner());
-    cancelled.retain(|j| j.at.elapsed() < CANCELLED_FOR);
+    // One whose cancel came too late ended in its own way (AVA1 1.0.33): that is what counts, also
+    // once the helper has forgotten it.
+    let over = |id: &str| {
+        out.iter()
+            .any(|o| o["id"] == id && matches!(o["state"].as_str(), Some("done" | "failed")))
+    };
+    cancelled.retain(|j| j.at.elapsed() < CANCELLED_FOR && !over(&j.id));
     for j in cancelled.iter().filter(|j| j.addr == addr) {
-        // Still listed: it ended in its own way, or it is an operation.
+        // Still listed: it is stopping, or it is an operation.
         if !out.iter().any(|o| o["id"] == j.id.as_str()) {
             out.push(json!({
                 "id": j.id,

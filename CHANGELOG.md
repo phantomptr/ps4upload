@@ -12,6 +12,8 @@ What's new in PS4Upload, written for humans.
 - **PlayStation Portal: no more "Connect a controller" in a friend's room.** The Portal has its own.
 - **Cancelling a copy or move on the PS4 says "stopped" again.** The app said that the helper was restarted and that
   nobody knows how it ended. AI agents now get "cancelled" too. A cancelled delete is no longer called failed.
+- **A copy or move cancelled in its last moment says how it really ended.** It could count as cancelled although
+  everything was already in its place. Needs the new helper. Not tested on a real PS4 yet.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.

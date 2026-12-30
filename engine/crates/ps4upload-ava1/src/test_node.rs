@@ -1354,7 +1354,8 @@ fn handle(
             };
             if method == gen::METHOD_JOB_CANCEL {
                 if j.copy {
-                    st.jobs.retain(|j| j.id != r.job_id);
+                    // One that is over stays as it is.
+                    st.jobs.retain(|j| j.id != r.job_id || j.state != 0);
                 } else if j.state == 0 {
                     j.state = 2;
                     j.cause = Some("cancelled".into());
@@ -1532,6 +1533,11 @@ impl TestNode {
     /// Minion's switches on the stand-in: (enabled, lan, lang).
     pub fn minion(&self) -> Option<(bool, bool, String)> {
         self.state.lock().unwrap().minion.clone()
+    }
+
+    /// The jobs that are over are listed no more, as some time after their end.
+    pub fn forget_jobs(&self) {
+        self.state.lock().unwrap().jobs.retain(|j| j.state == 0);
     }
 
     /// The next `times` calls of `method` are refused with `code`.

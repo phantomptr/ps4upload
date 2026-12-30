@@ -1627,6 +1627,23 @@ async fn a_cancelled_copy_is_told_as_cancelled() {
             );
         }
     }
+    // The cancel comes after its end: it is done, and is never called cancelled.
+    let ask = json!({"addr": "127.0.0.1", "from": "/data/a.bin", "to": "/data/b.bin"});
+    let (_, v) = req(a, "POST", "/api/ps4/fs/copy", &body(ask)).await;
+    let job = v["job"].as_str().unwrap().to_string();
+    let cancel = format!("/api/ps4/jobs/{job}/cancel?addr=127.0.0.1");
+    assert_eq!(req(a, "POST", &cancel, b"").await.0, 200);
+    let state_of = |v: &serde_json::Value| {
+        let all = v["jobs"].as_array().unwrap().iter();
+        all.filter(|j| j["id"] == job.as_str())
+            .map(|j| j["state"].clone())
+            .collect::<Vec<_>>()
+    };
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert_eq!(state_of(&v), [json!("done")], "{v}");
+    node.forget_jobs();
+    let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+    assert!(state_of(&v).is_empty(), "{v}");
 }
 
 /// Writes a zip of `(name, bytes)` stored entries.
