@@ -5202,7 +5202,7 @@ const en: Translations = {
   tv_join_body: "Got a link or a code from a friend? Play their PS4 on this TV.",
   tv_join_button: "Join a Play Room",
   join_nearby_title: "Playing nearby",
-  join_nearby_none: "No one on this network is hosting a Play Room right now.",
+  join_nearby_none: "No one on this network is hosting a Play Room right now. On a guest Wi-Fi, devices often can't find each other: use the room code or the link instead.",
   join_nearby_host: "{name}'s {console}",
   join_nearby_players: "{n}/{max} players",
   rp_other_device_playing: "{name} is playing this console",

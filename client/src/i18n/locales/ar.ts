@@ -5195,7 +5195,7 @@ const ar: Translations = {
   tv_join_body: "هل لديك رابط أو رمز من صديق؟ العب على PS4 الخاص به على هذا التلفاز.",
   tv_join_button: "انضم إلى غرفة لعب",
   join_nearby_title: "يلعبون بالقرب منك",
-  join_nearby_none: "لا أحد على هذه الشبكة يستضيف غرفة لعب الآن.",
+  join_nearby_none: "لا أحد على هذه الشبكة يستضيف غرفة لعب الآن. على شبكة Wi-Fi للضيوف غالبًا لا تستطيع الأجهزة العثور على بعضها: استخدم رمز الغرفة أو الرابط بدلاً من ذلك.",
   join_nearby_host: "{console} الخاص بـ {name}",
   join_nearby_players: "{n}/{max} لاعبين",
   rp_other_device_playing: "{name} يلعب على هذا الجهاز",

@@ -5195,7 +5195,7 @@ const vi: Translations = {
   tv_join_body: "Có liên kết hoặc mã từ bạn bè? Chơi PS4 của họ trên TV này.",
   tv_join_button: "Tham gia Phòng chơi",
   join_nearby_title: "Đang chơi ở gần",
-  join_nearby_none: "Hiện không ai trong mạng này đang mở Phòng chơi.",
+  join_nearby_none: "Hiện không ai trong mạng này đang mở Phòng chơi. Trên Wi-Fi dành cho khách, các thiết bị thường không tìm thấy nhau: hãy dùng mã phòng hoặc liên kết.",
   join_nearby_host: "{console} của {name}",
   join_nearby_players: "{n}/{max} người chơi",
   rp_other_device_playing: "{name} đang chơi trên máy này",

@@ -177,6 +177,9 @@ const HOST_RESTART_WINDOW: Duration = Duration::from_secs(60);
 pub(crate) const MAX_GUESTS: u8 = 3;
 /// How long a guest waits for the host's answer.
 const ASK_WAIT: Duration = Duration::from_secs(90);
+/// How long an ask waits for an answer before it goes on the TV as well. A notification there can't
+/// be taken back: a host who answers in the app at once got one that asked for what was done.
+const NOTICE_AFTER: Duration = Duration::from_secs(5);
 /// A guest must say hello this soon after connecting.
 const HELLO_WAIT: Duration = Duration::from_secs(10);
 /// How long the helper may take to make a guest's pad.
@@ -6660,7 +6663,8 @@ fn ask_notice_text(name: &str, viewer: bool) -> (String, String) {
 }
 
 /// A guest asks to play on `console`: a notification on the console's screen too (the host may
-/// be in a game, with PS5Upload out of sight). Once per ask, within [`NoticeLimit`]; best effort:
+/// be in a game, with PS5Upload out of sight). Once per ask, after [`NOTICE_AFTER`] without an answer,
+/// within [`NoticeLimit`]; best effort:
 /// it never holds up or fails the ask.
 fn notice_ask(console: &str, name: &str, ip: IpAddr, viewer: bool) {
     let (title, body) = ask_notice_text(name, viewer);
@@ -7282,13 +7286,31 @@ async fn wait_for_host<S: GuestSocket>(
         with_party(key, |p| p.pending.retain(|a| a.id != id));
         return Asked::Gone;
     }
-    notice_ask(console, name, ip, viewer);
     let mut gave_up = false;
-    let d = tokio::select! {
-        // Err: Play Together closed and the asks were dropped with it
-        a = rx => a.ok(),
-        _ = tokio::time::sleep(ASK_WAIT) => Some(Decision::NoAnswer),
-        _ = closed(socket) => { gave_up = true; Some(Decision::Deny) }
+    let d = {
+        let answer = async {
+            let (tv, end) = (
+                tokio::time::sleep(NOTICE_AFTER),
+                tokio::time::sleep(ASK_WAIT),
+            );
+            tokio::pin!(rx, tv, end);
+            let mut on_tv = false;
+            loop {
+                tokio::select! {
+                    // Err: Play Together closed and the asks were dropped with it
+                    a = &mut rx => return a.ok(),
+                    _ = &mut end => return Some(Decision::NoAnswer),
+                    _ = &mut tv, if !on_tv => {
+                        on_tv = true;
+                        notice_ask(console, name, ip, viewer);
+                    }
+                }
+            }
+        };
+        tokio::select! {
+            a = answer => a,
+            _ = closed(socket) => { gave_up = true; Some(Decision::Deny) }
+        }
     };
     with_party(key, |p| p.pending.retain(|a| a.id != id));
     crate::log_at!(

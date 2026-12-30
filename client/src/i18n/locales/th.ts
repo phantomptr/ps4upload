@@ -5195,7 +5195,7 @@ const th: Translations = {
   tv_join_body: "ได้ลิงก์หรือโค้ดจากเพื่อนใช่ไหม เล่น PS4 ของเพื่อนบนทีวีเครื่องนี้ได้เลย",
   tv_join_button: "เข้าร่วมห้องเล่นเกม",
   join_nearby_title: "กำลังเล่นอยู่ใกล้ๆ",
-  join_nearby_none: "ตอนนี้ไม่มีใครในเครือข่ายนี้เปิดห้องเล่นเกม",
+  join_nearby_none: "ตอนนี้ไม่มีใครในเครือข่ายนี้เปิดห้องเล่นเกม บน Wi-Fi สำหรับแขก อุปกรณ์มักหากันไม่พบ ให้ใช้รหัสห้องหรือลิงก์แทน",
   join_nearby_host: "{console} ของ {name}",
   join_nearby_players: "ผู้เล่น {n}/{max} คน",
   rp_other_device_playing: "{name} กำลังเล่นบนเครื่องนี้",

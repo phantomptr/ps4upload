@@ -5195,7 +5195,7 @@ const zhTW: Translations = {
   tv_join_body: "收到朋友的連結或代碼？在這台電視上玩朋友的 PS4。",
   tv_join_button: "加入暢玩房間",
   join_nearby_title: "附近正在玩",
-  join_nearby_none: "目前這個網路中沒有人在主持暢玩房間。",
+  join_nearby_none: "目前這個網路中沒有人在主持暢玩房間。在訪客 Wi-Fi 上，裝置通常無法互相發現：請改用房間代碼或連結。",
   join_nearby_host: "{name} 的 {console}",
   join_nearby_players: "{n}/{max} 位玩家",
   rp_other_device_playing: "{name} 正在這台主機上玩",

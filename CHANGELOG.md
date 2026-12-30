@@ -18,6 +18,12 @@ What's new in PS4Upload, written for humans.
   nobody knows how it ended. AI agents now get "cancelled" too. A cancelled delete is no longer called failed.
 - **A copy or move cancelled in its last moment says how it really ended.** It could count as cancelled although
   everything was already in its place. Needs the new helper. Not tested on a real PS4 yet.
+- **Play Together: no more leftover "wants to join" notice on the TV when you answer in the app.** It can't be taken
+  back there, so it now comes only when nobody has answered for 5 seconds.
+- **Play Together: the page's PS button goes away once your controller's own PS button works there.** Many devices
+  keep that button for themselves, so the page finds out when you press it.
+- **Playing nearby says what to do on a guest Wi-Fi:** devices often can't find each other there, but the room code
+  and the link work.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.

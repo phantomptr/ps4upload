@@ -5195,7 +5195,7 @@ const ru: Translations = {
   tv_join_body: "Есть ссылка или код от друга? Играйте на его PS4 с этого телевизора.",
   tv_join_button: "Войти в игровую комнату",
   join_nearby_title: "Игры рядом",
-  join_nearby_none: "Сейчас в этой сети нет открытых игровых комнат.",
+  join_nearby_none: "Сейчас в этой сети нет открытых игровых комнат. В гостевой сети Wi-Fi устройства часто не видят друг друга: используйте код комнаты или ссылку.",
   join_nearby_host: "{console} ({name})",
   join_nearby_players: "Игроки: {n}/{max}",
   rp_other_device_playing: "{name} играет на этой консоли",

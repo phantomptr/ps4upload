@@ -5195,7 +5195,7 @@ const ptBR: Translations = {
   tv_join_body: "Recebeu um link ou código de um amigo? Jogue no PS4 dele nesta TV.",
   tv_join_button: "Entrar numa Sala de jogo",
   join_nearby_title: "Jogando por perto",
-  join_nearby_none: "Ninguém nesta rede está com uma Sala de jogo aberta agora.",
+  join_nearby_none: "Ninguém nesta rede está com uma Sala de jogo aberta agora. Em um Wi-Fi de convidados, os aparelhos muitas vezes não se encontram: use o código da sala ou o link.",
   join_nearby_host: "{console} de {name}",
   join_nearby_players: "{n}/{max} jogadores",
   rp_other_device_playing: "{name} está jogando neste console",

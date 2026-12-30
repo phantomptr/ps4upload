@@ -5195,7 +5195,7 @@ const hi: Translations = {
   tv_join_body: "किसी दोस्त से लिंक या कोड मिला है? इस टीवी पर उनके PS4 पर खेलें।",
   tv_join_button: "प्ले रूम में जुड़ें",
   join_nearby_title: "आस-पास खेल रहे हैं",
-  join_nearby_none: "इस नेटवर्क पर अभी कोई प्ले रूम होस्ट नहीं कर रहा।",
+  join_nearby_none: "इस नेटवर्क पर अभी कोई प्ले रूम होस्ट नहीं कर रहा। गेस्ट Wi-Fi पर डिवाइस अक्सर एक-दूसरे को नहीं ढूँढ पाते: इसके बजाय रूम कोड या लिंक का उपयोग करें।",
   join_nearby_host: "{name} का {console}",
   join_nearby_players: "{n}/{max} प्लेयर",
   rp_other_device_playing: "{name} इस कंसोल पर खेल रहा है",

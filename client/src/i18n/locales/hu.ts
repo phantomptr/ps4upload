@@ -5195,7 +5195,7 @@ const hu: Translations = {
   tv_join_body: "Kaptál linket vagy kódot egy barátodtól? Játssz a PS4-én ezen a tévén.",
   tv_join_button: "Csatlakozás Játékszobához",
   join_nearby_title: "Játék a közelben",
-  join_nearby_none: "Most senki sem tart nyitva Játékszobát ezen a hálózaton.",
+  join_nearby_none: "Most senki sem tart nyitva Játékszobát ezen a hálózaton. Vendég Wi-Fi-n az eszközök gyakran nem találják meg egymást: használd inkább a szobakódot vagy a linket.",
   join_nearby_host: "{name} {console} konzolja",
   join_nearby_players: "{n}/{max} játékos",
   rp_other_device_playing: "{name} ezen a konzolon játszik",

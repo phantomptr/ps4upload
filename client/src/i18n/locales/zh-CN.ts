@@ -5195,7 +5195,7 @@ const zhCN: Translations = {
   tv_join_body: "收到朋友的链接或代码？在这台电视上玩朋友的 PS4。",
   tv_join_button: "加入畅玩房间",
   join_nearby_title: "附近正在玩",
-  join_nearby_none: "目前此网络中没有人在主持畅玩房间。",
+  join_nearby_none: "目前此网络中没有人在主持畅玩房间。在访客 Wi-Fi 上，设备通常无法互相发现：请改用房间代码或链接。",
   join_nearby_host: "{name} 的 {console}",
   join_nearby_players: "{n}/{max} 名玩家",
   rp_other_device_playing: "{name} 正在这台主机上玩",

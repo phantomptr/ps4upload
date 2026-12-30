@@ -5195,7 +5195,7 @@ const id: Translations = {
   tv_join_body: "Dapat tautan atau kode dari teman? Mainkan PS4 mereka di TV ini.",
   tv_join_button: "Gabung Ruang Main",
   join_nearby_title: "Main di dekat sini",
-  join_nearby_none: "Saat ini tidak ada yang membuka Ruang Main di jaringan ini.",
+  join_nearby_none: "Saat ini tidak ada yang membuka Ruang Main di jaringan ini. Di Wi-Fi tamu, perangkat sering tidak bisa saling menemukan: gunakan kode ruang atau tautannya.",
   join_nearby_host: "{console} milik {name}",
   join_nearby_players: "{n}/{max} pemain",
   rp_other_device_playing: "{name} sedang bermain di konsol ini",

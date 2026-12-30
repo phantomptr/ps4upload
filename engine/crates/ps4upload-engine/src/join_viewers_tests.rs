@@ -1695,3 +1695,37 @@ async fn in_a_room_to_watch_nobody_comes_in_as_a_player() {
     close_party(console);
     set_live(console, 0);
 }
+
+/// A notice on the TV can't be taken back: a host who answers in the app at once gets none, and one
+/// who doesn't gets it while there is still time to answer.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_tv_is_told_only_when_nobody_answers() {
+    let _turn = PARTY_TESTS.lock().await;
+    let _live_turn = LIVE_TEST_LOCK.lock().await;
+    fresh(1);
+    let console = "10.77.0.239";
+    let url = serve().await;
+    set_live(console, 1);
+    let _live = test_live::Session::start(console);
+    let tv = Arc::new(FakeHelper::default());
+    set_helper(console, tv.clone());
+    let told = || tv.toasts.lock().unwrap().iter().map(|(t, _)| t.clone()).collect::<Vec<_>>();
+    let s = open_room(console).await;
+    let key = s["invite"]["key"].as_str().unwrap().to_string();
+
+    let mut ann = guest(&url, hello(&key, "Ann", "devAnn-000000031", false)).await;
+    assert_eq!(next(&mut ann).await["stage"], "asking");
+    allow_next(console, false).await;
+    assert_eq!(next(&mut ann).await["why"], "denied");
+    tokio::time::sleep(NOTICE_AFTER + Duration::from_millis(500)).await;
+    assert!(told().is_empty(), "{:?}", told());
+
+    let mut ben = guest(&url, hello(&key, "Ben", "devBen-000000031", false)).await;
+    assert_eq!(next(&mut ben).await["stage"], "asking");
+    until("the notice on the TV", || !told().is_empty()).await;
+    assert!(told()[0].starts_with("Ben"), "{:?}", told());
+    // Once, and it can still be answered.
+    allow_next(console, true).await;
+    assert_eq!(next_with(&mut ben, "stage").await["stage"], "joined");
+    assert_eq!(told().len(), 1, "{:?}", told());
+}
