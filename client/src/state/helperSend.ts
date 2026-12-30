@@ -32,7 +32,7 @@ import { busyText, replaceCheck, workText } from "../lib/helperGuard";
 import { isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderChoice, type LoaderStep } from "../lib/loaderStart";
 import { ELF_LOADER_PORT, loaderForms, usePayloadsStore, type LoaderForm } from "../lib/payloads";
 import { track, useActivity } from "./activity";
-import { recheckSoon } from "./consoleStatus";
+import { recheckSoon, useConsoleStatusStore } from "./consoleStatus";
 import { silenceNoticeFor, useHelperSilenceStore } from "./helperSilence";
 import { tr } from "./lang";
 import { meshFor, refreshMesh } from "./mesh";
@@ -278,17 +278,37 @@ function failure(e: unknown, port: number, away: boolean, first: boolean, why: s
   return { kind: "failed", text: helperSendError(tr, e) };
 }
 
+/** Until the shell's own look at this PS4 finds the new helper up, or `ms` are over: it looks often
+ *  after a send, and what it knows is not to be waited for once more. */
+function shellSees(addr: string, seen: Seen, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const from = Date.now();
+    const end = (up: boolean) => {
+      clearTimeout(timer);
+      stop();
+      resolve(up);
+    };
+    const timer = setTimeout(() => end(false), ms);
+    const stop = useConsoleStatusStore.subscribe((s) => {
+      const now = s.byAddr[addr];
+      if (now?.status?.helperUp && (now.at ?? 0) >= from && !stillTheOld(now.status, seen)) end(true);
+    });
+  });
+}
+
 /** Asks until the helper that was just sent answers, for about a minute. */
 async function awaitAnswer(addr: string, seen: Seen): Promise<void> {
   const mine: HelperSendView = { kind: "busy", step: "start" };
   show(addr, mine);
   for (const until = Date.now() + ANSWER_MS; Date.now() < until; ) {
-    await new Promise((r) => setTimeout(r, ASK_MS));
+    const known = await shellSees(addr, seen, ASK_MS);
     if (viewOf(addr) !== mine) return;
-    const up = await getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).then(
-      (s) => s.helperUp && !stillTheOld(s, seen),
-      () => false,
-    );
+    const up =
+      known ||
+      (await getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).then(
+        (s) => s.helperUp && !stillTheOld(s, seen),
+        () => false,
+      ));
     if (viewOf(addr) !== mine) return;
     if (!up) continue;
     recheckSoon(addr);

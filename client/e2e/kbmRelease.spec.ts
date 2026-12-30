@@ -150,8 +150,13 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   await stage.click({ position: { x: 40, y: 200 } });
   expect(await stageHasKeys(page)).toBe(true);
   await expect(chip).toHaveCount(0);
-  await chord(page);
-  await expect.poll(() => stageHasKeys(page)).toBe(false);
+  // (With the chip off nothing says when the page is ready for the keys: pressed until it was.)
+  await expect
+    .poll(async () => {
+      await chord(page);
+      return stageHasKeys(page);
+    })
+    .toBe(false);
   expect(errors).toEqual([]);
 });
 

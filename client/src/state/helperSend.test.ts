@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePayloadsStore } from "../lib/payloads";
 import { useActivity } from "./activity";
+import { useConsoleStatusStore } from "./consoleStatus";
 import { useDiscoverStore } from "./discover";
 import { ANSWER_MS, clearHelperSend, sendHelperTo, setHelperSendAsker, useHelperSends, useLoaderHelp } from "./helperSend";
 import { useMeshStore } from "./mesh";
@@ -174,6 +175,21 @@ describe("how a send goes, for every place that shows it", () => {
     expect(view()).toEqual({ kind: "up" });
     await vi.advanceTimersByTimeAsync(6000);
     expect(view()).toBeUndefined();
+  });
+
+  it("the shell's own look finds it first: no second wait", async () => {
+    const p = send();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await p).toBe(true);
+    expect(view()).toEqual({ kind: "busy", step: "start" });
+    const up = { helperUp: true, helperVersion: "0.0.9", paired: true } as never;
+    // Another PS4's light says nothing about this one.
+    useConsoleStatusStore.getState().set("192.0.2.99", { light: "up", status: up, at: Date.now() });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(view()).toEqual({ kind: "busy", step: "start" });
+    useConsoleStatusStore.getState().set(A, { light: "up", status: up, at: Date.now() });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(view()).toEqual({ kind: "up" });
   });
 
   it("a helper that never answers is said so, instead of nothing", async () => {

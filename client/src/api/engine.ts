@@ -1637,6 +1637,8 @@ export async function getRunningApp(
   const json = obj(
     await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
   );
+  // Null: the PS4 did not say. An answer that did not come, never "no game is open".
+  if (json.running === null) throw new EngineError("bad_response", "the PS4 did not say whether a game is open");
   const titleId = typeof json.title_id === "string" && json.title_id ? json.title_id : undefined;
   return { running: json.running === true, appId: num(json.app_id), ...(titleId ? { titleId } : {}) };
 }
