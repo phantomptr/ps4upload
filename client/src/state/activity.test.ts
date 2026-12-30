@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const ps4 = vi.hoisted(() => ({ jobs: [] as Record<string, unknown>[], down: false, there: [] as string[], backup: null as null | Record<string, unknown> }));
+const ps4 = vi.hoisted(() => ({ jobs: [] as Record<string, unknown>[], down: false, there: [] as string[], backup: null as null | Record<string, unknown>, upload: "paused", looks: 0 }));
 const fetchPs4 = async (url: string) => {
   // No real Response: reading one needs turns of the real event loop, which the fake clock does not wait for.
   const answer = (status: number, body: unknown) => ({ ok: status < 300, status, headers: new Headers(), text: async () => JSON.stringify(body) });
   if (ps4.down) throw new TypeError("Failed to fetch");
+  if (url.endsWith("/api/transfers")) {
+    ps4.looks++;
+    return answer(200, { transfers: [{ id: "t1", addr: A, src: "/x", dest: "/y", state: ps4.upload }] });
+  }
   if (url.includes("/api/ps4/jobs")) return answer(200, { jobs: ps4.jobs });
   if (url.includes("/api/ps4/backup/")) return ps4.backup ? answer(200, ps4.backup) : answer(404, { error: "no such backup", reason: "not_found" });
   const path = new URL(url, "http://x").searchParams.get("path") ?? "";
@@ -32,7 +36,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchPs4);
   vi.stubGlobal("window", { localStorage, location: { origin: "http://x" } });
   vi.useFakeTimers();
-  Object.assign(ps4, { jobs: [], down: false, there: [], backup: null });
+  Object.assign(ps4, { jobs: [], down: false, there: [], backup: null, upload: "paused", looks: 0 });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -119,4 +123,18 @@ describe("a copy of a whole PS4, with no screen looking", () => {
     expect(useActivity.getState().entries[0].outcome).toBe("failed");
     expect(useConsoleBackups.getState().byAct[two].state).toBe("failed");
   });
+});
+
+it("a paused upload is looked at slowly, and at once when it goes on", async () => {
+  const { followTransfers, pollActivityNow, useActivity } = await load();
+  followTransfers(useActivity.getState().start("upload", "x", { addr: A }), ["t1"]);
+  await vi.advanceTimersByTimeAsync(14_000);
+  expect(ps4.looks).toBe(1);
+  ps4.upload = "running";
+  pollActivityNow();
+  await vi.advanceTimersByTimeAsync(3100);
+  expect(ps4.looks).toBe(4);
+  ps4.upload = "done";
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(useActivity.getState().entries[0].outcome).toBe("done");
 });

@@ -31,6 +31,8 @@ import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
 const STORAGE_KEY = "ps4upload.activity.v1";
 const POLL_MS = 1500;
+/** While every followed upload is paused: they wait for a person. */
+const PAUSED_POLL_MS = 15_000;
 /** Failed checks in a row (about 3 minutes) before a followed upload counts as lost. */
 const MAX_POLL_FAILURES = 120;
 
@@ -173,9 +175,12 @@ export async function track<T>(
 const followed = new Map<string, string[]>();
 let polling = false;
 let wake: (() => void) | null = null;
+/** Asked for a look while one was under way: that one may have read the list just before. */
+let lookAgain = false;
 
 /** Looks at the followed uploads now instead of at the next turn. */
 export function pollActivityNow(): void {
+  lookAgain = true;
   wake?.();
 }
 
@@ -194,8 +199,9 @@ export function followTransfers(id: string, transferIds: string[]): void {
   persist(entries);
   useActivity.setState({ entries });
   setStopper(id, () => {
-    for (const t of transferIds) void cancelTransfer(t).catch(() => {});
+    for (const t of transferIds) void cancelTransfer(t).then(pollActivityNow, () => {});
   });
+  pollActivityNow();
   void pollLoop();
 }
 
@@ -211,13 +217,17 @@ async function pollLoop(): Promise<void> {
   let failures = 0;
   try {
     while (followed.size > 0) {
+      let paused = false;
+      lookAgain = false;
       try {
         const items = await listTransfers({ quiet: true });
         failures = 0;
+        paused = true;
         const { update, finish } = useActivity.getState();
         for (const [id, ids] of [...followed]) {
           const r = transfersOutcome(ids, items);
           if (r.outcome === "running") {
+            if (!r.paused) paused = false;
             update(id, { bytes: r.bytes, totalBytes: r.totalBytes });
           } else {
             followed.delete(id);
@@ -235,7 +245,7 @@ async function pollLoop(): Promise<void> {
       if (followed.size > 0) {
         await new Promise<void>((r) => {
           wake = r;
-          setTimeout(r, POLL_MS);
+          setTimeout(r, paused && !lookAgain ? PAUSED_POLL_MS : POLL_MS);
         });
         wake = null;
       }

@@ -296,14 +296,15 @@ export function addEntry(entries: ActivityEntry[], entry: ActivityEntry): Activi
 }
 
 /** Where a group of engine uploads stands: still going, or how it ended. Missing ones count as
- *  stopped (the engine was restarted and forgot them). */
+ *  stopped (the engine was restarted and forgot them). `paused`: what is open waits for a Resume. */
 export function transfersOutcome(
   ids: string[],
   items: Transfer[],
-): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string } {
+): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string; paused: boolean } {
   let bytes = 0;
   let totalBytes = 0;
   let running = false;
+  let moving = false;
   let failed = false;
   let stopped = false;
   let error: string | undefined;
@@ -316,12 +317,15 @@ export function transfersOutcome(
     bytes += t.bytesDone;
     totalBytes += t.bytesTotal;
     // A paused upload has not ended: it goes on when resumed.
-    if (t.state === "queued" || t.state === "running" || t.state === "paused") running = true;
+    if (t.state === "queued" || t.state === "running" || t.state === "paused") {
+      running = true;
+      if (t.state !== "paused") moving = true;
+    }
     else if (t.state === "failed") {
       failed = true;
       error ??= t.error;
     } else if (t.state === "cancelled") stopped = true;
   }
   const outcome: ActivityOutcome = running ? "running" : failed ? "failed" : stopped ? "stopped" : "done";
-  return { outcome, bytes, totalBytes, error };
+  return { outcome, bytes, totalBytes, error, paused: running && !moving };
 }

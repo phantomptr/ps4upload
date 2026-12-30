@@ -1,7 +1,8 @@
 /**
  * The install list every screen shares. The engine runs it (its queue: one package at a time per
  * PS4, in order, kept over a restart and the same for every app using the engine); this store
- * reads the queue every 2 s and turns its install items into rows (lib/install.ts), and follows
+ * reads the queue every 2 s (every 15 s while nothing in it can run: lib/queue.ts), turns its install
+ * items into rows (lib/install.ts), and follows
  * each install in Activity.
  */
 import { create } from "zustand";
@@ -20,12 +21,11 @@ import { logAction } from "../lib/appLog";
 import { watchInstallCopies } from "../lib/pickedFiles";
 import { explainError, type PlainError } from "../lib/errorText";
 import { followTransfers, isFollowed, useActivity } from "./activity";
-import { uploadsToFollow } from "../lib/queue";
+import { QUEUE_POLL_MS, queuePace, uploadsToFollow } from "../lib/queue";
 import { tr } from "./lang";
 import { namesIn } from "../lib/folderNames";
 import { fromQueueItem, isPackageLink, packageName, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
 
-const POLL_MS = 2000;
 /** Where a package copied to the PS4 first goes. */
 export const COPY_FOLDER = "/data/pkg";
 
@@ -43,8 +43,9 @@ interface InstallQueueStore {
    *  `over` install over a game the PS4 already has. */
   add: (addr: string, source: InstallSource, paths: string[], over?: readonly string[]) => void;
   /** Copies each package to the PS4 and installs it from there, for a PS4 that can't download from
-   *  this computer. The copy goes where no file of its name is. */
-  addByCopy: (addr: string, paths: string[]) => void;
+   *  this computer. The copy goes where no file of its name is. `instead`: the item it is for, taken
+   *  off the list once the others are on it (never when they could not be added). */
+  addByCopy: (addr: string, paths: string[], instead?: string) => void;
   remove: (id: string) => void;
   clearFinished: () => void;
   /** Uninstall the title, then install the package again (after the person confirmed). */
@@ -68,7 +69,7 @@ async function change(job: () => Promise<unknown>, what: string): Promise<void> 
     logAction(`install: ${what} failed`);
     useInstallQueue.setState({ error: explainError(e) });
   }
-  await poll();
+  await pollFresh();
 }
 
 export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
@@ -87,7 +88,7 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
       }
     }, "add");
   },
-  addByCopy: (addr, paths) => {
+  addByCopy: (addr, paths, instead) => {
     if (paths.length === 0) return;
     logAction(`install: ${paths.length} package(s) added (copied to the PS4 first)`);
     void change(async () => {
@@ -100,6 +101,7 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
         await addToQueue(addr, "upload", { src, dest });
         await addToQueue(addr, "install", { path: `${dest}/${name}` });
       }
+      if (instead) await removeQueueItem(instead);
     }, "add by copy");
   },
   remove: (id) => {
@@ -119,7 +121,7 @@ export const useInstallQueue = create<InstallQueueStore>((_set, get) => ({
     logAction(`install: install over the game (${id})`);
     void change(() => resumeQueueItem(id, "over"), "install over");
   },
-  refresh: () => poll(),
+  refresh: () => pollFresh(),
 }));
 
 // A package picked on a phone was copied into the app: the copy goes once it is installed or off
@@ -186,6 +188,9 @@ function follow(before: InstallItem[], now: InstallItem[]): void {
 }
 
 let polling: Promise<void> | null = null;
+let started = false;
+let next: ReturnType<typeof setTimeout> | undefined;
+let pace = QUEUE_POLL_MS;
 
 async function poll(): Promise<void> {
   if (polling) return polling;
@@ -195,6 +200,7 @@ async function poll(): Promise<void> {
       const items = list.items.filter((i) => i.kind === "install").map(fromQueueItem);
       const before = useInstallQueue.getState().items;
       useInstallQueue.setState({ items, queue: list.items, queueConsoles: list.consoles });
+      pace = queuePace(list);
       follow(before, items);
       // The queue's uploads and archives end in Activity too, with the same message and system
       // notification as an upload started from this app.
@@ -209,20 +215,30 @@ async function poll(): Promise<void> {
       // The last list stays until the engine answers again.
     } finally {
       polling = null;
+      // Also after a look somebody asked for (something was added): that one sets the pace.
+      if (started) {
+        clearTimeout(next);
+        next = setTimeout(() => void poll(), pace);
+      }
     }
   })();
   return polling;
 }
 
-let started = false;
+/** Reads the queue as it is now: a look already under way may have read it before the change. */
+async function pollFresh(): Promise<void> {
+  if (polling) await polling;
+  await poll();
+}
 
-/** Reads the queue every 2 s while the app runs (called once by the app shell). */
+/** Reads the queue again and again while the app runs (called once by the app shell). */
 export function startInstallQueue(): void {
   if (started || typeof window === "undefined") return;
   started = true;
-  const loop = async () => {
-    await poll();
-    setTimeout(() => void loop(), POLL_MS);
-  };
-  void loop();
+  // Somebody looks again: what another device added meanwhile shows at once.
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void poll();
+    });
+  void poll();
 }
