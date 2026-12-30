@@ -711,8 +711,22 @@ impl AutoBackup {
                 tid: t.title_id.clone(),
                 user: by_user.then(|| t.user.clone()),
                 title_dir: if by_user {
-                    dir.join(user_folder(&t.user, names.get(&t.user)))
-                        .join(title_folder(&t.title_id, games.get(&t.title_id)))
+                    // A name the PS4 did not give this time (a list that failed) moves nothing:
+                    // everything would be copied once more, beside the versions there are.
+                    let (user, game) = (names.get(&t.user), games.get(&t.title_id));
+                    let before = |part| folder_before(&known, &dir, &t, part);
+                    dir.join(
+                        user.is_none()
+                            .then(|| before(0))
+                            .flatten()
+                            .unwrap_or_else(|| user_folder(&t.user, user)),
+                    )
+                    .join(
+                        (settings.game_names && game.is_none())
+                            .then(|| before(1))
+                            .flatten()
+                            .unwrap_or_else(|| title_folder(&t.title_id, game)),
+                    )
                 } else {
                     dir.join(&t.title_id)
                 },
@@ -1276,15 +1290,15 @@ struct Unit {
 
 /// The users' names on the PS4, by their folder (`10000001`).
 async fn user_names(c: &Client, addr: &str) -> HashMap<String, String> {
-    let Ok(body) = c
-        .call(
+    let asked = crate::folder_zip::waiting(saves::COPY_WAITS, || {
+        c.call(
             addr,
             ps4upload_ava1::gen::METHOD_USER_LIST,
             b"{}",
             Duration::from_secs(15),
         )
-        .await
-    else {
+    });
+    let Ok((body, _)) = asked.await else {
         return HashMap::new();
     };
     let v: Value = serde_json::from_slice(&body).unwrap_or_default();
@@ -1298,6 +1312,32 @@ async fn user_names(c: &Client, addr: &str) -> HashMap<String, String> {
             (!name.is_empty()).then(|| (format!("{id:08x}"), name.to_string()))
         })
         .collect()
+}
+
+/// By user: the name of the folder in `dir` that holds this user's backups (`part` 0), or of the one
+/// in it that holds this game's (1), as this PS4's last backups went; the last one's first.
+fn folder_before(
+    known: &BTreeMap<String, TitleState>,
+    dir: &Path,
+    t: &TitleSaves,
+    part: usize,
+) -> Option<String> {
+    let of_user = format!("{}/", t.user);
+    let last = known
+        .iter()
+        .filter(|(unit, _)| unit.starts_with(&of_user))
+        .filter(|(unit, _)| part == 0 || unit[of_user.len()..] == *t.title_id)
+        .filter_map(|(_, s)| {
+            let rel = Path::new(&s.folder).strip_prefix(dir).ok()?;
+            let parts: Vec<_> = rel.iter().map(|p| p.to_string_lossy()).collect();
+            let [user, game, version] = parts.as_slice() else {
+                return None;
+            };
+            let its = [user, game][part];
+            Some((version.to_string(), its.to_string()))
+        })
+        .max()?;
+    Some(last.1)
 }
 
 /// Characters a folder name can't hold, made plain; at most 60 characters.
@@ -2537,12 +2577,66 @@ mod tests {
         assert!(said.is_some_and(|s| s.contains("sdimg_A")), "{pass:?}");
     }
 
+    /// By user: a list of names that does not come moves no folder, and copies nothing again.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_name_that_is_not_said_moves_no_folder() {
+        use ps4upload_ava1::gen;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let save = "/user/home/10000001/savedata/CUSA00001";
+        node.put(&format!("{save}/sdimg_A"), vec![1; 50]);
+        node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        let st = crate::tests::state(Some(node.client.clone()));
+        let a = AutoBackup::quick(None);
+        let dir = node.scratch().join("b");
+        {
+            let s = &mut a.lock().settings;
+            s.dir = dir.display().to_string();
+            s.layout = LAYOUT_BY_USER.into();
+        }
+        let never = AtomicBool::new(false);
+        let pass = || a.pass(&st, "127.0.0.1", "interval", None, &never);
+        assert_eq!(pass().await.backed_up.len(), 1);
+        let folders = || -> Vec<String> {
+            let all = std::fs::read_dir(&dir).unwrap().flatten();
+            all.map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(folders(), ["User1_10000001"]);
+        // The game's folder too: here it has a name the PS4 did not give this time either.
+        a.lock().settings.game_names = true;
+        let named = dir.join("User1_10000001/CUSA00001 - Game");
+        std::fs::rename(dir.join("User1_10000001/CUSA00001"), &named).unwrap();
+        for s in a
+            .lock()
+            .consoles
+            .get_mut("127.0.0.1")
+            .unwrap()
+            .titles
+            .values_mut()
+        {
+            let version = Path::new(&s.folder).file_name().unwrap().to_owned();
+            s.folder = named.join(version).display().to_string();
+        }
+
+        node.refuse(gen::METHOD_USER_LIST, 1, gen::ERR_IO);
+        let p = pass().await;
+        assert_eq!((p.backed_up.len(), p.unchanged), (0, 1), "{p:?}");
+        assert_eq!(folders(), ["User1_10000001"]);
+        // And what changed goes where the versions before it are. (Named by the second.)
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        node.put(&format!("{save}/sdimg_A"), vec![3; 60]);
+        node.refuse(gen::METHOD_USER_LIST, 1, gen::ERR_IO);
+        assert_eq!(pass().await.backed_up.len(), 1);
+        assert_eq!(folders(), ["User1_10000001"]);
+        assert_eq!(std::fs::read_dir(&named).unwrap().count(), 2);
+    }
+
     /// Restores that begin while a pass runs: of the game it is on, and of one it comes to later.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_restore_that_begins_during_a_pass_is_seen() {
         let node = ps4upload_ava1::test_node::TestNode::start().await;
         for (tid, size) in [
-            ("CUSA00001", 64 << 20),
+            ("CUSA00001", 16 << 20),
             ("CUSA00002", 50),
             ("CUSA00003", 50),
         ] {
