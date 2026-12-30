@@ -113,6 +113,9 @@ pub struct Store {
     dir: PathBuf,
     key: [u8; 32],
     state: Mutex<Vec<(Connection, Secret)>>,
+    /// Sources in the file this version does not know (a newer one's protocol): never shown or
+    /// used, and written back with the rest.
+    unknown: Vec<serde_json::Value>,
 }
 
 /// On disk: each secret is `base64(nonce || ciphertext)` of the JSON-encoded [`Secret`].
@@ -127,7 +130,7 @@ struct Stored {
 #[derive(Serialize, Deserialize)]
 struct FileShape {
     version: u32,
-    connections: Vec<Stored>,
+    connections: Vec<serde_json::Value>,
 }
 
 impl Store {
@@ -140,10 +143,15 @@ impl Store {
         let path = dir.join("sources.json");
         let mut state = Vec::new();
         let mut cleaned = 0;
+        let mut unknown = Vec::new();
         if path.exists() {
             let bytes = std::fs::read(&path)
                 .map_err(|e| anyhow::anyhow!(describe("saved sources", &path, &e)))?;
-            for st in parse_or_set_aside(&path, &bytes)?.connections {
+            let read = parse_or_set_aside(&path, &bytes)?.connections;
+            let (known, others) =
+                crate::settings_store::split_known::<Stored>("saved sources", read);
+            unknown = others;
+            for st in known {
                 // A secret that no longer decrypts (key replaced) is dropped, not guessed at:
                 // the user re-enters it, and the connection itself survives.
                 let mut conn = st.conn;
@@ -160,6 +168,7 @@ impl Store {
             dir: dir.to_path_buf(),
             key,
             state: Mutex::new(state),
+            unknown,
         };
         if cleaned > 0 {
             let written = store.save(&store.lock());
@@ -186,7 +195,9 @@ impl Store {
 
     pub fn add(&self, mut conn: Connection, secret: Secret) -> anyhow::Result<ConnectionView> {
         let mut st = self.lock();
-        conn.id = new_id(&conn.name, &st);
+        conn.id = new_id(&conn.name, |id| {
+            st.iter().any(|(c, _)| c.id == id) || self.unknown.iter().any(|v| v["id"] == id)
+        });
         let old = st.clone();
         st.push((conn.clone(), secret.clone()));
         self.commit(&mut st, old)?;
@@ -271,14 +282,15 @@ impl Store {
             connections: st
                 .iter()
                 .map(|(c, s)| {
-                    Ok(Stored {
+                    Ok(serde_json::to_value(Stored {
                         conn: c.clone(),
                         secret: match s {
                             Secret::None => None,
                             s => Some(encrypt(&self.key, s)?),
                         },
-                    })
+                    })?)
                 })
+                .chain(self.unknown.iter().cloned().map(Ok))
                 .collect::<anyhow::Result<_>>()?,
         };
         let path = self.dir.join("sources.json");
@@ -302,7 +314,7 @@ fn view(c: &Connection, s: &Secret) -> ConnectionView {
 }
 
 /// A readable, stable id: a slug of the name plus four hex digits.
-fn new_id(name: &str, taken: &[(Connection, Secret)]) -> String {
+fn new_id(name: &str, taken: impl Fn(&str) -> bool) -> String {
     let slug: String = name
         .chars()
         .map(|c| {
@@ -326,7 +338,7 @@ fn new_id(name: &str, taken: &[(Connection, Secret)]) -> String {
         let mut r = [0u8; 2];
         let _ = getrandom::fill(&mut r);
         let id = format!("{slug}-{:02x}{:02x}", r[0], r[1]);
-        if !taken.iter().any(|(c, _)| c.id == id) {
+        if !taken(&id) {
             return id;
         }
     }
@@ -554,6 +566,39 @@ mod tests {
             assert_eq!((c.host.as_str(), c.user.as_str()), ("nas", "me"));
             assert_eq!(secret, pw("mine"));
         }
+    }
+
+    /// A newer version's kind of source: the others still work, and it is in the file again after
+    /// this version saved it.
+    #[test]
+    fn a_source_this_version_does_not_know_stays_in_the_file() {
+        let dir = test_dir();
+        let path = dir.join("sources.json");
+        let read = || -> serde_json::Value {
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap()
+        };
+        let nas = {
+            let s = Store::open(&dir).unwrap();
+            s.add(conn("NAS", Protocol::Smb), pw("pw")).unwrap().conn.id
+        };
+        let mut file = read();
+        let newer = serde_json::json!({"id": "cloud-1", "name": "Cloud", "protocol": "clouddrive",
+            "token": "sealed"});
+        file["connections"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, newer.clone());
+        std::fs::write(&path, file.to_string()).unwrap();
+
+        let s = Store::open(&dir).unwrap();
+        assert_eq!(s.list().len(), 1);
+        assert_eq!(s.get(&nas).unwrap().1, pw("pw"));
+        s.add(conn("Two", Protocol::Ftp), Secret::None).unwrap();
+        s.remove(&nas).unwrap();
+        let saved = read();
+        let all = saved["connections"].as_array().unwrap();
+        assert_eq!(all.len(), 2);
+        assert!(all.contains(&newer), "{saved}");
     }
 
     #[test]

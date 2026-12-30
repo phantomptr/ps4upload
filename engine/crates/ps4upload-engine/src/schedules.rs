@@ -226,6 +226,18 @@ struct Stored {
     automations: Vec<Task>,
 }
 
+/// The file as it is read: each task by itself, as a newer version can have saved one with an
+/// action or a step this one does not know.
+#[derive(Default, Deserialize)]
+struct InFile {
+    #[serde(default)]
+    tz_offset_min: i32,
+    #[serde(default)]
+    tasks: Vec<Value>,
+    #[serde(default)]
+    automations: Vec<Value>,
+}
+
 /// A task that runs now.
 struct Running {
     /// Its PS4 (lower case), when it has one: one task at a time there.
@@ -237,6 +249,9 @@ struct Running {
 pub struct Schedules {
     file: Option<PathBuf>,
     stored: Mutex<Stored>,
+    /// Tasks in the file this version does not know (`tasks`, `automations`): never run or shown,
+    /// and written back with the rest.
+    unknown: (Vec<Value>, Vec<Value>),
     /// Held while the file is written ([`Self::save`]).
     saving: Mutex<()>,
     api: OnceLock<Router>,
@@ -348,12 +363,19 @@ fn host_key(addr: &str) -> String {
 
 impl Schedules {
     pub fn build(file: Option<PathBuf>, tick: Duration, poll: Duration) -> Schedules {
-        let mut stored = file
+        let read = file
             .as_ref()
-            .and_then(|f| crate::settings_store::read_kept_or_aside::<Stored>(f))
+            .and_then(|f| crate::settings_store::read_kept_or_aside::<InFile>(f))
             .unwrap_or_default();
-        let automations = std::mem::take(&mut stored.automations);
-        stored.tasks.extend(automations);
+        let known = |list| crate::settings_store::split_known::<Task>("schedules", list);
+        let (mut tasks, unknown_tasks) = known(read.tasks);
+        let (automations, unknown_automations) = known(read.automations);
+        tasks.extend(automations);
+        let mut stored = Stored {
+            tz_offset_min: read.tz_offset_min,
+            tasks,
+            automations: Vec::new(),
+        };
         for t in &mut stored.tasks {
             if let Some(at_ms) = t.started_ms.take() {
                 t.last = Some(RunResult {
@@ -368,6 +390,7 @@ impl Schedules {
         Schedules {
             file,
             stored: Mutex::new(stored),
+            unknown: (unknown_tasks, unknown_automations),
             saving: Mutex::new(()),
             api: OnceLock::new(),
             running: Mutex::default(),
@@ -418,7 +441,17 @@ impl Schedules {
             .into_iter()
             .partition(|t| t.action == Action::Steps);
         (stored.automations, stored.tasks) = (automations, tasks);
-        let bytes = serde_json::to_vec_pretty(&stored).unwrap_or_default();
+        let mut out = serde_json::to_value(&stored).map_err(std::io::Error::other)?;
+        for (list, unknown) in [("tasks", &self.unknown.0), ("automations", &self.unknown.1)] {
+            if unknown.is_empty() {
+                continue;
+            }
+            match out[list].as_array_mut() {
+                Some(all) => all.extend(unknown.iter().cloned()),
+                None => out[list] = json!(unknown),
+            }
+        }
+        let bytes = serde_json::to_vec_pretty(&out)?;
         // Its own temporary file each time: the runner and a request save at the same moment, and
         // one shared name let the file be renamed into place half written.
         crate::settings_store::write_atomic(f, &bytes)
@@ -1039,6 +1072,33 @@ mod tests {
 
     fn unix(s: &str) -> u64 {
         s.parse::<Timestamp>().unwrap().as_millisecond() as u64
+    }
+
+    /// A newer version's action, or a step in one of its automations: the other tasks run on, and
+    /// it is in the file again after this version saved it.
+    #[test]
+    fn a_task_this_version_does_not_know_stays_in_the_file() {
+        let dir = crate::sources::test_dir("schedules-newer");
+        let file = dir.join(FILE);
+        let newer = json!({"id": "n", "label": "x", "action": "make_coffee", "repeat": "daily",
+            "enabled": true, "armed_ms": 0, "sugar": 2});
+        let mut steps = serde_json::to_value(task(Repeat::Daily, "03:30", vec![])).unwrap();
+        steps["action"] = json!("steps");
+        steps["steps"] = json!(["reminder", "make_coffee"]);
+        let known = task(Repeat::Daily, "03:30", vec![]);
+        let all = json!({"tz_offset_min": 60, "tasks": [newer, known], "automations": [steps]});
+        std::fs::write(&file, all.to_string()).unwrap();
+
+        let s = Schedules::from_data_dir(Some(&dir));
+        assert_eq!(s.lock().tasks, vec![known]);
+        s.lock().tasks[0].label = "changed".into();
+        s.try_save().unwrap();
+        let saved: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(saved["tz_offset_min"], 60);
+        assert_eq!(saved["tasks"][0]["label"], "changed");
+        assert_eq!(saved["tasks"][1], newer);
+        assert_eq!(saved["automations"], json!([steps]));
+        assert!(!dir.join(format!("{FILE}.bad")).exists());
     }
 
     #[test]
