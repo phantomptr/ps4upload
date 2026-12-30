@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 14.0.18
+
 - **A running automatic save backup shows among the running tasks,** with its progress and a Stop. Before, the
   app said nothing about it until it was over, so with Docker you could restart in the middle of one.
 - **Esc in full screen reaches the game, and the mouse stays with it.** With the mouse captured, the first Esc
