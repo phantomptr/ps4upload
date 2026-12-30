@@ -1779,6 +1779,7 @@ const id: Translations = {
   err_source_auth: "Server tidak menerima login. Periksa nama pengguna dan kata sandi di Folder Bersama.",
   err_source_host_key: "Kunci server ini perlu persetujuan Anda dulu: uji sumbernya di Folder Bersama.",
   err_source_unreachable: "Sumber tidak bisa dijangkau. Pastikan sumber menyala dan berada di jaringan yang sama.",
+  err_source_failed: "Server menjawab, tetapi ini tidak berhasil di sana. Baris di bawah menjelaskan alasannya.",
   err_too_many: "Terlalu banyak file sekaligus.",
   // Install from a link
   install_link_title: "Instal dari tautan",
@@ -1787,6 +1788,7 @@ const id: Translations = {
   install_link_hint: "Komputer ini mengunduh paket dari tautan lewat beberapa koneksi lalu meneruskannya ke PS4, jadi tautan harus bisa dibuka dari komputer ini. Pemeriksaan sebelum instal hanya membaca ukuran dan beberapa byte pertamanya.",
   activity_kind_install_link: "Instal dari tautan",
   err_link_unreachable: "Tautan tidak bisa dijangkau dari komputer ini. Periksa alamat dan koneksi internet.",
+  err_link_refused: "Server tautan tidak memberikan file ini. Tautan mungkin sudah kedaluwarsa atau perlu masuk: buka di browser web untuk memeriksanya, lalu coba tautan baru.",
   // Cheat repositories
   cheat_repo_title: "Cari cheat online",
   cheat_repo_intro: "File cheat dari repositori komunitas, untuk game di PS4 Anda. Setiap file cheat dibuat untuk satu versi game: yang cocok dengan versi Anda ditandai.",

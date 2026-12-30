@@ -1779,6 +1779,7 @@ const zhCN: Translations = {
   err_source_auth: "服务器没有接受登录。请在“共享文件夹”中检查用户名和密码。",
   err_source_host_key: "这台服务器的密钥需要你先确认：请在“共享文件夹”中测试该来源。",
   err_source_unreachable: "无法连接到来源。请检查它是否已开启并在同一网络中。",
+  err_source_failed: "服务器有回应，但这个操作在那边没有成功。原因见下面一行。",
   err_too_many: "一次的文件太多了。",
   // Install from a link
   install_link_title: "通过链接安装",
@@ -1787,6 +1788,7 @@ const zhCN: Translations = {
   install_link_hint: "这台电脑会通过多个连接从链接下载软件包，再转给 PS4，所以链接必须能在这台电脑上打开。安装前的检查只读取它的大小和开头几个字节。",
   activity_kind_install_link: "通过链接安装",
   err_link_unreachable: "这台电脑无法访问该链接。请检查地址和网络连接。",
+  err_link_refused: "链接的服务器没有提供这个文件。链接可能已过期或需要登录：请在网页浏览器中打开它确认，然后换一个新链接再试。",
   // Cheat repositories
   cheat_repo_title: "在线查找金手指",
   cheat_repo_intro: "来自社区仓库的金手指文件，适用于你 PS4 上的游戏。每个金手指文件只适用于游戏的一个版本：适合你的版本的文件会有标记。",

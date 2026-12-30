@@ -1779,6 +1779,7 @@ const es: Translations = {
   err_source_auth: "El servidor no aceptó el inicio de sesión. Revisa el nombre de usuario y la contraseña en Carpetas compartidas.",
   err_source_host_key: "La clave de este servidor necesita tu aprobación primero: prueba la fuente en Carpetas compartidas.",
   err_source_unreachable: "No se puede llegar a la fuente. Comprueba que esté encendida y en la misma red.",
+  err_source_failed: "El servidor respondió, pero la operación no funcionó allí. La línea de abajo dice por qué.",
   err_too_many: "Son demasiados archivos a la vez.",
   // Install from a link
   install_link_title: "Instalar desde un enlace",
@@ -1787,6 +1788,7 @@ const es: Translations = {
   install_link_hint: "Este equipo descarga el paquete desde el enlace con varias conexiones y se lo pasa a la PS4, así que el enlace tiene que funcionar desde este equipo. Las comprobaciones previas a la instalación solo leen su tamaño y sus primeros bytes.",
   activity_kind_install_link: "Instalar desde un enlace",
   err_link_unreachable: "No se puede acceder al enlace desde este ordenador. Revisa la dirección y la conexión a internet.",
+  err_link_refused: "El servidor del enlace no entregó este archivo. Puede que el enlace haya caducado o necesite iniciar sesión: ábrelo en un navegador web para comprobarlo y prueba con un enlace nuevo.",
   // Cheat repositories
   cheat_repo_title: "Buscar trucos en internet",
   cheat_repo_intro: "Archivos de trucos de los repositorios de la comunidad, para los juegos de tu PS4. Cada archivo de trucos es para una sola versión del juego: los de tu versión están marcados.",

@@ -305,6 +305,11 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
     if s == 404 || s == 410 {
         return Err(RemoteError::NotFound(format!("{link}: HTTP {s}")));
     }
+    if s >= 400 {
+        return Err(RemoteError::Io(format!(
+            "{link}: HTTP {s}, the server does not give this file"
+        )));
+    }
     if s != 206 {
         return Err(RemoteError::Io(format!(
             "{link}: HTTP {s}; the server does not say the file's size or answer byte ranges"
@@ -1014,13 +1019,24 @@ pub async fn open(url: &str) -> Result<(Arc<dyn RemoteFile>, Probe), RemoteError
     Ok((LinkFile::open_at(url, p.size), p))
 }
 
-/// A link's failure as the API answers it: `not_found`, else `link_unreachable`.
+/// A link's failure as the API answers it: `not_found`, `link_refused` for a server that answered
+/// without giving the file (a link that ran out, one that needs a sign-in), else
+/// `link_unreachable`.
 pub fn link_err(e: &RemoteError) -> axum::response::Response {
     let (code, reason) = match e {
         RemoteError::NotFound(_) => (axum::http::StatusCode::NOT_FOUND, "not_found"),
-        _ => (axum::http::StatusCode::BAD_GATEWAY, "link_unreachable"),
+        e => (axum::http::StatusCode::BAD_GATEWAY, refusal(e)),
     };
     crate::api_err(code, reason, e.to_string())
+}
+
+fn refusal(e: &RemoteError) -> &'static str {
+    match e {
+        RemoteError::Unreachable(_) => LINK_SERVER,
+        // It sends the file whole or not at all.
+        RemoteError::Unsupported(_) => "source_refused",
+        _ => "link_refused",
+    }
 }
 
 /// A link's file name: the last part of its path, without the query.
@@ -1224,10 +1240,10 @@ pub async fn send(
     let probe = tokio::task::spawn_blocking(move || probe(&u))
         .await
         .map_err(|e| fail(LINK_SERVER, e.to_string()))?
-        .map_err(|e| fail(LINK_SERVER, e.to_string()))?;
+        .map_err(|e| fail(refusal(&e), e.to_string()))?;
     if !probe.ranges {
         return Err(fail(
-            LINK_SERVER,
+            "source_refused",
             "the link's server cannot send the file in pieces".to_string(),
         ));
     }
@@ -1764,7 +1780,10 @@ mod tests {
             &ps4upload_ava1::upload::Tuning::default(),
         )
         .await;
-        said.push(sent.unwrap_err().message);
+        let sent = sent.unwrap_err();
+        assert_eq!(sent.reason, "link_refused", "it answered: HTTP 403");
+        assert_eq!(refusal(&RemoteError::Unreachable("h".into())), LINK_SERVER);
+        said.push(sent.message);
         let errors = said.len();
         said.extend(
             crate::logs::recent(crate::logs::RING_MAX)

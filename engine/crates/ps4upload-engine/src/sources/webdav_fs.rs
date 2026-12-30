@@ -724,7 +724,7 @@ fn map_err(host: &str, e: ureq::Error) -> RemoteError {
     if l.contains("certificate") || l.contains("tls") || l.contains("handshake") {
         RemoteError::Io(format!("{host}: {s}"))
     } else if l.contains("timed out") || l.contains("timeout") {
-        RemoteError::Io(format!("{host}: timed out"))
+        RemoteError::Unreachable(format!("{host}: timed out"))
     } else if l.contains("connect")
         || l.contains("refused")
         || l.contains("resolve")

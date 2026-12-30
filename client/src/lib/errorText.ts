@@ -135,9 +135,13 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   source_auth: "err_source_auth",
   source_host_key: "err_source_host_key",
   source_unreachable: "err_source_unreachable",
+  // The server answered: it won't (source_refused), or its answer was no use (source_error).
+  source_refused: "err_source_failed",
+  source_error: "err_source_failed",
   too_many: "err_too_many",
   // Install from a link
   link_unreachable: "err_link_unreachable",
+  link_refused: "err_link_refused",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
   // A payload's download that is not what its release lists
@@ -328,6 +332,9 @@ export function explainReason(
   code?: string,
 ): PlainError {
   const details = joinDetails(reason, code, message);
+  // The app's own data folder (the engine's lib.rs): only its words name the folder and what to
+  // do, and what they hold ("no space", an errno) is not about the PS4.
+  if (reason === "data_folder" && message) return { key: "err_details", params: { details: message }, details: "" };
   // A package in parts: which file it is about is in the engine's words.
   if (reason === "part_missing" || reason === "part_size" || reason === "part_foreign")
     return { key: `pkg_${reason}`, params: { file: partName(message) }, details: "" };

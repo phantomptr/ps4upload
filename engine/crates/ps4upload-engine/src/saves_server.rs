@@ -257,20 +257,14 @@ pub async fn test(Json(b): Json<TestBody>) -> Response {
         .await;
     match done {
         Ok(()) => Json(json!({ "ok": true, "folder": target.folder })).into_response(),
-        Err(RemoteError::UnknownConnection(id)) => api_err(
-            StatusCode::NOT_FOUND,
-            "not_found",
-            format!("no saved server {id}"),
-        ),
-        Err(RemoteError::Unsupported(m)) => api_err(StatusCode::CONFLICT, "unsupported", m),
-        Err(RemoteError::Auth(m)) => api_err(StatusCode::BAD_GATEWAY, "source_auth", m),
-        Err(RemoteError::Unreachable(m)) => api_err(
-            StatusCode::BAD_GATEWAY,
-            "source_unreachable",
-            format!("Can't reach {m}"),
-        ),
-        Err(e) => api_err(StatusCode::BAD_GATEWAY, "io", e.to_string()),
+        Err(e) => test_failed(&e),
     }
+}
+
+/// The server's own failure: `io` is the PS4's, and said so.
+fn test_failed(e: &RemoteError) -> Response {
+    let (code, reason) = sources::api::status_of(e);
+    api_err(code, reason, sources::api::error_with_hint(e))
 }
 
 /// A backup on the server.
@@ -559,6 +553,22 @@ pub async fn fetch(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_failed_server_test_is_the_servers_and_not_the_ps4s() {
+        for (e, reason) in [
+            (RemoteError::Io("HTTP 507".into()), "source_error"),
+            (RemoteError::Unsupported("NFS".into()), "source_refused"),
+            (RemoteError::Unreachable("nas".into()), "source_unreachable"),
+            (RemoteError::UnknownConnection("x".into()), "not_found"),
+        ] {
+            let body = axum::body::to_bytes(test_failed(&e).into_body(), 1 << 16)
+                .await
+                .unwrap();
+            let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(v["reason"], reason, "{e}");
+        }
+    }
 
     #[test]
     fn names_that_differ_only_in_case_are_found() {

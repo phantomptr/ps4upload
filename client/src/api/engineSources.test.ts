@@ -54,6 +54,8 @@ describe("network sources", () => {
       ["source_auth", "err_source_auth"],
       ["source_host_key", "err_source_host_key"],
       ["source_unreachable", "err_source_unreachable"],
+      ["source_refused", "err_source_failed"],
+      ["source_error", "err_source_failed"],
     ]) {
       expect(explainError(new EngineError("http", "x", 502, reason)).key).toBe(key);
     }

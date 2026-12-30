@@ -269,14 +269,16 @@ pub(crate) fn remote_err(e: &RemoteError) -> Response {
         Json(json!({
             "error": msg,
             "reason": reason,
-            "hint": hint_for(&msg),
+            "hint": hint_for(e),
             "host_key": host_key_of(e),
         })),
     )
         .into_response()
 }
 
-/// The HTTP status and reason token of a source's failure.
+/// The HTTP status and reason token of a source's failure. `source_unreachable` only for a server
+/// that did not answer: one that did and said no (`source_refused`), or whose answer was no use
+/// (`source_error`), is on and on this network, and being told to check that helps nobody.
 pub(crate) fn status_of(e: &RemoteError) -> (StatusCode, &'static str) {
     match e {
         RemoteError::UnknownConnection(_) | RemoteError::NotFound(_) => {
@@ -285,11 +287,10 @@ pub(crate) fn status_of(e: &RemoteError) -> (StatusCode, &'static str) {
         RemoteError::BadPath(_) => (StatusCode::BAD_REQUEST, "bad_request"),
         RemoteError::Auth(_) => (StatusCode::BAD_GATEWAY, "source_auth"),
         RemoteError::HostKey { .. } => (StatusCode::BAD_GATEWAY, "source_host_key"),
-        RemoteError::Unsupported(_) => (StatusCode::BAD_REQUEST, "unsupported"),
+        RemoteError::Unsupported(_) => (StatusCode::BAD_REQUEST, "source_refused"),
         RemoteError::Exists(_) => (StatusCode::CONFLICT, "exists"),
-        RemoteError::Unreachable(_) | RemoteError::Io(_) => {
-            (StatusCode::BAD_GATEWAY, "source_unreachable")
-        }
+        RemoteError::Unreachable(_) => (StatusCode::BAD_GATEWAY, "source_unreachable"),
+        RemoteError::Io(_) => (StatusCode::BAD_GATEWAY, "source_error"),
     }
 }
 
@@ -301,7 +302,7 @@ pub(crate) fn failure_body(e: &RemoteError) -> serde_json::Value {
         "ok": false,
         "error": msg,
         "reason": status_of(e).1,
-        "hint": hint_for(&msg),
+        "hint": hint_for(e),
         "host_key": host_key_of(e),
     })
 }
@@ -310,7 +311,7 @@ pub(crate) fn failure_body(e: &RemoteError) -> serde_json::Value {
 /// refusal, which have one line to say it in.
 pub(crate) fn error_with_hint(e: &RemoteError) -> String {
     let msg = e.to_string();
-    match hint_for(&msg) {
+    match hint_for(e) {
         Some(hint) => format!("{}. {hint}", msg.trim_end_matches('.')),
         None => msg,
     }
@@ -906,6 +907,33 @@ mod tests {
             assert_eq!((c.host.as_str(), c.port), ("nas", port), "{host}");
             assert_eq!((c.share.as_str(), c.user.as_str()), (export, ""), "{host}");
             assert_eq!(secret, Some(Secret::None));
+        }
+    }
+
+    #[test]
+    fn a_server_that_answered_is_never_called_unreachable() {
+        for (e, reason) in [
+            (
+                RemoteError::Unreachable("nas:22".into()),
+                "source_unreachable",
+            ),
+            (
+                RemoteError::Io("SMB permission denied".into()),
+                "source_error",
+            ),
+            (
+                RemoteError::Io("nas: GET returned HTTP 500".into()),
+                "source_error",
+            ),
+            // It was "The helper on this PS4 can't do that".
+            (
+                RemoteError::Unsupported("nas: SFTP permission denied".into()),
+                "source_refused",
+            ),
+            (RemoteError::Auth("no".into()), "source_auth"),
+        ] {
+            assert_eq!(status_of(&e).1, reason, "{e}");
+            assert_eq!(failure_body(&e)["reason"], reason);
         }
     }
 

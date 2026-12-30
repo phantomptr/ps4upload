@@ -470,13 +470,14 @@ mod tests {
             status: smb2::types::status::NtStatus::BAD_NETWORK_NAME,
             command: smb2::types::Command::TreeConnect,
         };
-        let msg = share_err("nas:445", "XXX", error).to_string();
+        let e = share_err("nas:445", "XXX", error);
+        let msg = e.to_string();
         assert!(
             msg.starts_with("No share named 'XXX' on this server"),
             "{msg}"
         );
         // The hint still finds it, and explains where the folders go.
-        assert!(crate::sources::hints::hint_for(&msg)
+        assert!(crate::sources::hints::hint_for(&e)
             .unwrap()
             .contains("first folder name only"));
         let other = smb2::Error::Protocol {

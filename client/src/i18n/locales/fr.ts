@@ -1779,6 +1779,7 @@ const fr: Translations = {
   err_source_auth: "Le serveur n'a pas accepté la connexion. Vérifiez le nom d'utilisateur et le mot de passe dans Dossiers partagés.",
   err_source_host_key: "La clé de ce serveur doit d'abord être approuvée : testez la source dans Dossiers partagés.",
   err_source_unreachable: "La source est injoignable. Vérifiez qu'elle est allumée et sur le même réseau.",
+  err_source_failed: "Le serveur a répondu, mais l'opération n'y a pas abouti. La ligne ci-dessous dit pourquoi.",
   err_too_many: "Cela fait trop de fichiers à la fois.",
   // Install from a link
   install_link_title: "Installer depuis un lien",
@@ -1787,6 +1788,7 @@ const fr: Translations = {
   install_link_hint: "Cet ordinateur télécharge le paquet depuis le lien sur plusieurs connexions et le transmet à la PS4 : le lien doit donc fonctionner depuis cet ordinateur. Les vérifications avant l'installation ne lisent que sa taille et ses premiers octets.",
   activity_kind_install_link: "Installer depuis un lien",
   err_link_unreachable: "Le lien est inaccessible depuis cet ordinateur. Vérifiez l'adresse et la connexion Internet.",
+  err_link_refused: "Le serveur du lien n'a pas donné ce fichier. Le lien a peut-être expiré ou demande une connexion : ouvrez-le dans un navigateur web pour vérifier, puis essayez un nouveau lien.",
   // Cheat repositories
   cheat_repo_title: "Trouver des codes de triche en ligne",
   cheat_repo_intro: "Des fichiers de triche issus des dépôts de la communauté, pour les jeux de votre PS4. Un fichier de triche est fait pour une seule version du jeu : ceux pour votre version sont signalés.",

@@ -2390,7 +2390,7 @@ mod tests {
             "{m}"
         );
         assert!(m.contains(&format!("NFS port {nfs}")), "{m}");
-        let shown = RemoteError::Unreachable(m).to_string();
+        let shown = RemoteError::Unreachable(m);
         assert!(super::super::hints::hint_for(&shown)
             .unwrap()
             .contains("port 111"));

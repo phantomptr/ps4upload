@@ -1779,6 +1779,7 @@ const ko: Translations = {
   err_source_auth: "서버가 로그인을 받아들이지 않았습니다. 공유 폴더에서 사용자 이름과 비밀번호를 확인하세요.",
   err_source_host_key: "이 서버의 키는 먼저 승인이 필요합니다. 공유 폴더에서 소스를 테스트하세요.",
   err_source_unreachable: "소스에 연결할 수 없습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하세요.",
+  err_source_failed: "서버가 응답했지만 서버에서 이 작업이 되지 않았습니다. 이유는 아래 줄에 있습니다.",
   err_too_many: "한 번에 파일이 너무 많습니다.",
   // Install from a link
   install_link_title: "링크로 설치",
@@ -1787,6 +1788,7 @@ const ko: Translations = {
   install_link_hint: "이 컴퓨터가 여러 연결로 링크에서 패키지를 내려받아 PS4로 넘겨주므로, 이 컴퓨터에서 열리는 링크여야 합니다. 설치 전 확인에서는 크기와 앞부분 몇 바이트만 읽습니다.",
   activity_kind_install_link: "링크로 설치",
   err_link_unreachable: "이 컴퓨터에서 링크에 접속할 수 없습니다. 주소와 인터넷 연결을 확인하세요.",
+  err_link_refused: "링크의 서버가 이 파일을 내주지 않았습니다. 링크가 만료되었거나 로그인이 필요할 수 있습니다. 웹 브라우저에서 열어 확인한 다음 새 링크로 시도하세요.",
   // Cheat repositories
   cheat_repo_title: "온라인에서 치트 찾기",
   cheat_repo_intro: "커뮤니티 저장소의 치트 파일을 PS4에 있는 게임별로 보여 줍니다. 치트 파일은 게임의 한 버전용으로 만들어집니다. 사용 중인 버전용 파일에는 표시가 있습니다.",
