@@ -11,7 +11,13 @@
 //! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
 //!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
 //!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
-//!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
+//!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept). Also from there when
+//!   they are there: `console/ava1_events.log.old`, `console/startup-fallback.log` (what the helper
+//!   wrote while it could not make its folder) and `console/minion.log` (the Minion app's).
+//! - `logs/events.jsonl`: the end of the event journal (event_journal.rs), what was done over the
+//!   last days, also before the engine was started again.
+//! - `logs/update.log`: the desktop app's own updates, when one went wrong
+//!   (client/src-tauri/src/update_files.rs).
 //! - `logs/ps4-start-kernel.log`: what the PS4's kernel said while the last payloads started there
 //!   (the ELF loader, the helper), with a line for each send. Heard by the engine on the PS4's
 //!   kernel log port, so it is there when no helper runs (`ps4upload_core::start_log`).
@@ -48,7 +54,72 @@ pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/stderr.log", "console/stderr.log"),
     ("/data/ps4upload/stderr.log.old", "console/stderr.log.old"),
     ("/data/ps4upload/ava1_events.log", "console/ava1_events.log"),
+    (
+        "/data/ps4upload/ava1_events.log.old",
+        "console/ava1_events.log.old",
+    ),
+    (
+        crate::remove_helper::FALLBACK_LOG,
+        "console/startup-fallback.log",
+    ),
+    ("/data/ps4upload-minion/log.txt", "console/minion.log"),
 ];
+/// The most kept of the event journal and of the app's update log (their ends).
+const EVENTS_MAX: usize = 1 << 20;
+const UPDATE_LOG_MAX: usize = 256 << 10;
+
+/// The desktop app's update log: beside its own data, not in the engine's folder
+/// (update_files.rs `updates_dir`; the name is the app's identifier in tauri.conf.json).
+fn update_log() -> Option<PathBuf> {
+    // A test never reads the user's own.
+    if cfg!(test) {
+        return None;
+    }
+    dirs::data_local_dir().map(|d| d.join("com.phantomptr.ps4upload/updates/update.log"))
+}
+
+/// The last `max` bytes of `text`, from the start of a line.
+fn end_of(text: &str, max: usize) -> &str {
+    let Some(from) = text.len().checked_sub(max).filter(|n| *n > 0) else {
+        return text;
+    };
+    let from = text.as_bytes()[from..]
+        .iter()
+        .position(|b| *b == b'\n')
+        .map_or(text.len(), |i| from + i + 1);
+    &text[from..]
+}
+
+/// The event journal and the update log, as this computer keeps them.
+fn kept_logs(
+    data_dir: Option<&Path>,
+    update_log: Option<&Path>,
+    since_ms: u64,
+) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    if let Some(dir) = data_dir {
+        crate::event_journal::flush_now();
+        let lines = crate::event_journal::read_dir_lines(
+            &dir.join(crate::event_journal::DIR),
+            since_ms,
+            crate::logs::now_ms(),
+            None,
+        );
+        let text: String =
+            crate::event_journal::select(lines, None, crate::event_journal::READ_MAX)
+                .iter()
+                .filter_map(|l| serde_json::to_string(l).ok())
+                .map(|l| l + "\n")
+                .collect();
+        out.push(("logs/events.jsonl", end_of(&text, EVENTS_MAX).to_string()));
+    }
+    if let Some(bytes) = update_log.and_then(|p| std::fs::read(p).ok()) {
+        let text = String::from_utf8_lossy(&bytes);
+        out.push(("logs/update.log", end_of(&text, UPDATE_LOG_MAX).to_string()));
+    }
+    out.retain(|(_, text)| !text.is_empty());
+    out
+}
 
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -585,6 +656,13 @@ pub async fn build(
         console_files.push(START_LOG);
         files.push((START_LOG.to_string(), red.text(&text).into_bytes()));
     }
+    let (dir_of_data, since) = (data_dir.map(Path::to_path_buf), req.since_ms.unwrap_or(0));
+    let kept = tokio::task::spawn_blocking(move || {
+        kept_logs(dir_of_data.as_deref(), update_log().as_deref(), since)
+    });
+    for (name, text) in kept.await.unwrap_or_default() {
+        files.push((name.to_string(), red.text(&text).into_bytes()));
+    }
     // What the engine or the app left behind when something in it failed.
     let crashes = data_dir
         .map(|d| crate::crash_reports::newest(d, req.since_ms, CRASHES_MAX, CRASH_MAX_BYTES))
@@ -750,6 +828,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn the_logs_this_computer_keeps_are_capped_from_the_start_of_a_line() {
+        assert_eq!(end_of("one\ntwo\nthree\n", 8), "three\n");
+        assert_eq!(end_of("one\n", 8), "one\n");
+        assert_eq!(end_of("\u{e9}\u{e9}\u{e9}", 3), "", "no line begins there");
+        let dir = crate::sources::test_dir("report-logs");
+        let log = dir.join("update.log");
+        std::fs::write(
+            &log,
+            "x".repeat(UPDATE_LOG_MAX) + "\n1798000000 it failed\n",
+        )
+        .unwrap();
+        let kept = kept_logs(None, Some(&log), 0);
+        assert_eq!(
+            kept,
+            [("logs/update.log", "1798000000 it failed\n".to_string())]
+        );
+        assert!(kept_logs(Some(&dir), Some(&dir.join("none")), 0).is_empty());
+    }
 
     #[test]
     fn addresses_and_names_are_masked() {

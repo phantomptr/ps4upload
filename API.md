@@ -1598,7 +1598,10 @@ there.
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
 `console/startup.log`, `console/startup.log.old`, `console/stderr.log`, `console/stderr.log.old`,
-`console/ava1_events.log`. `logs/ps4-start-kernel.log` is what the PS4's kernel said while the
+`console/ava1_events.log`, `console/ava1_events.log.old`, `console/startup-fallback.log` (the
+helper's, from when it could not make its folder) and `console/minion.log`. `logs/events.jsonl` is
+the end of the event journal, and `logs/update.log` the desktop app's own updates, when there is one.
+`logs/ps4-start-kernel.log` is what the PS4's kernel said while the
 last payloads started there (the ELF loader, the helper), with a line for each send and how it
 went: the engine listens on the PS4's kernel log port (3232, GoldHEN's and nexHEN's Klog Server)
 for 40 seconds after a send to port 9021 or 9090, so this is there when no helper runs. It never
