@@ -1439,6 +1439,13 @@ const bn: Translations = {
   cleanup_activity_label: "পরিষ্কার: {n}টি আইটেম",
   cleanup_refused: "{n}টি আইটেম মোছা হয়নি: অ্যাপ শুধু ডেটা ফোল্ডারের ভেতরেই মোছে।",
   cleanup_refused_used: "{n}টি আইটেম মোছা হয়নি: কিছু এখনও এগুলো ব্যবহার করছে, অথবা খোঁজার পর এগুলো বদলেছে। আবার খুঁজুন।",
+  data_folder_title: "PS4Upload তার ডেটা ফোল্ডারে লিখতে পারছে না, তাই এটি PS4-এর সাথে পেয়ার করতে বা কিছু সংরক্ষণ করতে পারছে না।",
+  data_folder_body: "{dir} ফোল্ডারটি ব্যবহারকারী {owner}-এর, কিন্তু PS4Upload চলছে {user} হিসেবে।",
+  data_folder_docker: "সার্ভারে এটি চালান (ps4upload হলো কনটেইনারের নাম), তারপর কনটেইনারটি রিস্টার্ট করুন:",
+  data_folder_other: "এই ব্যবহারকারীকে ফোল্ডারে লেখার অনুমতি দিন, তারপর PS4Upload রিস্টার্ট করুন।",
+  data_folder_restart: "এখন ফোল্ডারটিতে লেখা যাচ্ছে। PS4Upload রিস্টার্ট করুন।",
+  data_folder_readonly: "{dir} ফোল্ডারটি শুধু পড়ার জন্য মাউন্ট করা আছে।",
+  data_folder_readonly_todo: "এটিকে এমনভাবে মাউন্ট করুন যাতে লেখা যায় (Docker-এ: সেখানে \":ro\" ছাড়া একটি ভলিউম), তারপর PS4Upload রিস্টার্ট করুন।",
   cleanup_delete_failed_name: "{name} মোছা যায়নি।",
   // Make package
   nav_make_package: "প্যাকেজ তৈরি",

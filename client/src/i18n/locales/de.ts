@@ -1439,6 +1439,13 @@ const de: Translations = {
   cleanup_activity_label: "Aufräumen: {n} Elemente",
   cleanup_refused: "{n} Elemente wurden nicht gelöscht: Die App löscht nur im Datenordner.",
   cleanup_refused_used: "{n} Elemente wurden nicht gelöscht: Sie werden noch gebraucht oder haben sich seit der Suche geändert. Suche noch einmal.",
+  data_folder_title: "PS4Upload kann nicht in seinen Datenordner schreiben. Deshalb kann es sich nicht mit einer PS4 koppeln und nichts speichern.",
+  data_folder_body: "Der Ordner {dir} gehört dem Benutzer {owner}, PS4Upload läuft aber als {user}.",
+  data_folder_docker: "Führe das auf dem Server aus (ps4upload ist der Name des Containers) und starte den Container dann neu:",
+  data_folder_other: "Gib diesem Benutzer Schreibrechte für den Ordner und starte PS4Upload dann neu.",
+  data_folder_restart: "Der Ordner ist jetzt beschreibbar. Starte PS4Upload neu.",
+  data_folder_readonly: "Der Ordner {dir} ist nur lesbar eingehängt.",
+  data_folder_readonly_todo: "Hänge ihn beschreibbar ein (in Docker: ein Volume dort ohne \":ro\") und starte PS4Upload dann neu.",
   cleanup_delete_failed_name: "{name} konnte nicht gelöscht werden.",
   // Make package
   nav_make_package: "Paket erstellen",

@@ -1439,6 +1439,13 @@ const id: Translations = {
   cleanup_activity_label: "Pembersihan: {n} item",
   cleanup_refused: "{n} item tidak dihapus: aplikasi hanya menghapus di dalam folder data.",
   cleanup_refused_used: "{n} item tidak dihapus: masih dipakai, atau berubah sejak pencarian. Cari lagi.",
+  data_folder_title: "PS4Upload tidak bisa menulis ke folder datanya, jadi tidak bisa dipasangkan dengan PS4 atau menyimpan apa pun.",
+  data_folder_body: "Folder {dir} milik pengguna {owner}, tetapi PS4Upload berjalan sebagai {user}.",
+  data_folder_docker: "Jalankan ini di server (ps4upload adalah nama kontainernya), lalu mulai ulang kontainer:",
+  data_folder_other: "Beri pengguna ini izin menulis ke folder, lalu mulai ulang PS4Upload.",
+  data_folder_restart: "Folder sekarang bisa ditulisi. Mulai ulang PS4Upload.",
+  data_folder_readonly: "Folder {dir} dipasang hanya-baca.",
+  data_folder_readonly_todo: "Pasang agar bisa ditulisi (di Docker: volume di sana tanpa \":ro\"), lalu mulai ulang PS4Upload.",
   cleanup_delete_failed_name: "Tidak bisa menghapus {name}.",
   // Make package
   nav_make_package: "Buat paket",

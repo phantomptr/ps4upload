@@ -1439,6 +1439,13 @@ const hu: Translations = {
   cleanup_activity_label: "Takarítás: {n} elem",
   cleanup_refused: "{n} elem nem lett törölve: az app csak az adatmappán belül töröl.",
   cleanup_refused_used: "{n} elem nem lett törölve: valami még használja őket, vagy a keresés óta megváltoztak. Keress újra.",
+  data_folder_title: "A PS4Upload nem tud írni az adatmappájába, ezért nem tud PS4-tel párosítani, és semmit sem tud menteni.",
+  data_folder_body: "A(z) {dir} mappa a(z) {owner} felhasználóé, a PS4Upload viszont {user} néven fut.",
+  data_folder_docker: "Futtasd ezt a szerveren (a ps4upload a konténer neve), majd indítsd újra a konténert:",
+  data_folder_other: "Adj ennek a felhasználónak írási jogot a mappához, majd indítsd újra a PS4Uploadot.",
+  data_folder_restart: "A mappa most már írható. Indítsd újra a PS4Uploadot.",
+  data_folder_readonly: "A(z) {dir} mappa csak olvashatóként van csatolva.",
+  data_folder_readonly_todo: "Csatold úgy, hogy írható legyen (Dockerben: ott egy kötet \":ro\" nélkül), majd indítsd újra a PS4Uploadot.",
   cleanup_delete_failed_name: "Nem sikerült törölni: {name}.",
   // Make package
   nav_make_package: "Csomag készítése",

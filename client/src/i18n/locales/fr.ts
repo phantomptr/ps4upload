@@ -1439,6 +1439,13 @@ const fr: Translations = {
   cleanup_activity_label: "Nettoyage : {n} éléments",
   cleanup_refused: "{n} éléments n'ont pas été supprimés : l'app ne supprime qu'à l'intérieur du dossier de données.",
   cleanup_refused_used: "{n} éléments n'ont pas été supprimés : ils servent encore, ou ils ont changé depuis la recherche. Relancez la recherche.",
+  data_folder_title: "PS4Upload ne peut pas écrire dans son dossier de données : il ne peut donc ni s'appairer avec une PS4 ni rien enregistrer.",
+  data_folder_body: "Le dossier {dir} appartient à l'utilisateur {owner}, mais PS4Upload s'exécute en tant que {user}.",
+  data_folder_docker: "Exécutez ceci sur le serveur (ps4upload est le nom du conteneur), puis redémarrez le conteneur :",
+  data_folder_other: "Donnez à cet utilisateur le droit d'écrire dans le dossier, puis redémarrez PS4Upload.",
+  data_folder_restart: "Le dossier est maintenant accessible en écriture. Redémarrez PS4Upload.",
+  data_folder_readonly: "Le dossier {dir} est monté en lecture seule.",
+  data_folder_readonly_todo: "Montez-le de façon à pouvoir y écrire (dans Docker : un volume à cet endroit sans « :ro »), puis redémarrez PS4Upload.",
   cleanup_delete_failed_name: "Impossible de supprimer {name}.",
   // Make package
   nav_make_package: "Créer un paquet",

@@ -1439,6 +1439,13 @@ const ptBR: Translations = {
   cleanup_activity_label: "Limpeza: {n} itens",
   cleanup_refused: "{n} itens não foram excluídos: o app só exclui dentro da pasta de dados.",
   cleanup_refused_used: "{n} itens não foram excluídos: algo ainda os usa ou eles mudaram desde a busca. Procure de novo.",
+  data_folder_title: "O PS4Upload não consegue gravar na própria pasta de dados, então não pode parear com um PS4 nem salvar nada.",
+  data_folder_body: "A pasta {dir} pertence ao usuário {owner}, mas o PS4Upload roda como {user}.",
+  data_folder_docker: "Execute isto no servidor (ps4upload é o nome do contêiner) e depois reinicie o contêiner:",
+  data_folder_other: "Dê a esse usuário permissão de gravação na pasta e depois reinicie o PS4Upload.",
+  data_folder_restart: "Agora é possível gravar na pasta. Reinicie o PS4Upload.",
+  data_folder_readonly: "A pasta {dir} está montada como somente leitura.",
+  data_folder_readonly_todo: "Monte-a de modo que seja possível gravar nela (no Docker: um volume ali sem \":ro\") e depois reinicie o PS4Upload.",
   cleanup_delete_failed_name: "Não foi possível excluir {name}.",
   // Make package
   nav_make_package: "Criar pacote",

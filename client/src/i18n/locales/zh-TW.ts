@@ -1439,6 +1439,13 @@ const zhTW: Translations = {
   cleanup_activity_label: "清理：{n} 項",
   cleanup_refused: "有 {n} 項沒有刪除：應用程式只會刪除資料資料夾裡的內容。",
   cleanup_refused_used: "有 {n} 項沒有刪除：它們仍在使用中，或者在尋找之後有了變化。請重新尋找。",
+  data_folder_title: "PS4Upload 無法寫入存放自身資料的資料夾，因此不能與 PS4 配對，也不能儲存任何內容。",
+  data_folder_body: "資料夾 {dir} 屬於使用者 {owner}，而 PS4Upload 以 {user} 執行。",
+  data_folder_docker: "在伺服器上執行以下指令（ps4upload 是容器名稱），然後重新啟動容器：",
+  data_folder_other: "請授予該使用者對此資料夾的寫入權限，然後重新啟動 PS4Upload。",
+  data_folder_restart: "現在可以寫入該資料夾了。請重新啟動 PS4Upload。",
+  data_folder_readonly: "資料夾 {dir} 以唯讀方式掛載。",
+  data_folder_readonly_todo: "請以可寫入的方式掛載它（在 Docker 中：該位置的磁碟區不要帶「:ro」），然後重新啟動 PS4Upload。",
   cleanup_delete_failed_name: "無法刪除 {name}。",
   // Make package
   nav_make_package: "製作套件",

@@ -1439,6 +1439,13 @@ const ru: Translations = {
   cleanup_activity_label: "Очистка: элементов {n}",
   cleanup_refused: "Не удалено элементов: {n}. Приложение удаляет только внутри папки данных.",
   cleanup_refused_used: "Не удалено элементов: {n}. Они ещё используются или изменились после поиска. Выполните поиск снова.",
+  data_folder_title: "PS4Upload не может записывать в свою папку данных, поэтому не может выполнить сопряжение с PS4 и ничего не сохраняет.",
+  data_folder_body: "Папка {dir} принадлежит пользователю {owner}, а PS4Upload работает от имени {user}.",
+  data_folder_docker: "Выполните это на сервере (ps4upload — имя контейнера), затем перезапустите контейнер:",
+  data_folder_other: "Дайте этому пользователю право записи в папку, затем перезапустите PS4Upload.",
+  data_folder_restart: "Теперь в папку можно записывать. Перезапустите PS4Upload.",
+  data_folder_readonly: "Папка {dir} подключена только для чтения.",
+  data_folder_readonly_todo: "Подключите её так, чтобы в неё можно было записывать (в Docker: том в этом месте без «:ro»), затем перезапустите PS4Upload.",
   cleanup_delete_failed_name: "Не удалось удалить {name}.",
   // Make package
   nav_make_package: "Создать пакет",

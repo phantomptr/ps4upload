@@ -1439,6 +1439,13 @@ const th: Translations = {
   cleanup_activity_label: "ล้างไฟล์ค้าง: {n} รายการ",
   cleanup_refused: "ไม่ได้ลบ {n} รายการ: แอปลบได้เฉพาะในโฟลเดอร์ข้อมูล",
   cleanup_refused_used: "ไม่ได้ลบ {n} รายการ: ยังมีการใช้งานอยู่ หรือมีการเปลี่ยนแปลงหลังการค้นหา ให้ค้นหาอีกครั้ง",
+  data_folder_title: "PS4Upload เขียนลงในโฟลเดอร์ข้อมูลของตัวเองไม่ได้ จึงจับคู่กับ PS4 หรือบันทึกอะไรไม่ได้",
+  data_folder_body: "โฟลเดอร์ {dir} เป็นของผู้ใช้ {owner} แต่ PS4Upload ทำงานในชื่อ {user}",
+  data_folder_docker: "รันคำสั่งนี้บนเซิร์ฟเวอร์ (ps4upload คือชื่อคอนเทนเนอร์) แล้วรีสตาร์ตคอนเทนเนอร์:",
+  data_folder_other: "ให้สิทธิ์เขียนโฟลเดอร์นี้แก่ผู้ใช้ดังกล่าว แล้วรีสตาร์ต PS4Upload",
+  data_folder_restart: "ตอนนี้เขียนลงโฟลเดอร์ได้แล้ว รีสตาร์ต PS4Upload",
+  data_folder_readonly: "โฟลเดอร์ {dir} ถูกเมานต์แบบอ่านอย่างเดียว",
+  data_folder_readonly_todo: "เมานต์ให้เขียนได้ (ใน Docker: วอลุ่มที่ตำแหน่งนั้นโดยไม่มี \":ro\") แล้วรีสตาร์ต PS4Upload",
   cleanup_delete_failed_name: "ลบ {name} ไม่ได้",
   // Make package
   nav_make_package: "สร้างแพ็กเกจ",

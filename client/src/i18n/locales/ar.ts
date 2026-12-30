@@ -1439,6 +1439,13 @@ const ar: Translations = {
   cleanup_activity_label: "التنظيف: {n} عنصرًا",
   cleanup_refused: "لم يُحذف {n} عنصرًا: التطبيق يحذف داخل مجلد البيانات فقط.",
   cleanup_refused_used: "لم يُحذف {n} عنصرًا: ما زال شيء يستخدمها، أو تغيّرت منذ البحث. ابحث مرة أخرى.",
+  data_folder_title: "لا يستطيع PS4Upload الكتابة في مجلد بياناته، لذلك لا يمكنه الاقتران بجهاز PS4 ولا حفظ أي شيء.",
+  data_folder_body: "المجلد {dir} يخص المستخدم {owner}، لكن PS4Upload يعمل بالمستخدم {user}.",
+  data_folder_docker: "شغّل هذا الأمر على الخادم (ps4upload هو اسم الحاوية)، ثم أعد تشغيل الحاوية:",
+  data_folder_other: "امنح هذا المستخدم إذن الكتابة في المجلد، ثم أعد تشغيل PS4Upload.",
+  data_folder_restart: "أصبحت الكتابة في المجلد ممكنة الآن. أعد تشغيل PS4Upload.",
+  data_folder_readonly: "المجلد {dir} موصول للقراءة فقط.",
+  data_folder_readonly_todo: "صِله بحيث يمكن الكتابة فيه (في Docker: وحدة تخزين هناك بدون \":ro\")، ثم أعد تشغيل PS4Upload.",
   cleanup_delete_failed_name: "تعذّر حذف {name}.",
   // Make package
   nav_make_package: "إنشاء حزمة",

@@ -1439,6 +1439,13 @@ const hi: Translations = {
   cleanup_activity_label: "सफ़ाई: {n} आइटम",
   cleanup_refused: "{n} आइटम नहीं मिटे: ऐप सिर्फ़ डेटा फ़ोल्डर के अंदर ही मिटाता है।",
   cleanup_refused_used: "{n} आइटम नहीं मिटे: कोई काम अब भी इन्हें इस्तेमाल कर रहा है, या खोज के बाद ये बदल गए हैं। फिर से खोजें।",
+  data_folder_title: "PS4Upload अपने डेटा फ़ोल्डर में लिख नहीं सकता, इसलिए वह PS4 से पेयर नहीं हो सकता और कुछ सहेज भी नहीं सकता।",
+  data_folder_body: "फ़ोल्डर {dir} यूज़र {owner} का है, लेकिन PS4Upload {user} के रूप में चल रहा है।",
+  data_folder_docker: "इसे सर्वर पर चलाएँ (ps4upload कंटेनर का नाम है), फिर कंटेनर को रीस्टार्ट करें:",
+  data_folder_other: "इस यूज़र को फ़ोल्डर में लिखने की अनुमति दें, फिर PS4Upload को रीस्टार्ट करें।",
+  data_folder_restart: "अब फ़ोल्डर में लिखा जा सकता है। PS4Upload को रीस्टार्ट करें।",
+  data_folder_readonly: "फ़ोल्डर {dir} केवल पढ़ने के लिए माउंट है।",
+  data_folder_readonly_todo: "इसे ऐसे माउंट करें कि इसमें लिखा जा सके (Docker में: वहाँ \":ro\" के बिना एक वॉल्यूम), फिर PS4Upload को रीस्टार्ट करें।",
   cleanup_delete_failed_name: "{name} नहीं मिट सका।",
   // Make package
   nav_make_package: "पैकेज बनाएँ",

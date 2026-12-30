@@ -1439,6 +1439,13 @@ const ja: Translations = {
   cleanup_activity_label: "クリーンアップ：{n} 件",
   cleanup_refused: "{n} 件は削除されませんでした。このアプリはデータフォルダー内のものしか削除しません。",
   cleanup_refused_used: "{n} 件は削除されませんでした。まだ使われているか、検索のあとで変わっています。もう一度探してください。",
+  data_folder_title: "PS4Upload がデータフォルダに書き込めないため、PS4 とのペアリングも保存もできません。",
+  data_folder_body: "フォルダ {dir} の所有者はユーザー {owner} ですが、PS4Upload は {user} として動作しています。",
+  data_folder_docker: "サーバーで次を実行し（ps4upload はコンテナ名です）、コンテナを再起動してください：",
+  data_folder_other: "このユーザーにフォルダへの書き込み権限を与えてから、PS4Upload を再起動してください。",
+  data_folder_restart: "フォルダに書き込めるようになりました。PS4Upload を再起動してください。",
+  data_folder_readonly: "フォルダ {dir} は読み取り専用でマウントされています。",
+  data_folder_readonly_todo: "書き込めるようにマウントし直して (Docker の場合: そこに \":ro\" なしのボリューム)、PS4Upload を再起動してください。",
   cleanup_delete_failed_name: "{name} を削除できませんでした。",
   // Make package
   nav_make_package: "パッケージ作成",

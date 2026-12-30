@@ -1439,6 +1439,13 @@ const vi: Translations = {
   cleanup_activity_label: "Dọn dẹp: {n} mục",
   cleanup_refused: "{n} mục chưa được xóa: ứng dụng chỉ xóa bên trong thư mục dữ liệu.",
   cleanup_refused_used: "{n} mục chưa được xóa: vẫn còn đang được dùng, hoặc đã thay đổi từ lần tìm. Hãy tìm lại.",
+  data_folder_title: "PS4Upload không ghi được vào thư mục dữ liệu của nó, nên không thể ghép đôi với PS4 hay lưu bất cứ thứ gì.",
+  data_folder_body: "Thư mục {dir} thuộc về người dùng {owner}, nhưng PS4Upload chạy bằng {user}.",
+  data_folder_docker: "Chạy lệnh này trên máy chủ (ps4upload là tên container), rồi khởi động lại container:",
+  data_folder_other: "Cấp cho người dùng này quyền ghi vào thư mục, rồi khởi động lại PS4Upload.",
+  data_folder_restart: "Giờ đã ghi được vào thư mục. Hãy khởi động lại PS4Upload.",
+  data_folder_readonly: "Thư mục {dir} được gắn ở chế độ chỉ đọc.",
+  data_folder_readonly_todo: "Hãy gắn nó sao cho ghi được (trong Docker: một volume ở đó không có \":ro\"), rồi khởi động lại PS4Upload.",
   cleanup_delete_failed_name: "Không xóa được {name}.",
   // Make package
   nav_make_package: "Tạo gói",

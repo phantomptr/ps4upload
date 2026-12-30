@@ -1439,6 +1439,13 @@ const it: Translations = {
   cleanup_activity_label: "Pulizia: {n} elementi",
   cleanup_refused: "{n} elementi non sono stati eliminati: l'app elimina solo dentro la cartella dati.",
   cleanup_refused_used: "{n} elementi non sono stati eliminati: qualcosa li usa ancora, oppure sono cambiati dopo la ricerca. Cerca di nuovo.",
+  data_folder_title: "PS4Upload non può scrivere nella sua cartella dati, quindi non può associarsi a una PS4 né salvare nulla.",
+  data_folder_body: "La cartella {dir} appartiene all'utente {owner}, ma PS4Upload è in esecuzione come {user}.",
+  data_folder_docker: "Esegui questo sul server (ps4upload è il nome del container), poi riavvia il container:",
+  data_folder_other: "Dai a questo utente il permesso di scrivere nella cartella, poi riavvia PS4Upload.",
+  data_folder_restart: "Ora si può scrivere nella cartella. Riavvia PS4Upload.",
+  data_folder_readonly: "La cartella {dir} è montata in sola lettura.",
+  data_folder_readonly_todo: "Montala in modo che ci si possa scrivere (in Docker: un volume lì senza \":ro\"), poi riavvia PS4Upload.",
   cleanup_delete_failed_name: "Impossibile eliminare {name}.",
   // Make package
   nav_make_package: "Crea pacchetto",

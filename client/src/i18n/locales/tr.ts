@@ -1439,6 +1439,13 @@ const tr: Translations = {
   cleanup_activity_label: "Temizlik: {n} öğe",
   cleanup_refused: "{n} öğe silinmedi: uygulama yalnızca veri klasörünün içinde siler.",
   cleanup_refused_used: "{n} öğe silinmedi: hâlâ kullanılıyorlar ya da aramadan sonra değiştiler. Yeniden arayın.",
+  data_folder_title: "PS4Upload kendi veri klasörüne yazamıyor, bu yüzden bir PS4 ile eşleşemiyor ve hiçbir şeyi kaydedemiyor.",
+  data_folder_body: "{dir} klasörü {owner} kullanıcısına ait, ancak PS4Upload {user} olarak çalışıyor.",
+  data_folder_docker: "Bunu sunucuda çalıştırın (ps4upload kapsayıcının adıdır), ardından kapsayıcıyı yeniden başlatın:",
+  data_folder_other: "Bu kullanıcıya klasöre yazma izni verin, ardından PS4Upload'u yeniden başlatın.",
+  data_folder_restart: "Klasöre artık yazılabiliyor. PS4Upload'u yeniden başlatın.",
+  data_folder_readonly: "{dir} klasörü salt okunur olarak bağlanmış.",
+  data_folder_readonly_todo: "Yazılabilecek şekilde bağlayın (Docker'da: orada \":ro\" olmadan bir birim), sonra PS4Upload'u yeniden başlatın.",
   cleanup_delete_failed_name: "{name} silinemedi.",
   // Make package
   nav_make_package: "Paket oluştur",

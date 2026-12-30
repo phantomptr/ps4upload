@@ -1439,6 +1439,13 @@ const pl: Translations = {
   cleanup_activity_label: "Czyszczenie: elementów {n}",
   cleanup_refused: "Nie usunięto elementów: {n}. Aplikacja usuwa tylko w folderze danych.",
   cleanup_refused_used: "Nie usunięto elementów: {n}. Coś ich jeszcze używa albo zmieniły się od czasu wyszukiwania. Wyszukaj ponownie.",
+  data_folder_title: "PS4Upload nie może zapisywać w swoim folderze danych, więc nie może sparować się z PS4 ani niczego zapisać.",
+  data_folder_body: "Folder {dir} należy do użytkownika {owner}, a PS4Upload działa jako {user}.",
+  data_folder_docker: "Uruchom to na serwerze (ps4upload to nazwa kontenera), a potem uruchom kontener ponownie:",
+  data_folder_other: "Daj temu użytkownikowi prawo zapisu w folderze, a potem uruchom PS4Upload ponownie.",
+  data_folder_restart: "W folderze można już zapisywać. Uruchom PS4Upload ponownie.",
+  data_folder_readonly: "Folder {dir} jest zamontowany tylko do odczytu.",
+  data_folder_readonly_todo: "Zamontuj go tak, aby można było w nim zapisywać (w Dockerze: wolumin w tym miejscu bez \":ro\"), a potem uruchom PS4Upload ponownie.",
   cleanup_delete_failed_name: "Nie udało się usunąć: {name}.",
   // Make package
   nav_make_package: "Utwórz pakiet",

@@ -4,6 +4,7 @@
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
+import type { DataFolderProblem } from "../lib/dataFolder";
 import { savedEngineUrl } from "../lib/engineUrl";
 
 /** The engine's usual port. */
@@ -353,6 +354,30 @@ export async function getEngineVersion(
 ): Promise<EngineVersion> {
   const json = obj(await request("/api/version", { timeoutMs: 3000, ...opts }));
   return { version: str(json, "version", "engine_version") ?? "" };
+}
+
+/** What keeps the engine from writing to its data folder; null when nothing does, or for an engine
+ *  without the route. */
+export async function getDataFolder(opts?: RequestOptions): Promise<DataFolderProblem | null> {
+  let json: Record<string, unknown>;
+  try {
+    json = obj(await request("/api/data-folder", opts));
+  } catch (e) {
+    if (e instanceof EngineError && e.status === 404) return null;
+    throw e;
+  }
+  const o = obj(json.problem);
+  const dir = str(o, "dir");
+  if (!dir) return null;
+  return {
+    dir,
+    owner: str(o, "owner"),
+    user: str(o, "user"),
+    error: str(o, "error") ?? "",
+    command: str(o, "command"),
+    restart: o.restart === true,
+    read_only: o.read_only === true,
+  };
 }
 
 /** Why a helper that answers has not let this device in: `code`, the TV shows a code to type;

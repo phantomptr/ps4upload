@@ -11488,6 +11488,45 @@
         }
       }
     },
+    "/api/data-folder": {
+      "get": {
+        "description": "`GET /api/data-folder` → `{ok, problem?}`: whether the engine can keep anything. `problem` is\n`{dir, owner?, user?, error, command?, restart, read_only}`: `dir` is what can't be written (the\ndata folder, or the pairing key's folder or file in it); owner and user as `uid:gid`; `command`\nrepairs it in Docker; `restart` when only a restart is missing; `read_only` when it is mounted\nthat way. Writes a small file there to find out, and removes it.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "problem": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the engine can write to its data folder, and how to repair it",
+        "tags": [
+          "data-folder"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/drive": {
       "get": {
         "parameters": [
@@ -43131,6 +43170,9 @@
     {
       "description": "Finding PS4s, the helper's status, pairing.",
       "name": "consoles"
+    },
+    {
+      "name": "data-folder"
     },
     {
       "description": "The engine itself: version, update check, logs, bug report, this description.",

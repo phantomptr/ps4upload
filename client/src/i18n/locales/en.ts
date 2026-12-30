@@ -1374,6 +1374,13 @@ const en: Translations = {
   cleanup_activity_label: "Cleanup: {n} items",
   cleanup_refused: "{n} items were not deleted: the app deletes only inside the data folder.",
   cleanup_refused_used: "{n} items were not deleted: something still uses them, or they changed since the look. Look again.",
+  data_folder_title: "PS4Upload can't write to its data folder, so it can't pair with a PS4 or save anything.",
+  data_folder_body: "The folder {dir} belongs to user {owner}, but PS4Upload runs as {user}.",
+  data_folder_docker: "Run this on the server (ps4upload is the container's name), then restart the container:",
+  data_folder_other: "Give this user write access to the folder, then restart PS4Upload.",
+  data_folder_restart: "The folder can be written now. Restart PS4Upload.",
+  data_folder_readonly: "The folder {dir} is mounted read-only.",
+  data_folder_readonly_todo: "Mount it so that it can be written (in Docker: a volume there without \":ro\"), then restart PS4Upload.",
   cleanup_delete_failed_name: "Couldn't delete {name}.",
   // Make package
   nav_make_package: "Make package",

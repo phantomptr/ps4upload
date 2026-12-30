@@ -72,6 +72,7 @@ Routes can change between versions: `info.version` says which engine it describe
 | `GET /api/logs/level`, `POST /api/logs/level` `{"detailed":true}` | `{"detailed","until_ms"}`: the engine's detailed logs; they turn off by themselves after a day |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
+| `GET /api/data-folder` | `{"ok","problem"}`: whether the engine can write to its data folder. `problem` (null when fine) is `{"dir","owner","user","error","command","restart","read_only"}`: owner and user as `uid:gid`, `command` repairs it in Docker, `restart` when only a restart of the engine is missing |
 | `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"notes","assets":[],"docker":bool,"friends_playing":[{"console","friends":[names]}],"published_at","checked_at":unix_s}`. `docker`: this engine runs in a container. `friends_playing`: who plays through a Play Room now (an update ends their game). `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
 
 The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,

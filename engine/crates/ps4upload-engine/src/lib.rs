@@ -60,6 +60,7 @@ mod console_pad;
 pub mod console_source;
 pub mod console_tools;
 pub mod crash_reports;
+mod data_folder;
 pub mod disk_usage;
 pub mod drive_names;
 pub mod event_journal;
@@ -292,6 +293,7 @@ impl AppState {
                         "no AVA1 identity in {}: {e}",
                         dir.display()
                     );
+                    data_folder::no_key_in(&dir);
                     None
                 }
             },
@@ -494,11 +496,7 @@ pub(crate) fn is_missing(e: &ava1::Ava1Error) -> bool {
 }
 
 pub(crate) fn no_client() -> Response {
-    api_err(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "internal",
-        "the engine has no data folder, so it has no AVA1 identity (set PS4UPLOAD_DATA_DIR)",
-    )
+    data_folder::no_key_answer()
 }
 
 /// The routes: the API, and the MCP server (`mcp` module), which calls this same API in-process.
@@ -518,6 +516,7 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
+        .route("/api/data-folder", get(data_folder::status))
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route(

@@ -22,6 +22,9 @@ What's new in PS4Upload, written for humans.
   button (the report lies on the computer the engine runs on). Every report said "App: unknown": it now names
   the app's version, and the device the app runs on (which kind of app, its screen, the controllers it sees).
   Reported from a real PlayStation Portal. Share is not tested on a phone yet.
+- **Docker, on a NAS above all:** when the engine can't write to its data folder, the app says so on every screen:
+  whose folder it is, who the engine runs as, and the command that repairs it. Before, every PS4 just failed with
+  "the engine has no data folder".
 - **Clean Up:** the later parts of a package in parts are left alone while it installs. More than about 30
   leftovers are now deleted in one go instead of being reported as "not deleted". A file being uploaded from
   another device is recognised even when the PS4's clock is wrong.

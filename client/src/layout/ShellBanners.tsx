@@ -19,6 +19,7 @@ import { busyOn } from "../lib/stopHelper";
 import { useTr } from "../state/lang";
 import { sendHelperTo } from "../state/helperSend";
 import { useSelectedConsole } from "../state/selectedConsole";
+import { DataFolderBanner } from "./DataFolderBanner";
 import { AndroidLocalNetworkBanner } from "./AndroidLocalNetworkBanner";
 import { PairingBanner } from "./PairingBanner";
 import { LinkDropBanner } from "./LinkDropBanner";
@@ -111,6 +112,7 @@ export function ShellBanners() {
   if (engine.state === "down") return <EngineDownBanner onRecheck={recheck} />;
   return (
     <>
+      {engine.state === "up" && <DataFolderBanner />}
       <AndroidLocalNetworkBanner />
       {ps4 && <PairingBanner addr={ps4.addr} />}
       {engine.state === "up" && <MovedConsoleBanner />}

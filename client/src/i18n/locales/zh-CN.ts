@@ -1439,6 +1439,13 @@ const zhCN: Translations = {
   cleanup_activity_label: "清理：{n} 项",
   cleanup_refused: "有 {n} 项没有删除：应用只会删除数据文件夹里的内容。",
   cleanup_refused_used: "有 {n} 项没有删除：它们仍在使用中，或者在查找之后有了变化。请重新查找。",
+  data_folder_title: "PS4Upload 无法写入自己的数据文件夹，因此不能与 PS4 配对，也不能保存任何内容。",
+  data_folder_body: "文件夹 {dir} 属于用户 {owner}，而 PS4Upload 以 {user} 运行。",
+  data_folder_docker: "在服务器上运行以下命令（ps4upload 是容器名称），然后重启容器：",
+  data_folder_other: "请授予该用户对此文件夹的写入权限，然后重启 PS4Upload。",
+  data_folder_restart: "现在可以写入该文件夹了。请重启 PS4Upload。",
+  data_folder_readonly: "文件夹 {dir} 以只读方式挂载。",
+  data_folder_readonly_todo: "请以可写方式挂载它（在 Docker 中：该位置的卷不要带“:ro”），然后重启 PS4Upload。",
   cleanup_delete_failed_name: "无法删除 {name}。",
   // Make package
   nav_make_package: "制作软件包",

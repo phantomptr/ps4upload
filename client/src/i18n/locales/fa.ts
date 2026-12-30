@@ -1439,6 +1439,13 @@ const fa: Translations = {
   cleanup_activity_label: "پاکسازی: {n} مورد",
   cleanup_refused: "{n} مورد حذف نشد: برنامه فقط داخل پوشه داده حذف می‌کند.",
   cleanup_refused_used: "{n} مورد حذف نشد: هنوز چیزی از آن‌ها استفاده می‌کند یا از زمان جست‌وجو تغییر کرده‌اند. دوباره جست‌وجو کنید.",
+  data_folder_title: "PS4Upload نمی‌تواند در پوشهٔ دادهٔ خود بنویسد، برای همین نه می‌تواند با PS4 جفت شود و نه چیزی را ذخیره کند.",
+  data_folder_body: "پوشهٔ {dir} متعلق به کاربر {owner} است، ولی PS4Upload با کاربر {user} اجرا می‌شود.",
+  data_folder_docker: "این را روی سرور اجرا کنید (ps4upload نام کانتینر است)، سپس کانتینر را دوباره راه‌اندازی کنید:",
+  data_folder_other: "به این کاربر اجازهٔ نوشتن در پوشه را بدهید، سپس PS4Upload را دوباره راه‌اندازی کنید.",
+  data_folder_restart: "اکنون می‌توان در پوشه نوشت. PS4Upload را دوباره راه‌اندازی کنید.",
+  data_folder_readonly: "پوشهٔ {dir} فقط‌خواندنی سوار شده است.",
+  data_folder_readonly_todo: "آن را طوری سوار کنید که بتوان در آن نوشت (در Docker: یک volume در آنجا بدون \":ro\")، سپس PS4Upload را دوباره راه‌اندازی کنید.",
   cleanup_delete_failed_name: "{name} حذف نشد.",
   // Make package
   nav_make_package: "ساخت بسته",

@@ -1439,6 +1439,13 @@ const ko: Translations = {
   cleanup_activity_label: "정리: {n}개 항목",
   cleanup_refused: "{n}개 항목은 삭제되지 않았습니다. 앱은 데이터 폴더 안에서만 삭제합니다.",
   cleanup_refused_used: "{n}개 항목은 삭제되지 않았습니다. 아직 사용 중이거나 검색한 뒤에 바뀌었습니다. 다시 찾아보세요.",
+  data_folder_title: "PS4Upload가 데이터 폴더에 쓸 수 없어서 PS4와 페어링하거나 저장할 수 없습니다.",
+  data_folder_body: "{dir} 폴더의 소유자는 사용자 {owner}인데 PS4Upload는 {user}(으)로 실행 중입니다.",
+  data_folder_docker: "서버에서 다음을 실행한 뒤(ps4upload는 컨테이너 이름) 컨테이너를 다시 시작하세요:",
+  data_folder_other: "이 사용자에게 폴더 쓰기 권한을 준 다음 PS4Upload를 다시 시작하세요.",
+  data_folder_restart: "이제 폴더에 쓸 수 있습니다. PS4Upload를 다시 시작하세요.",
+  data_folder_readonly: "{dir} 폴더가 읽기 전용으로 마운트되어 있습니다.",
+  data_folder_readonly_todo: "쓸 수 있도록 마운트한 다음(Docker: 그 위치에 \":ro\" 없는 볼륨) PS4Upload를 다시 시작하세요.",
   cleanup_delete_failed_name: "{name}을(를) 삭제하지 못했습니다.",
   // Make package
   nav_make_package: "패키지 만들기",

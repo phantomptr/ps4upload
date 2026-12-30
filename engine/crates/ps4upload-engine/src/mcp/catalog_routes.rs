@@ -216,6 +216,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/consoles/move"),
     ("GET", "/api/consoles/shared"),
     ("PUT", "/api/consoles/shared"),
+    ("GET", "/api/data-folder"),
     ("GET", "/api/drive"),
     ("POST", "/api/drive/approve"),
     ("POST", "/api/drive/check"),
