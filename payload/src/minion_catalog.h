@@ -120,4 +120,13 @@ void mpay_sha256_init(mpay_sha256_t *c);
 void mpay_sha256_feed(mpay_sha256_t *c, const uint8_t *b, size_t n);
 void mpay_sha256_hex(mpay_sha256_t *c, char out[65]);
 
+/* What a page does about one repository's listing. `have` and `at`: one was read, at that time;
+ * `reading`: another page reads it now; `failed` and `failed_at`: the last try failed, then. Times
+ * are monotonic milliseconds. A page never waits for another one's download, and a repository that
+ * does not answer is not asked again with every page. */
+#define MCHEAT_KEEP_MS (3600u * 1000u)
+#define MCHEAT_RETRY_MS (60u * 1000u)
+enum { MCHEAT_USE, MCHEAT_READ, MCHEAT_BEING_READ, MCHEAT_FAILED };
+int mcheat_listing_plan(int have, uint64_t at, int reading, int failed, uint64_t failed_at, uint64_t now);
+
 #endif
