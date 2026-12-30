@@ -205,7 +205,7 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
             .map(|e| e.name)
             .collect(),
         // An answer that did not come is not "no drive".
-        Err(e) if matches!(e, ava1::Ava1Error::Refused { .. }) => Vec::new(),
+        Err(ava1::Ava1Error::Refused { .. }) => Vec::new(),
         Err(e) => return Err(e),
     };
     let mut items = Vec::new();
@@ -226,7 +226,7 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
                     _ => return Err(e),
                 },
                 // Deleted meanwhile, or a folder the PS4 will not list: the others still count.
-                Err(e) if matches!(e, ava1::Ava1Error::Refused { .. }) => {
+                Err(e @ ava1::Ava1Error::Refused { .. }) => {
                     if !crate::is_missing(&e) {
                         ps4upload_core::clog!(Warn, "captures", "{addr}: {dir} not listed: {e}");
                     }
