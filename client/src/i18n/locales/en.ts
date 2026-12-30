@@ -1373,6 +1373,7 @@ const en: Translations = {
   cleanup_confirm: "Delete {n} items ({size}) from the PS4? This can't be undone.",
   cleanup_activity_label: "Cleanup: {n} items",
   cleanup_refused: "{n} items were not deleted: the app deletes only inside the data folder.",
+  cleanup_refused_used: "{n} items were not deleted: something still uses them, or they changed since the look. Look again.",
   cleanup_delete_failed_name: "Couldn't delete {name}.",
   // Make package
   nav_make_package: "Make package",

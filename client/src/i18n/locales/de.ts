@@ -1438,6 +1438,7 @@ const de: Translations = {
   cleanup_confirm: "{n} Elemente ({size}) von der PS4 löschen? Das lässt sich nicht rückgängig machen.",
   cleanup_activity_label: "Aufräumen: {n} Elemente",
   cleanup_refused: "{n} Elemente wurden nicht gelöscht: Die App löscht nur im Datenordner.",
+  cleanup_refused_used: "{n} Elemente wurden nicht gelöscht: Sie werden noch gebraucht oder haben sich seit der Suche geändert. Suche noch einmal.",
   cleanup_delete_failed_name: "{name} konnte nicht gelöscht werden.",
   // Make package
   nav_make_package: "Paket erstellen",

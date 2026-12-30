@@ -194,7 +194,7 @@ fn is_leftover(name: &str) -> bool {
 
 /// The folders in `path`; none when it is not there. Any other failure is one: a listing that did
 /// not come back must not read as "no game is installed".
-async fn folder_names(
+pub(crate) async fn folder_names(
     c: &Client,
     addr: &str,
     path: &str,
@@ -215,7 +215,7 @@ async fn folder_names(
 pub async fn leftovers(st: &AppState, c: &Client, addr: &str) -> Vec<(String, u64)> {
     use crate::cleanup::{part_is_new, written_lately, PART_AGE_S};
     let dests = crate::cleanup::upload_dests(st, addr);
-    let now = crate::logs::now_ms() / 1000;
+    let now = crate::cleanup::ps4_now(c, addr).await;
     let mut out = Vec::new();
     for dir in LEFTOVER_DIRS {
         if let Ok(list) = list_all(c, addr, dir).await {
@@ -329,19 +329,32 @@ pub struct FixBody {
     pub ids: Vec<String>,
 }
 
-/// Whether the PS4 still has an update of `title`.
-async fn has_patch(c: &Client, addr: &str, title: &str) -> bool {
+/// Whether the PS4 still has an update of `title`; an error when it doesn't say.
+async fn has_patch(c: &Client, addr: &str, title: &str) -> Result<bool, ava1::Ava1Error> {
     for root in PATCH_ROOTS {
-        if c.fs_stat(addr, &join(root, title)).await.is_ok() {
-            return true;
+        match c.fs_stat(addr, &join(root, title)).await {
+            Ok(_) => return Ok(true),
+            Err(e) if is_missing(&e) => {}
+            Err(e) => return Err(e),
         }
     }
-    false
+    Ok(false)
+}
+
+/// The `reason` of an error answer a route would give; `refused` when it has none.
+async fn reason_of(r: Response) -> String {
+    axum::body::to_bytes(r.into_body(), 64 * 1024)
+        .await
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|v| v.get("reason")?.as_str().map(String::from))
+        .unwrap_or_else(|| "refused".into())
 }
 
 /// `POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans
 /// again first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update
-/// the PS4 took the removal of and still has half a minute later is `still_there`.
+/// the PS4 took the removal of and still has half a minute later is `still_there`; when the PS4
+/// doesn't say whether it has it, why not.
 pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response {
     let (c, addr) = match crate::api::client_and_addr_pub(&st, b.addr) {
         Ok(v) => v,
@@ -389,7 +402,9 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
                         }
                         json!({ "id": id, "ok": true, "fix": how })
                     }
-                    Err(_) => json!({ "id": id, "ok": false, "fix": how, "error": "refused" }),
+                    Err(r) => {
+                        json!({ "id": id, "ok": false, "fix": how, "error": reason_of(*r).await })
+                    }
                 }
             }
             (Some("delete"), _, Some(p)) if may_delete_leftover(p) => {
@@ -413,11 +428,19 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
     }
     // The PS4 can answer yes to the removal of an update and never do it.
     let until = std::time::Instant::now() + PATCH_GONE_WAIT;
+    // Why the last look at one said nothing, by its place in `results`.
+    let mut unsaid = std::collections::HashMap::new();
     while !patches.is_empty() {
         let mut left = Vec::new();
+        unsaid.clear();
         for (at, t) in patches {
-            if has_patch(&c, &addr, &t).await {
-                left.push((at, t));
+            match has_patch(&c, &addr, &t).await {
+                Ok(false) => {}
+                Ok(true) => left.push((at, t)),
+                Err(e) => {
+                    unsaid.insert(at, ps4upload_ava1::classify(&e).reason);
+                    left.push((at, t));
+                }
             }
         }
         patches = left;
@@ -430,10 +453,18 @@ pub async fn fix(State(st): State<AppState>, Json(b): Json<FixBody>) -> Response
         ps4upload_core::clog!(
             Warn,
             "health",
-            "the update of {t} is still on {addr} after its removal"
+            "the update of {t} on {addr} after its removal: {}",
+            unsaid
+                .get(&at)
+                .map_or("still there".to_string(), |why| format!(
+                    "not known ({why})"
+                ))
         );
         results[at]["ok"] = false.into();
-        results[at]["error"] = "still_there".into();
+        results[at]["error"] = match unsaid.get(&at) {
+            Some(why) => why.to_string().into(),
+            None => "still_there".into(),
+        };
     }
     Json(json!({ "results": results })).into_response()
 }

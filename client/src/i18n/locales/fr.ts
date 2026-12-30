@@ -1438,6 +1438,7 @@ const fr: Translations = {
   cleanup_confirm: "Supprimer {n} éléments ({size}) de la PS4 ? Cette action est irréversible.",
   cleanup_activity_label: "Nettoyage : {n} éléments",
   cleanup_refused: "{n} éléments n'ont pas été supprimés : l'app ne supprime qu'à l'intérieur du dossier de données.",
+  cleanup_refused_used: "{n} éléments n'ont pas été supprimés : ils servent encore, ou ils ont changé depuis la recherche. Relancez la recherche.",
   cleanup_delete_failed_name: "Impossible de supprimer {name}.",
   // Make package
   nav_make_package: "Créer un paquet",

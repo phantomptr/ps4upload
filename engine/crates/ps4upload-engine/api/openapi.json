@@ -19018,7 +19018,7 @@
     },
     "/api/minion/app/remove": {
       "post": {
-        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4 (`data_deleted`: it is gone now).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -19051,7 +19051,9 @@
                   "anyOf": [
                     {
                       "properties": {
-                        "data_deleted": {},
+                        "data_deleted": {
+                          "type": "boolean"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -21173,7 +21175,7 @@
     },
     "/api/play/app/remove": {
       "post": {
-        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4 (`data_deleted`: it is gone now).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -21206,7 +21208,9 @@
                   "anyOf": [
                     {
                       "properties": {
-                        "data_deleted": {},
+                        "data_deleted": {
+                          "type": "boolean"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -23295,7 +23299,7 @@
     },
     "/api/ps4/cleanup/delete": {
       "post": {
-        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more).",
+        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more; `later`: the PS4 was still busy with the ones\nbefore it when this answer was due, ask for it again).\n\nThe PS4 keeps 32 jobs at most and runs 8: a few are started at a time, and each one's end is\nread, which makes room for the next.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25827,7 +25831,7 @@
     },
     "/api/ps4/health/fix": {
       "post": {
-        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update\nthe PS4 took the removal of and still has half a minute later is `still_there`.",
+        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update\nthe PS4 took the removal of and still has half a minute later is `still_there`; when the PS4\ndoesn't say whether it has it, why not.",
         "requestBody": {
           "content": {
             "application/json": {

@@ -107,6 +107,11 @@ struct NodeState {
     drives: Vec<String>,
     /// Room on its drives; None, the usual.
     usable: Option<u64>,
+    /// Its clock against this computer's, in seconds; None, the usual 5 minutes ahead.
+    clock_ahead: Option<i64>,
+    /// How many jobs it keeps before a new one is refused (as the helper's table of 32); one that
+    /// ended goes when its state was asked for. None, any number.
+    job_room: Option<usize>,
 }
 
 /// The stand-in PS4's processes: (pid, name, kind, protected).
@@ -784,7 +789,8 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
             // The stand-in's clock is 5 minutes ahead.
-            text(json!({ "ok": true, "unix": now + 300, "usec": 0, "uptime_s": 42 }))
+            let ahead = state.lock().unwrap().clock_ahead.unwrap_or(300);
+            text(json!({ "ok": true, "unix": now as i64 + ahead, "usec": 0, "uptime_s": 42 }))
         }
         gen::METHOD_RP_READINESS => text(
             json!({ "ok": true, "foreground": 268_435_456, "slot": 1, "account_id": "", "slots": [{ "slot": 1, "user_id": 268_435_456 }] }),
@@ -1274,6 +1280,12 @@ fn handle(
             let Ok(r) = gen::JobRun::decode(body) else {
                 return err(gen::ERR_PROTOCOL, "bad body");
             };
+            {
+                let st = state.lock().unwrap();
+                if st.job_room.is_some_and(|room| st.jobs.len() >= room) {
+                    return err(gen::ERR_BUSY, "the job table is full");
+                }
+            }
             if r.op == gen::JOB_OP_ARCHIVE_EXTRACT {
                 return extract_job(&r, root, state);
             }
@@ -1362,7 +1374,7 @@ fn handle(
                 }
                 return ok(Vec::new());
             }
-            ok(gen::Status {
+            let status = gen::Status {
                 job_id: j.id,
                 files_done: j.files,
                 files_total: j.files,
@@ -1371,9 +1383,11 @@ fn handle(
                 code: (j.state == 2).then_some(gen::ERR_IO),
                 result: j.result.clone(),
                 ..Default::default()
+            };
+            if st.job_room.is_some() && status.state != Some(0) {
+                st.jobs.retain(|j| j.id != r.job_id);
             }
-            .to_bytes()
-            .unwrap())
+            ok(status.to_bytes().unwrap())
         }
         _ => err(gen::ERR_UNKNOWN_METHOD, "unknown method"),
     }
@@ -1512,6 +1526,16 @@ impl TestNode {
         let mut st = self.state.lock().unwrap();
         st.devices = true;
         st.installing = installing.map(String::from);
+    }
+
+    /// Its clock against this computer's, in seconds.
+    pub fn set_clock_ahead(&self, secs: i64) {
+        self.state.lock().unwrap().clock_ahead = Some(secs);
+    }
+
+    /// From now on it keeps at most `room` jobs, as the helper does.
+    pub fn set_job_room(&self, room: usize) {
+        self.state.lock().unwrap().job_room = Some(room);
     }
 
     /// What the other device in the list does from now on ([`TestNode::with_devices`] is needed too).

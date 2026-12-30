@@ -204,7 +204,9 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
             .filter(|e| e.is_dir() && usb_drive(&e.name))
             .map(|e| e.name)
             .collect(),
-        Err(_) => Vec::new(),
+        // An answer that did not come is not "no drive".
+        Err(e) if matches!(e, ava1::Ava1Error::Refused { .. }) => Vec::new(),
+        Err(e) => return Err(e),
     };
     let mut items = Vec::new();
     let mut truncated = false;
@@ -223,7 +225,15 @@ async fn collect(c: &Client, addr: &str) -> Result<(Vec<Capture>, bool), ava1::A
                     ava1::Ava1Error::Refused { .. } => continue 'roots,
                     _ => return Err(e),
                 },
-                Err(_) => continue,
+                // Deleted meanwhile, or a folder the PS4 will not list: the others still count.
+                Err(e) if matches!(e, ava1::Ava1Error::Refused { .. }) => {
+                    if !crate::is_missing(&e) {
+                        ps4upload_core::clog!(Warn, "captures", "{addr}: {dir} not listed: {e}");
+                    }
+                    continue;
+                }
+                // No answer: a list without this folder's captures would look whole.
+                Err(e) => return Err(e),
             };
             for e in entries {
                 let path = join(&dir, &e.name);

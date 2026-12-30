@@ -1438,6 +1438,7 @@ const th: Translations = {
   cleanup_confirm: "ลบ {n} รายการ ({size}) ออกจาก PS4 ใช่ไหม? ย้อนกลับไม่ได้",
   cleanup_activity_label: "ล้างไฟล์ค้าง: {n} รายการ",
   cleanup_refused: "ไม่ได้ลบ {n} รายการ: แอปลบได้เฉพาะในโฟลเดอร์ข้อมูล",
+  cleanup_refused_used: "ไม่ได้ลบ {n} รายการ: ยังมีการใช้งานอยู่ หรือมีการเปลี่ยนแปลงหลังการค้นหา ให้ค้นหาอีกครั้ง",
   cleanup_delete_failed_name: "ลบ {name} ไม่ได้",
   // Make package
   nav_make_package: "สร้างแพ็กเกจ",

@@ -1438,6 +1438,7 @@ const ptBR: Translations = {
   cleanup_confirm: "Excluir {n} itens ({size}) do PS4? Isso não pode ser desfeito.",
   cleanup_activity_label: "Limpeza: {n} itens",
   cleanup_refused: "{n} itens não foram excluídos: o app só exclui dentro da pasta de dados.",
+  cleanup_refused_used: "{n} itens não foram excluídos: algo ainda os usa ou eles mudaram desde a busca. Procure de novo.",
   cleanup_delete_failed_name: "Não foi possível excluir {name}.",
   // Make package
   nav_make_package: "Criar pacote",

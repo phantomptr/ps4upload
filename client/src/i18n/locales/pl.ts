@@ -1438,6 +1438,7 @@ const pl: Translations = {
   cleanup_confirm: "Usunąć elementy ({n}, {size}) z PS4? Tego nie można cofnąć.",
   cleanup_activity_label: "Czyszczenie: elementów {n}",
   cleanup_refused: "Nie usunięto elementów: {n}. Aplikacja usuwa tylko w folderze danych.",
+  cleanup_refused_used: "Nie usunięto elementów: {n}. Coś ich jeszcze używa albo zmieniły się od czasu wyszukiwania. Wyszukaj ponownie.",
   cleanup_delete_failed_name: "Nie udało się usunąć: {name}.",
   // Make package
   nav_make_package: "Utwórz pakiet",

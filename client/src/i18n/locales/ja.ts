@@ -1438,6 +1438,7 @@ const ja: Translations = {
   cleanup_confirm: "PS4 から {n} 件（{size}）を削除しますか？この操作は元に戻せません。",
   cleanup_activity_label: "クリーンアップ：{n} 件",
   cleanup_refused: "{n} 件は削除されませんでした。このアプリはデータフォルダー内のものしか削除しません。",
+  cleanup_refused_used: "{n} 件は削除されませんでした。まだ使われているか、検索のあとで変わっています。もう一度探してください。",
   cleanup_delete_failed_name: "{name} を削除できませんでした。",
   // Make package
   nav_make_package: "パッケージ作成",

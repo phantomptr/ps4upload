@@ -272,6 +272,10 @@ pub async fn install<const APP: u8>(
         if let Err(r) = crate::pkg_host::check_source(&src, &addr).await {
             return *r;
         }
+        // And that the PS4 can get it from here: else it would be left with no app at all.
+        if let Err(r) = crate::install_runs::must_reach(&st, &addr).await {
+            return *r;
+        }
         let gone: crate::api::UninstallBody =
             match serde_json::from_value(json!({ "addr": addr, "title_id": which.title_id })) {
                 Ok(b) => b,
@@ -304,7 +308,7 @@ pub struct RemoveBody {
 }
 
 /// `POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;
-/// `delete_data` also deletes its folder on the PS4.
+/// `delete_data` also deletes its folder on the PS4 (`data_deleted`: it is gone now).
 pub async fn remove<const APP: u8>(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -336,7 +340,14 @@ pub async fn remove<const APP: u8>(
             Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
         };
     let minion = st.minion.clone();
-    let gone = crate::api::fs_delete_job(State(st), Json(del)).await;
+    let client = st.client.clone();
+    let started = crate::api::fs_delete_job(State(st), Json(del)).await;
+    let gone = match client {
+        Some(c) if started.status() == StatusCode::OK => {
+            folder_gone(&c, &addr, which.data_dir).await
+        }
+        _ => false,
+    };
     if APP == MINION_APP {
         // Minion's address file went with the folder: written again the next time Minion's
         // settings are read while it is on (minion/app_file.rs).
@@ -345,9 +356,20 @@ pub async fn remove<const APP: u8>(
     Json(json!({
         "ok": true,
         "title_id": which.title_id,
-        "data_deleted": gone.status() == StatusCode::OK,
+        "data_deleted": gone,
     }))
     .into_response()
+}
+
+/// Whether the folder `path` is gone from the PS4 within a few seconds of its delete's start.
+async fn folder_gone(c: &ps4upload_ava1::Client, addr: &str, path: &str) -> bool {
+    for _ in 0..50 {
+        if matches!(c.fs_stat(addr, path).await, Err(e) if crate::is_missing(&e)) {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    }
+    false
 }
 
 #[derive(Deserialize)]

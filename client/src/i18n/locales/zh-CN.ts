@@ -1438,6 +1438,7 @@ const zhCN: Translations = {
   cleanup_confirm: "要从 PS4 删除 {n} 项（{size}）吗？删除后无法恢复。",
   cleanup_activity_label: "清理：{n} 项",
   cleanup_refused: "有 {n} 项没有删除：应用只会删除数据文件夹里的内容。",
+  cleanup_refused_used: "有 {n} 项没有删除：它们仍在使用中，或者在查找之后有了变化。请重新查找。",
   cleanup_delete_failed_name: "无法删除 {name}。",
   // Make package
   nav_make_package: "制作软件包",

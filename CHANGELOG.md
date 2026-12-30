@@ -22,6 +22,13 @@ What's new in PS4Upload, written for humans.
   button (the report lies on the computer the engine runs on). Every report said "App: unknown": it now names
   the app's version, and the device the app runs on (which kind of app, its screen, the controllers it sees).
   Reported from a real PlayStation Portal. Share is not tested on a phone yet.
+- **Clean Up:** the later parts of a package in parts are left alone while it installs. More than about 30
+  leftovers are now deleted in one go instead of being reported as "not deleted". A file being uploaded from
+  another device is recognised even when the PS4's clock is wrong.
+- **Updating Play or Minion on the PS4** checks first that the PS4 can reach this computer. Before, the old
+  version was removed and then the new one could not be fetched.
+- **A list the PS4 did not send is an error now**, not "nothing is missing" or "no captures". Health also says
+  why a repair did not work.
 - **Remote Play on a PlayStation Portal, a phone or a TV:** "Ctrl+Alt to release" no longer sits on the picture
   where there is no mouse. Reported from a real PlayStation Portal.
 

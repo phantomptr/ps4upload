@@ -1438,6 +1438,7 @@ const ar: Translations = {
   cleanup_confirm: "هل تريد حذف {n} عنصرًا ({size}) من PS4؟ لا يمكن التراجع عن ذلك.",
   cleanup_activity_label: "التنظيف: {n} عنصرًا",
   cleanup_refused: "لم يُحذف {n} عنصرًا: التطبيق يحذف داخل مجلد البيانات فقط.",
+  cleanup_refused_used: "لم يُحذف {n} عنصرًا: ما زال شيء يستخدمها، أو تغيّرت منذ البحث. ابحث مرة أخرى.",
   cleanup_delete_failed_name: "تعذّر حذف {name}.",
   // Make package
   nav_make_package: "إنشاء حزمة",

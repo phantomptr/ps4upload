@@ -1438,6 +1438,7 @@ const ru: Translations = {
   cleanup_confirm: "Удалить элементы ({n}, {size}) с PS4? Это нельзя отменить.",
   cleanup_activity_label: "Очистка: элементов {n}",
   cleanup_refused: "Не удалено элементов: {n}. Приложение удаляет только внутри папки данных.",
+  cleanup_refused_used: "Не удалено элементов: {n}. Они ещё используются или изменились после поиска. Выполните поиск снова.",
   cleanup_delete_failed_name: "Не удалось удалить {name}.",
   // Make package
   nav_make_package: "Создать пакет",

@@ -1438,6 +1438,7 @@ const vi: Translations = {
   cleanup_confirm: "Xóa {n} mục ({size}) khỏi PS4? Không thể hoàn tác.",
   cleanup_activity_label: "Dọn dẹp: {n} mục",
   cleanup_refused: "{n} mục chưa được xóa: ứng dụng chỉ xóa bên trong thư mục dữ liệu.",
+  cleanup_refused_used: "{n} mục chưa được xóa: vẫn còn đang được dùng, hoặc đã thay đổi từ lần tìm. Hãy tìm lại.",
   cleanup_delete_failed_name: "Không xóa được {name}.",
   // Make package
   nav_make_package: "Tạo gói",
