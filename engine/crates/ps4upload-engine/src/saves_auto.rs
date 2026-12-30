@@ -658,7 +658,7 @@ impl AutoBackup {
                 return out;
             }
         };
-        let mut in_game = game_open(&c, addr).await;
+        let mut runs = what_runs(&c, addr, saves::COPY_WAITS).await;
         // Which PS4 answers at this address now.
         let ps4 = c.session(addr).await.ok().map(|s| ps4_id(&s.peer_key()));
         if let Some(id) = &ps4 {
@@ -790,7 +790,9 @@ impl AutoBackup {
             let tid = u.tid.clone();
             let row = format!("{key}|{name}");
             // Asked again for each: a pass of many games takes a while.
-            in_game = in_game || (changed && game_open(&c, addr).await);
+            if changed {
+                runs = runs.again(&c, addr).await;
+            }
             let title_dir = u.title_dir.clone();
             let mut done = None;
             let mut made: Option<PathBuf> = None;
@@ -811,10 +813,9 @@ impl AutoBackup {
                     step::SKIPPED,
                     Some("its saves are being restored"),
                 );
-            } else if in_game {
-                out.waiting
-                    .push(json!({ "title_id": tid, "why": "game_open" }));
-                self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
+            } else if let Some((why, step, words)) = runs.in_the_way() {
+                out.waiting.push(json!({ "title_id": tid, "why": why }));
+                self.item_step(&run_id, &row, step, Some(words));
             } else {
                 self.item_step(&run_id, &row, step::READING, None);
                 let before = autos(&title_dir, &key, ps4).into_iter().next();
@@ -828,6 +829,9 @@ impl AutoBackup {
                 let (files, bytes) = match result {
                     Ok(v) => v,
                     Err((_, reason, msg)) => {
+                        if reason == "unreachable" {
+                            runs = Runs::Unsaid;
+                        }
                         out.waiting
                             .push(json!({ "title_id": tid, "why": reason, "error": msg }));
                         self.item_step(&run_id, &row, step::FAILED, Some(&msg));
@@ -836,12 +840,11 @@ impl AutoBackup {
                 };
                 // A game opened meanwhile may have been writing them: such a copy is not kept,
                 // the next pass takes them.
-                in_game = game_open(&c, addr).await;
-                if in_game {
+                runs = what_runs(&c, addr, saves::COPY_WAITS).await;
+                if let Some((why, step, words)) = runs.in_the_way() {
                     let _ = std::fs::remove_dir_all(&folder);
-                    out.waiting
-                        .push(json!({ "title_id": tid, "why": "game_open" }));
-                    self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
+                    out.waiting.push(json!({ "title_id": tid, "why": why }));
+                    self.item_step(&run_id, &row, step, Some(words));
                     continue;
                 }
                 if let Some(id) = ps4 {
@@ -899,7 +902,7 @@ impl AutoBackup {
             let missed = titles
                 .get(&name)
                 .map(|t| PathBuf::from(&t.folder))
-                .filter(|f| made.is_none() && !in_game && !drive_down && f.is_dir());
+                .filter(|f| made.is_none() && runs == Runs::Nothing && !drive_down && f.is_dir());
             if let (Some(drive), Some(folder)) = (&drive, made.as_ref().or(missed.as_ref())) {
                 self.item_dest(&run_id, &row, "drive", step::COPYING, None, None);
                 match saves_extra::copy_to_drive(&c, addr, drive, &dir, folder).await {
@@ -967,9 +970,9 @@ impl AutoBackup {
                     break;
                 }
                 let row = format!("{key}|{name}");
-                in_game = in_game || game_open(&c, addr).await;
-                if in_game {
-                    self.item_step(&run_id, &row, step::SKIPPED, Some("a game is open"));
+                runs = runs.again(&c, addr).await;
+                if let Some((_, step, words)) = runs.in_the_way() {
+                    self.item_step(&run_id, &row, step, Some(words));
                     continue;
                 }
                 self.folder_backup(
@@ -1542,24 +1545,67 @@ async fn list_saves(
     Ok(out)
 }
 
-/// Whether a game or app is open on the PS4. A helper that can't say counts as "no" (the
-/// manual backup doesn't ask either); one that did not answer this time, as "yes": the saves
-/// wait.
-pub(crate) async fn game_open(c: &Client, addr: &str) -> bool {
-    match c
-        .call(
+/// What a PS4 says of what runs on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Runs {
+    /// Nothing, or its helper can't say (the manual backup doesn't ask either).
+    Nothing,
+    /// A game or app is open.
+    Game,
+    /// It did not answer this time.
+    Unsaid,
+}
+
+impl Runs {
+    /// Why saves wait, if they do: the pass's reason, the row's step and its words.
+    fn in_the_way(self) -> Option<(&'static str, &'static str, &'static str)> {
+        match self {
+            Self::Nothing => None,
+            Self::Game => Some(("game_open", step::SKIPPED, "a game is open")),
+            Self::Unsaid => Some(("unreachable", step::FAILED, "the PS4 did not answer")),
+        }
+    }
+
+    /// Asked again for the next thing of a pass, which takes a while. A game that is open ends the
+    /// pass; a PS4 that did not answer is not waited for a second time.
+    async fn again(self, c: &Client, addr: &str) -> Self {
+        match self {
+            Self::Nothing => what_runs(c, addr, saves::COPY_WAITS).await,
+            Self::Game => self,
+            Self::Unsaid => what_runs(c, addr, Duration::ZERO).await,
+        }
+    }
+}
+
+/// What runs on the PS4; one that does not answer is asked for up to `wait_for`.
+async fn what_runs(c: &Client, addr: &str, wait_for: Duration) -> Runs {
+    let asked = crate::folder_zip::waiting(wait_for, || {
+        c.call(
             addr,
             ps4upload_ava1::gen::METHOD_APP_LIFECYCLE,
             br#"{"op":"running"}"#,
             ps4upload_ava1::CALL_TIMEOUT,
         )
-        .await
-    {
-        Ok(r) => serde_json::from_slice::<Value>(&r)
-            .ok()
-            .is_some_and(|v| v.get("running") == Some(&Value::Bool(true))),
-        Err(e) => ps4upload_ava1::classify(&e).reason != ps4upload_ava1::client::UNSUPPORTED,
+    });
+    match asked.await {
+        Ok((r, _)) => {
+            let v = serde_json::from_slice::<Value>(&r).unwrap_or_default();
+            if v.get("running") == Some(&Value::Bool(true)) {
+                Runs::Game
+            } else {
+                Runs::Nothing
+            }
+        }
+        Err(e) if ps4upload_ava1::classify(&e).reason == ps4upload_ava1::client::UNSUPPORTED => {
+            Runs::Nothing
+        }
+        Err(_) => Runs::Unsaid,
     }
+}
+
+/// Whether something is, or may be, open on the PS4: also when it did not answer.
+pub(crate) async fn game_open(c: &Client, addr: &str) -> bool {
+    what_runs(c, addr, Duration::ZERO).await != Runs::Nothing
 }
 
 /// What a backup folder holds, from its `backup.json` and its files.
@@ -2383,8 +2429,18 @@ mod tests {
         assert!(!open(None).await);
         assert!(!open(Some(gen::ERR_UNKNOWN_METHOD)).await);
         assert!(open(Some(gen::ERR_BUSY)).await);
+        // A moment of silence is waited out; a longer one is no open game.
+        let (c, a) = (&node.client, "127.0.0.1");
+        node.refuse(gen::METHOD_APP_LIFECYCLE, 2, gen::ERR_BUSY);
+        assert_eq!(Runs::Nothing.again(c, a).await, Runs::Nothing);
+        node.refuse(gen::METHOD_APP_LIFECYCLE, 2, gen::ERR_BUSY);
+        let silent = Runs::Unsaid.again(c, a).await;
+        assert_eq!(silent.in_the_way().unwrap().0, "unreachable");
+        assert_eq!(silent.again(c, a).await, Runs::Unsaid);
+        assert_eq!(silent.again(c, a).await, Runs::Nothing);
         node.set_game(Some("CUSA00001"));
         assert!(open(None).await);
+        assert_eq!(what_runs(c, a, Duration::ZERO).await, Runs::Game);
     }
 
     /// A backup that fails is said once, not with each pass, until one went well again; a PS4 that

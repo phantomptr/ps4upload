@@ -124,19 +124,31 @@ async fn read_waiting(
     offset: u64,
     flags: u32,
 ) -> Result<(gen::FsReadResult, bool), ava1::Ava1Error> {
+    waiting(WAIT_FOR, || {
+        c.fs_read_flags(addr, path, offset, gen::FS_READ_MAX, flags)
+    })
+    .await
+}
+
+/// The answer of `ask`, asked again for up to `wait_for` when the PS4 does not answer or is busy,
+/// and whether it was. Only for what can be asked twice.
+pub(crate) async fn waiting<T, A>(
+    wait_for: Duration,
+    mut ask: impl FnMut() -> A,
+) -> Result<(T, bool), ava1::Ava1Error>
+where
+    A: std::future::Future<Output = Result<T, ava1::Ava1Error>>,
+{
     let since = Instant::now();
     let mut wait = Duration::from_millis(250);
     let mut waited = false;
     loop {
-        let e = match c
-            .fs_read_flags(addr, path, offset, gen::FS_READ_MAX, flags)
-            .await
-        {
+        let e = match ask().await {
             Ok(r) => return Ok((r, waited)),
             Err(e) => e,
         };
         let busy = matches!(&e, ava1::Ava1Error::Refused { code, .. } if *code == gen::ERR_BUSY);
-        if !(busy || is_away(&e)) || since.elapsed() >= WAIT_FOR {
+        if !(busy || is_away(&e)) || since.elapsed() >= wait_for {
             return Err(e);
         }
         waited = true;

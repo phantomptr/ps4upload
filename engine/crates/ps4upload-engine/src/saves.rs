@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
 
+use crate::folder_zip::waiting;
 use crate::{
     api_err, ava1_err, kind_name, missing_addr, need_addr, no_client, save_pairs as pairs, AppState,
 };
@@ -251,6 +252,9 @@ pub(crate) fn keeps_changing(error: &str) -> bool {
 
 /// How often a file that is written to while it is copied is copied again.
 const COPY_TRIES: u32 = 3;
+/// How long each question of a copy waits for a PS4 that stopped answering: a network hiccup, not a
+/// PS4 that was switched off.
+pub(crate) const COPY_WAITS: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Copies one console file to `to`, a new file here. A half missing from the PS4 leaves no empty
 /// file. The copy is of one moment: a file that was written to meanwhile (the game saved) is copied
@@ -266,18 +270,20 @@ pub(crate) async fn copy_file(
 ) -> Result<Option<u64>, String> {
     let here = |e: std::io::Error| format!("{}: {e}", to.display());
     for again in 1..=COPY_TRIES {
-        let (size, mtime) = match c.fs_stat(addr, from).await {
-            Ok(s) => (s.size, s.mtime),
+        let stat = || waiting(COPY_WAITS, || c.fs_stat(addr, from));
+        let (size, mtime) = match stat().await {
+            Ok((s, _)) => (s.size, s.mtime),
             Err(e) if incomplete && crate::is_missing(&e) => return Ok(None),
             Err(e) => return Err(format!("{from}: {e}")),
         };
         let mut file = tokio::fs::File::create_new(to).await.map_err(here)?;
         let mut off = 0u64;
         loop {
-            let r = c
-                .fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
-                .await
-                .map_err(|e| format!("{from}: {e}"))?;
+            let (r, _) = waiting(COPY_WAITS, || {
+                c.fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
+            })
+            .await
+            .map_err(|e| format!("{from}: {e}"))?;
             file.write_all(&r.data).await.map_err(here)?;
             off += r.data.len() as u64;
             if let Some(p) = progress {
@@ -288,10 +294,8 @@ pub(crate) async fn copy_file(
                 break;
             }
         }
-        let now = c
-            .fs_stat(addr, from)
-            .await
-            .map_err(|e| format!("{from}: {e}"))?;
+        // Also after a wait: the end of another file never goes behind the beginning of this one.
+        let (now, _) = stat().await.map_err(|e| format!("{from}: {e}"))?;
         if off == size && (now.size, now.mtime) == (size, mtime) {
             // On the disk, not only handed to the system: a power cut must not leave a backup
             // that looks whole.
@@ -1095,6 +1099,29 @@ mod tests {
         assert_eq!(find("10000000").as_deref(), Some("10000005"));
         assert_eq!(find("10000001"), None, "had none");
         assert_eq!(find("fffffffe"), None, "two of them: nobody guesses");
+    }
+
+    /// A PS4 that does not answer for a moment, at any step of it, costs no backup.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_copy_waits_out_a_hiccup() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let (c, addr) = (node.client.clone(), node.console());
+        let want = vec![7; 3 * gen::FS_READ_MAX as usize + 5];
+        node.put("/data/save", want.clone());
+        for method in [gen::METHOD_FS_STAT, gen::METHOD_FS_READ] {
+            let to = node.scratch().join(format!("copy{method}"));
+            node.refuse(method, 2, gen::ERR_BUSY);
+            let copied = copy_file(&c, &addr, "/data/save", &to, false, None).await;
+            assert_eq!(copied, Ok(Some(want.len() as u64)));
+            assert!(std::fs::read(&to).unwrap() == want);
+        }
+        // What waiting does not mend is said at once.
+        let started = std::time::Instant::now();
+        let to = node.scratch().join("none");
+        assert!(copy_file(&c, &addr, "/data/none", &to, false, None)
+            .await
+            .is_err());
+        assert!(started.elapsed() < COPY_WAITS / 2);
     }
 
     /// The game saves while its save is copied: the copy is one of the two saves, whole.
