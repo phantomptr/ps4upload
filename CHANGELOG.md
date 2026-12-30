@@ -34,6 +34,7 @@ What's new in PS4Upload, written for humans.
 - **Save backups survive a short break of the connection.** One dropped connection ended the whole automatic backup,
   and the other games then said "a game is open" when none was. Now each file is tried again for up to 30 seconds,
   and the reason shown is the right one. The backup of the whole PS4 does the same.
+- **A download from the PS4 no longer stops at its very end** when the connection breaks just then.
 - **After a reconnect the PS4 no longer reads a large unfinished file again from the start.** Needs the new helper. Not
   tested on a real PS4 yet.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.

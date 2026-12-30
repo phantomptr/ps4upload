@@ -75,7 +75,7 @@ impl Began {
         path: &str,
         flags: u32,
     ) -> Result<bool, ava1::Ava1Error> {
-        let now = c.fs_stat(addr, path).await?;
+        let (now, _) = waiting(WAIT_FOR, || c.fs_stat(addr, path)).await?;
         if (now.size, now.mtime) == (self.size, self.mtime) {
             return Ok(true);
         }
