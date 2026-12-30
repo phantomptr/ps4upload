@@ -238,6 +238,9 @@ struct Book {
     last_ended: HashMap<String, (Instant, bool)>,
     /// Numbers the saves, so an older one never lands after a newer one.
     generation: u64,
+    /// What the file held that this engine cannot read: written back as it was, for the one that
+    /// can.
+    not_read: Vec<Value>,
 }
 
 impl Book {
@@ -449,25 +452,24 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-fn read_stored(path: &std::path::Path) -> Vec<Item> {
-    let Some(stored) = crate::settings_store::read_kept_or_aside::<Stored>(path) else {
-        return Vec::new();
-    };
-    stored
-        .items
-        .into_iter()
-        .filter_map(|v| match serde_json::from_value::<Item>(v) {
-            Ok(i) => Some(i),
+/// The items of the file, and those this engine cannot read (a newer one wrote them).
+fn read_stored(path: &std::path::Path) -> (Vec<Item>, Vec<Value>) {
+    let (mut items, mut not_read) = (Vec::new(), Vec::new());
+    let stored = crate::settings_store::read_kept_or_aside::<Stored>(path);
+    for v in stored.map(|s| s.items).unwrap_or_default() {
+        match Item::deserialize(&v) {
+            Ok(i) => items.push(i),
             Err(e) => {
                 ps4upload_core::clog!(
                     Warn,
                     "queue",
-                    "dropped an item this engine cannot read: {e}"
+                    "left an item this engine cannot read in the file: {e}"
                 );
-                None
+                not_read.push(v);
             }
-        })
-        .collect()
+        }
+    }
+    (items, not_read)
 }
 
 /// What a restart means for what was on the list. True when anything changed.
@@ -527,7 +529,7 @@ impl Queue {
     pub fn build(path: Option<PathBuf>, probe: Probe, timing: Timing) -> Queue {
         let mut book = Book::default();
         if let Some(p) = &path {
-            book.items = read_stored(p);
+            (book.items, book.not_read) = read_stored(p);
         }
         let changed = after_restart(&mut book);
         let q = Queue {
@@ -727,7 +729,8 @@ impl Queue {
         self.path.as_ref()?;
         let mut book = self.book();
         book.generation += 1;
-        let items = book.items.iter().map(|i| json!(i)).collect();
+        let items = book.items.iter().map(|i| json!(i));
+        let items = items.chain(book.not_read.iter().cloned()).collect();
         let bytes = serde_json::to_vec_pretty(&Stored { version: 1, items }).ok()?;
         Some((book.generation, bytes))
     }

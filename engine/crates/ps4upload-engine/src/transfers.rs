@@ -295,11 +295,19 @@ struct Kept {
     changed: BTreeSet<String>,
 }
 
-#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq)]
 struct KeptFile {
     /// The last id given.
     next: u64,
     transfers: Vec<Kept>,
+}
+
+/// The file itself: its entries are read one by one, so that one this version does not know costs
+/// none of the others.
+#[derive(Default, Serialize, Deserialize)]
+struct KeptEntries {
+    next: u64,
+    transfers: Vec<serde_json::Value>,
 }
 
 /// Whether a PS4's helper answers.
@@ -403,6 +411,9 @@ pub struct Transfers {
     kept_file: Option<PathBuf>,
     /// What the file says now, without the figures.
     kept: Mutex<KeptFile>,
+    /// What the file held that this version cannot read: written back as it was, for the one that
+    /// can.
+    not_read: Vec<serde_json::Value>,
     /// [`Self::tend`] runs.
     tended: AtomicBool,
     /// How long without progress before a transfer counts as stalled (tests shorten it).
@@ -434,11 +445,22 @@ impl Transfers {
     pub fn with_kept_file(mut self, file: PathBuf, client: &Arc<Client>) -> Transfers {
         // One that cannot be read is kept aside, not written over: what was unfinished can still
         // be looked up.
-        let left: KeptFile = crate::settings_store::read_kept_or_aside(&file).unwrap_or_default();
+        let left: KeptEntries =
+            crate::settings_store::read_kept_or_aside(&file).unwrap_or_default();
         self.next = AtomicU64::new(left.next);
         let items = self.items.get_mut().unwrap_or_else(|e| e.into_inner());
-        for k in left.transfers {
-            let Some(job_id) = parse_job_id(&k.job_id) else {
+        for entry in left.transfers {
+            let read = Kept::deserialize(&entry)
+                .ok()
+                .and_then(|k| parse_job_id(&k.job_id).map(|job_id| (k, job_id)));
+            let Some((k, job_id)) = read else {
+                ps4upload_core::clog!(
+                    Warn,
+                    "transfer",
+                    "an unfinished one this version cannot read is left in {}",
+                    file.display()
+                );
+                self.not_read.push(entry);
                 continue;
             };
             let copy = k
@@ -550,7 +572,12 @@ impl Transfers {
         // one written last.
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         let now = self.to_keep();
-        let bytes = serde_json::to_vec(&now).unwrap_or_default();
+        let entries = now.transfers.iter().map(|k| serde_json::json!(k));
+        let bytes = serde_json::to_vec(&KeptEntries {
+            next: now.next,
+            transfers: entries.chain(self.not_read.iter().cloned()).collect(),
+        })
+        .unwrap_or_default();
         // Figures alone are no reason to write.
         let mut plain = now;
         plain.transfers.iter_mut().for_each(|k| k.figures = [0; 4]);
@@ -2209,6 +2236,36 @@ mod tests {
             (back.state, back.reason, back.error),
             (State::Failed, v.reason, v.error)
         );
+    }
+
+    /// An entry of a kind this version does not know (a newer one wrote it) costs none of the
+    /// others, and is still there for the version that knows it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unfinished_upload_this_version_cannot_read_stays_in_the_file() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let file = node.scratch().join("transfers.json");
+        let job = "00112233445566778899aabbccddeeff";
+        let entry = |id: &str| {
+            serde_json::json!({ "id": id, "addr": "192.0.2.10", "src": "/pc/a.bin",
+                                "dest": "/data", "job_id": job })
+        };
+        let mut newer = entry("t2");
+        newer["archive"] = "a format of tomorrow".into();
+        let mut odd = entry("t3");
+        odd["job_id"] = "of another shape".into();
+        let all = serde_json::json!({ "next": 3, "transfers": [entry("t1"), newer, odd] });
+        std::fs::write(&file, all.to_string()).unwrap();
+        let t = Transfers::default().with_kept_file(file.clone(), &node.client);
+        let ids: Vec<String> = t.list().into_iter().map(|v| v.id).collect();
+        assert_eq!(ids, ["t1"]);
+        t.save_kept();
+        let now: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(now["next"], 3);
+        assert_eq!(now["transfers"][0]["id"], "t1");
+        assert_eq!(now["transfers"][1], newer);
+        assert_eq!(now["transfers"][2], odd);
+        assert!(!node.scratch().join("transfers.json.bad").exists());
     }
 
     #[test]

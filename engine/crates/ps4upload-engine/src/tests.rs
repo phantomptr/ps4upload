@@ -3681,7 +3681,9 @@ fn the_queue_comes_back_after_a_restart() {
     drop(q);
     let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let items = kept["items"].as_array().unwrap();
-    assert_eq!(items.len(), 2);
+    // What a newer engine put there stays, as it was, for the engine that knows it.
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[2], json!({"id": "q3", "kind": "from a newer engine"}));
     assert_eq!(items[0]["status"], "interrupted");
     assert_eq!(items[0]["code"], "interrupted");
     assert_eq!(items[1]["status"], "queued");
