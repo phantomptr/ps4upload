@@ -135,8 +135,9 @@ function stillTheOld(now: ConsoleStatus, { before, ours }: Seen): boolean {
 }
 
 /** Whether the helper may be sent to `addr` now, asking what needs asking: "confirmed" when the
- *  person agreed to something the engine would otherwise refuse. */
-async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise<"no" | "yes" | "confirmed"> {
+ *  person agreed to something the engine would otherwise refuse. `ps4` names it in every question: they
+ *  come seconds after the press, maybe with another PS4 on show or a second send under way. */
+async function mayReplace(addr: string, ps4: string, explained: boolean, seen: Seen): Promise<"no" | "yes" | "confirmed"> {
   let agreed = explained;
   const [status, engine] = await Promise.all([
     getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).catch((e: unknown) => {
@@ -161,13 +162,14 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
   const check = replaceCheck(status, mesh.error ? null : mesh.state, engine?.version || null);
   if (!check) return agreed ? "confirmed" : "yes";
   if (check.same) {
-    await asker?.alert({ title: tr("helper_already_title"), body: tr("helper_already_body", { version: check.same }) });
+    await asker?.alert({ title: tr("helper_already_title"), body: `${ps4}\n${tr("helper_already_body", { version: check.same })}` });
     return "no";
   }
   if (check.downgrade) {
     const ok = await asker?.confirm({
       title: tr("mesh_downgrade_title", check.downgrade),
       body: tr("mesh_downgrade_body"),
+      details: [ps4],
       confirmLabel: tr("mesh_downgrade_confirm"),
       danger: true,
     });
@@ -178,6 +180,7 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
     const ok = await asker?.confirm({
       title: tr("mesh_busy_title"),
       body: tr("mesh_busy_body", { work: busyText(tr, check.busy) }),
+      details: [ps4],
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
@@ -187,6 +190,7 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
     const ok = await asker?.confirm({
       title: tr("helper_replace_console_busy_title"),
       body: tr("helper_replace_console_busy_body", { work: workText(tr, check.work) }),
+      details: [ps4],
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
@@ -306,6 +310,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
   show(addr, { kind: "busy", step: "check" });
   const port = opts.startLoader ? ELF_LOADER_PORT : (opts.port ?? usePayloadsStore.getState().helperPortFor(addr));
   const seen: Seen = { away: false, before: null, ours: null };
+  const ps4 = name && name !== addr ? `${name} (${addr})` : addr;
   let why: string | undefined;
   const send = async (confirmed: boolean) => {
     const { start, finish } = useActivity.getState();
@@ -320,7 +325,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
     }
   };
   try {
-    const may = await mayReplace(addr, opts.explained === true, seen);
+    const may = await mayReplace(addr, ps4, opts.explained === true, seen);
     if (may === "no") {
       show(addr, undefined);
       return false;
@@ -336,6 +341,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
       const ok = await asker.confirm({
         title: tr(newer ? "notif_helper_newer_title" : "mesh_busy_title"),
         body: newer ? tr("mesh_downgrade_body") : helperSendError(tr, e),
+        details: [ps4],
         confirmLabel: tr(newer ? "mesh_downgrade_confirm" : "mesh_busy_confirm"),
         danger: true,
       });
