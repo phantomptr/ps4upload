@@ -36,8 +36,9 @@ const put = (key: string, p: Partial<SaveCopyRun>) =>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Waits until these uploads ended; the first that did badly, or null. */
-async function ended(ids: string[]): Promise<Transfer | null> {
+/** Waits until these uploads ended; the first that did badly, or null. One that is no longer listed
+ *  (the engine was started again, and does not keep them) is no copy: "unknown". */
+async function ended(ids: string[]): Promise<Transfer | "unknown" | null> {
   let misses = 0;
   for (;;) {
     try {
@@ -45,7 +46,7 @@ async function ended(ids: string[]): Promise<Transfer | null> {
       misses = 0;
       const bad = mine.find((t) => t.state === "failed" || t.state === "cancelled");
       if (bad) return bad;
-      if (mine.every((t) => t.state === "done")) return null;
+      if (mine.every((t) => t.state === "done")) return ids.length > 0 && ids.every((id) => mine.some((t) => t.id === id)) ? null : "unknown";
     } catch (e) {
       if (++misses > 30) throw e;
     }
@@ -68,7 +69,8 @@ export async function copySaves(from: string, to: string, saves: readonly SaveTo
       const ids = await copyMissingSave(from, to, save, drive, { quiet: true });
       followTransfers(act, ids);
       const bad = await ended(ids);
-      if (bad) {
+      if (bad === "unknown") why = tr("activity_lost_engine");
+      else if (bad) {
         const p = explainReason(bad.reason ?? bad.state, bad.error ?? "");
         why = tr(p.key, p.params);
       }
