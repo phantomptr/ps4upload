@@ -255,14 +255,12 @@ fn root(st: &AppState) -> Result<PathBuf, Box<Response>> {
 /// One change to the saved files at a time.
 static LOCK: Mutex<()> = Mutex::new(());
 
-fn read_json<T: for<'a> Deserialize<'a> + Default>(p: &Path) -> T {
-    let Ok(bytes) = std::fs::read(p) else {
-        return T::default();
-    };
-    serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-        crate::settings_store::set_aside(p, &e.to_string());
-        T::default()
-    })
+/// A saved list; empty when there is none yet. One that is there and can't be read right now is
+/// an error: taken for empty, the next save would write over it.
+fn read_json<T: for<'a> Deserialize<'a> + Default>(p: &Path) -> Result<T, String> {
+    crate::settings_store::read_kept(p)
+        .map(Option::unwrap_or_default)
+        .map_err(|e| format!("{}: {e}", p.display()))
 }
 
 fn write_json<T: Serialize>(p: &Path, v: &T) -> Result<(), String> {
@@ -270,17 +268,18 @@ fn write_json<T: Serialize>(p: &Path, v: &T) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", p.display()))
 }
 
-fn sources_of(root: &Path) -> Vec<Source> {
+fn sources_of(root: &Path) -> Result<Vec<Source>, String> {
     read_json(&root.join("sources.json"))
 }
 
-fn kept_of(root: &Path, id: &str) -> Kept {
+fn kept_of(root: &Path, id: &str) -> Result<Kept, String> {
     read_json(&root.join(id).join("versions.json"))
 }
 
 /// Where the kept copies of source `id` are, on this computer (`data`: the engine's data folder).
 pub(crate) fn kept_paths(data: &Path, id: &str) -> Vec<String> {
     kept_of(&data.join("payloads"), id)
+        .unwrap_or_default()
         .versions
         .into_iter()
         .map(|v| v.path)
@@ -301,7 +300,7 @@ fn not_found(what: &str) -> Response {
 
 /// A source as listed: with its kept versions and the one in use.
 fn source_view(root: &Path, s: &Source) -> serde_json::Value {
-    let k = kept_of(root, &s.id);
+    let k = kept_of(root, &s.id).unwrap_or_default();
     let current = k.versions.iter().find(|v| v.tag == k.current).cloned();
     json!({
         "id": s.id,
@@ -323,10 +322,11 @@ pub async fn list_sources(State(st): State<AppState>) -> Response {
         Ok(r) => r,
         Err(r) => return *r,
     };
-    let list: Vec<_> = sources_of(&root)
-        .iter()
-        .map(|s| source_view(&root, s))
-        .collect();
+    let sources = match sources_of(&root) {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    let list: Vec<_> = sources.iter().map(|s| source_view(&root, s)).collect();
     Json(json!({ "sources": list })).into_response()
 }
 
@@ -487,7 +487,10 @@ pub async fn add_source(State(st): State<AppState>, Json(b): Json<AddBody>) -> R
         )
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = sources_of(&root);
+    let mut all = match sources_of(&root) {
+        Ok(all) => all,
+        Err(e) => return internal(e),
+    };
     if all.iter().any(|x| {
         x.id == s.id
             || (x.host == s.host
@@ -515,7 +518,10 @@ pub async fn remove_source(State(st): State<AppState>, UrlPath(id): UrlPath<Stri
         Err(r) => return *r,
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = sources_of(&root);
+    let mut all = match sources_of(&root) {
+        Ok(all) => all,
+        Err(e) => return internal(e),
+    };
     let before = all.len();
     all.retain(|s| s.id != id);
     if all.len() == before {
@@ -818,6 +824,7 @@ fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
 
 fn find_source(root: &Path, id: &str) -> Result<Source, Box<Response>> {
     sources_of(root)
+        .map_err(|e| Box::new(internal(e)))?
         .into_iter()
         .find(|s| s.id == id)
         .ok_or_else(|| Box::new(not_found(id)))
@@ -837,7 +844,7 @@ fn source_or_catalog(root: &Path, id: &str) -> Result<Source, Box<Response>> {
 /// Keeps `s` among the sources, when it is not one yet.
 fn keep_source(root: &Path, s: &Source) -> Result<(), String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut all = sources_of(root);
+    let mut all = sources_of(root)?;
     if all.iter().any(|x| x.id == s.id) {
         return Ok(());
     }
@@ -1078,7 +1085,7 @@ fn download_inner(
     let wanted = match &file {
         Some(n) => r.files.iter().find(|f| &f.name == n),
         None => {
-            let k = kept_of(root, &s.id);
+            let k = kept_of(root, &s.id).map_err(internal)?;
             usual_file(r, k.versions.iter().find(|v| v.tag == k.current))
         }
     };
@@ -1143,7 +1150,7 @@ fn download_inner(
         sha256: sha256_hex(&bytes),
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut k = kept_of(root, &s.id);
+    let mut k = kept_of(root, &s.id).map_err(internal)?;
     k.versions.retain(|x| x.tag != v.tag);
     k.versions.insert(0, v.clone());
     evict_beyond_limit(&root.join(&s.id), &mut k.versions);
@@ -1226,7 +1233,10 @@ pub async fn rollback(
         Err(r) => return *r,
     };
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let mut k = kept_of(&root, &id);
+    let mut k = match kept_of(&root, &id) {
+        Ok(k) => k,
+        Err(e) => return internal(e),
+    };
     let want = body.and_then(|b| b.0.tag).filter(|t| !t.trim().is_empty());
     let target = match want {
         Some(t) => k.versions.iter().find(|v| v.tag == t),
@@ -1272,10 +1282,10 @@ pub async fn check_updates(State(st): State<AppState>, Query(q): Query<CheckQuer
     };
     let r2 = root.clone();
     let rows = tokio::task::spawn_blocking(move || {
-        sources_of(&r2)
+        sources_of(&r2)?
             .iter()
             .map(|s| {
-                let k = kept_of(&r2, &s.id);
+                let k = kept_of(&r2, &s.id)?;
                 let mut row = json!({
                     "id": s.id,
                     "name": s.name,
@@ -1301,12 +1311,16 @@ pub async fn check_updates(State(st): State<AppState>, Query(q): Query<CheckQuer
                     }
                     Err(e) => row["error"] = json!(e),
                 }
-                row
+                Ok(row)
             })
-            .collect::<Vec<_>>()
+            .collect::<Result<Vec<_>, String>>()
     })
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|_| Err("the check stopped".into()));
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
     let v = json!({ "checked_at": now(), "updates": rows });
     *LAST_CHECK.lock().unwrap_or_else(|e| e.into_inner()) = Some(v.clone());
     Json(v).into_response()
@@ -1501,11 +1515,26 @@ mod tests {
             assert!(kept.is_err(), "{base}");
         }
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
-        assert!(kept_of(&dir, "x").versions.is_empty());
+        assert!(kept_of(&dir, "x").unwrap().versions.is_empty());
         // The same file on the source's own address is taken: a server at home.
         let own = source(other.trim_end_matches("/file.elf"));
         let got = read_file(&|to| hop_allowed(&own, to), &other, None, GITHUB_PATIENCE);
         assert_eq!(got.unwrap(), b"file");
+    }
+
+    /// A list that is there and can't be read is not an empty one: a source added then would be
+    /// the only one left.
+    #[test]
+    fn a_list_that_cannot_be_read_is_not_written_over() {
+        let dir = crate::sources::test_dir("payload-lists");
+        assert!(sources_of(&dir).unwrap().is_empty(), "none yet");
+        // A folder in its place, as a file another program holds or one of another user would be.
+        std::fs::create_dir_all(dir.join("sources.json")).unwrap();
+        std::fs::create_dir_all(dir.join("x").join("versions.json")).unwrap();
+        assert!(sources_of(&dir).is_err());
+        assert!(kept_of(&dir, "x").is_err());
+        assert!(keep_source(&dir, &source("github.com")).is_err());
+        assert!(dir.join("sources.json").is_dir());
     }
 
     #[test]
