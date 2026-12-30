@@ -690,6 +690,29 @@ so the PS4 gets the new helper too.
 Keep it on your home network: no port forwarding on the router, and no public address through the
 NAS maker's remote access.
 
+## Can I build PS4Upload myself?
+
+Yes, on Windows, macOS and Linux. All of the source is public. The README has the commands for each
+system: [Build it yourself](https://github.com/phantomptr/ps4upload#build-it-yourself). In short:
+install the tools, get the source, then `make install-sdk`, `make setup` and `make dist`. The first
+build downloads a lot and takes a while; later ones are much faster.
+
+**When it stops with an error:**
+
+- **"PS4 Payload SDK not found"**: run `make install-sdk`.
+- **`cargo`, `rustc`, `node` or `npm` isn't found**: open a new terminal window after installing
+  them.
+- **`make` isn't found (Windows)**: run `winget install ezwinports.make`, open a new Git Bash window
+  and try again.
+- **A folder under `third_party` is empty**: run `git submodule update --init --recursive`.
+- **A library is missing (Linux)**: install the packages the README lists; other distributions have
+  their own names for them.
+- Something else: open an issue with your system and the last 30 lines of the output.
+
+The app you built comes from the same source, but its files aren't byte for byte the same as ours.
+To see that a download of ours was really built from this source, use the
+[GitHub CLI](https://cli.github.com): `gh attestation verify <file> -R phantomptr/ps4upload`.
+
 ## Behind my reverse proxy the engine answers 403 "host not allowed"
 
 The engine answers only to names a web page cannot point at it: its address, `localhost`,
