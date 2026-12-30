@@ -1180,8 +1180,9 @@ impl Queue {
     }
 
     /// The uninstall before installing again. When the PS4 went away in the middle of it, nobody knows
-    /// whether the game is gone: once it is back it is asked again, and "not there" is what was wanted.
-    /// (Saying "could not uninstall" then was wrong as often as right.)
+    /// whether the game is gone: once it is back its list of games says so. The uninstall is asked
+    /// again only of a PS4 that still lists the game; one whose list cannot be read is not asked
+    /// blindly. (Saying "could not uninstall" at once was wrong as often as right.)
     async fn uninstall_to_the_end(
         &self,
         item: &Item,
@@ -1211,14 +1212,28 @@ impl Queue {
                     return Err(end);
                 }
                 tokio::time::sleep(self.timing.install_poll).await;
-                if (self.probe)(item.addr.clone()).await
-                    && !crate::falls_asleep::resting(&item.addr).await
+                if !(self.probe)(item.addr.clone()).await
+                    || crate::falls_asleep::resting(&item.addr).await
                 {
-                    break;
+                    continue;
+                }
+                match self.is_installed(item, &body["title_id"]).await {
+                    Some(true) => break,
+                    Some(false) => return Ok((StatusCode::OK, Value::Null)),
+                    None => {}
                 }
             }
             self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
         }
+    }
+
+    /// Whether the PS4 lists `title` among its games. None: its list could not be read.
+    async fn is_installed(&self, item: &Item, title: &Value) -> Option<bool> {
+        let addr = crate::mcp::encode_component(&item.addr);
+        let route = format!("/api/ps4/games?addr={addr}&refresh=1");
+        let (status, v) = self.call(Method::GET, &route, None).await;
+        let games = v["games"].as_array().filter(|_| status.is_success())?;
+        Some(games.iter().any(|g| &g["title_id"] == title))
     }
 
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {

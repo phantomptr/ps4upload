@@ -3435,33 +3435,61 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went):
-/// once it is back it is asked again, and a game that is gone by then counts as uninstalled. One that
-/// stays away: the item says that the game may be gone, not that it could not be uninstalled.
+/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went,
+/// or the answer took too long): once it is back, its list of games says whether the game is gone, and
+/// only a PS4 that still lists it is asked again. One that stays away, or whose list cannot be read: the
+/// item says that the game may be gone, not that it could not be uninstalled.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    for comes_back in [true, false] {
+async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_whether_the_game_is_gone() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum After {
+        /// It went through, but nobody heard.
+        Gone,
+        /// It did not: the second one does.
+        Still,
+        /// Nobody can tell.
+        Unread,
+    }
+    for after in [After::Gone, After::Still, After::Unread] {
         let st = state(None);
         let asked = Arc::new(AtomicUsize::new(0));
+        let there = Arc::new(AtomicBool::new(true));
         // (What it counts as uninstalled: the install after it works.)
         let gone = Arc::new(AtomicUsize::new(0));
-        let (n, g) = (asked.clone(), gone.clone());
+        let (n, t, g) = (asked.clone(), there.clone(), gone.clone());
         let uninstall = move || {
-            let (n, g) = (n.clone(), g.clone());
+            let (n, t, g) = (n.clone(), t.clone(), g.clone());
             async move {
                 let first = n.fetch_add(1, Ordering::SeqCst) == 0;
-                if first || !comes_back {
-                    g.store(1, Ordering::SeqCst); // it went through, but nobody heard
+                if !first || after != After::Still {
+                    t.store(false, Ordering::SeqCst);
+                    g.store(1, Ordering::SeqCst);
+                }
+                if first {
                     let v = json!({"error": "the connection ended", "reason": "unreachable"});
                     return (StatusCode::BAD_GATEWAY, Json(v));
                 }
-                let v = json!({"error": "not installed", "reason": "not_found"});
-                (StatusCode::NOT_FOUND, Json(v))
+                (StatusCode::OK, Json(json!({"ok": true})))
+            }
+        };
+        let games = move || {
+            let there = there.load(Ordering::SeqCst);
+            async move {
+                if after == After::Unread {
+                    let v = json!({"error": "no answer", "reason": "unreachable"});
+                    return (StatusCode::BAD_GATEWAY, Json(v));
+                }
+                let mut games = vec![json!({"title_id": "CUSA00009"})];
+                if there {
+                    games.push(json!({"title_id": "CUSA00001"}));
+                }
+                (StatusCode::OK, Json(json!({ "games": games })))
             }
         };
         let api = Router::new()
             .route("/api/ps4/uninstall", post(uninstall))
+            .route("/api/ps4/games", get(games))
             .fallback_service(fake_install_api(gone.clone()));
         st.queue.attach(api, st.transfers.clone());
         let a = start(st).await;
@@ -3477,9 +3505,14 @@ async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
         let (code, v) = req(a, "POST", &format!("/api/queue/{id}/resume"), &again).await;
         assert_eq!(code, 200, "{v}");
         let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
-        if comes_back {
-            assert_eq!(v["status"], "done", "{v}");
-            assert_eq!(asked.load(Ordering::SeqCst), 2);
+        let times = asked.load(Ordering::SeqCst);
+        assert_eq!(
+            times,
+            if after == After::Still { 2 } else { 1 },
+            "{after:?}"
+        );
+        if after != After::Unread {
+            assert_eq!(v["status"], "done", "{after:?}: {v}");
             assert!(v["uninstall_first"].is_null(), "{v}");
         } else {
             assert_eq!(
