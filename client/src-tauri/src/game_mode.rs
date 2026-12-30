@@ -89,6 +89,7 @@ pub async fn game_mode_set(window: tauri::WebviewWindow, on: bool) -> serde_json
 /// App exit with a stream still playing: unregister from gamemoded (it would notice the
 /// process is gone on its own, a few seconds later). The keep-awake hold is released by
 /// `keep_awake::release_on_exit`.
+#[cfg(desktop)]
 pub async fn game_mode_release_on_exit() {
     let mut state = STATE.lock().await;
     if !*state {

@@ -75,6 +75,7 @@
 #     PS4s, whether they are on and what they play, and a running upload or install. The page hands
 #     it their names and addresses (PS4UploadWidget, client/src/lib/androidWidget.ts).
 # 17) A check that the FileProvider Screenshots & Clips › Share uses is there.
+# 19) The native code compressed in the APK.
 # 18) Remote Play decoded by the device itself where the WebView has no H.264, as on a PlayStation
 #     Portal (NativeVideo.kt, PS4UploadVideo, client/src/lib/androidVideo.ts).
 #
@@ -1584,3 +1585,17 @@ print("patched MainActivity.kt to expose PS4UploadVideo")
 PY
 
 echo "android post-init patches applied"
+
+# --- (19) the native code compressed in the APK ---------------------------
+# The app is nearly all one native library, and Gradle stores it as it is, so the download is about twice
+# as big as it has to be. Android then unpacks it when it installs the app, so the installed app takes
+# more room on the phone. verify-android-apk.py looks at the finished package.
+app_gradle="$root/client/src-tauri/gen/android/app/build.gradle.kts"
+if [ -f "$app_gradle" ] && ! grep -q 'useLegacyPackaging' "$app_gradle"; then
+  cat >> "$app_gradle" <<'KTS'
+
+// ps4upload: the native code compressed in the APK (android-postinit-patch.sh)
+android { packaging { jniLibs { useLegacyPackaging = true } } }
+KTS
+  echo "patched build.gradle.kts to compress the native code"
+fi

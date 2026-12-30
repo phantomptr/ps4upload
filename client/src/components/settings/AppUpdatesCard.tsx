@@ -13,7 +13,7 @@ import { formatBytes } from "../../lib/format";
 import { isIOS, isMobile } from "../../lib/platform";
 import { releasePageUrl } from "../../lib/releases";
 import { openLink } from "../../lib/webLink";
-import { apkUpdaterAvailable } from "../../state/apkUpdate";
+import { apkUpdaterAvailable, useApkUpdateStore } from "../../state/apkUpdate";
 import { useTr } from "../../state/lang";
 import { pushNotice } from "../../state/toasts";
 import { failedInstall, useUpdateStore, type UpdatePhase } from "../../state/update";
@@ -23,6 +23,7 @@ import { Card } from "../Card";
 import { ReleaseNotesBody } from "../ReleaseNotes";
 import { Spinner } from "../Spinner";
 import { Toggle } from "../Toggle";
+import { UpdateSourceLine, UpdateSourceSetting, useUpdateMirrors } from "./UpdateSource";
 
 /** What's new: the updates as a card of its own. */
 export function AppUpdatesCard() {
@@ -145,6 +146,10 @@ function UpdatesPanel() {
   // manifest has no APK asset (the release page is always a target).
   const mobile = isMobile();
 
+  const mirrors = useUpdateMirrors();
+  const desktopSource = useUpdateStore((s) => s.downloadProgress?.source);
+  const apkSource = useApkUpdateStore((s) => (s.step.kind === "downloading" ? s.step.source : undefined));
+
   const [busy, setBusy] = useState(false);
 
   const handleCheck = async () => {
@@ -195,6 +200,12 @@ function UpdatesPanel() {
   // Android with the installer bridge: download and install inside the app.
   const apkInstall = mobile && !!hasPlatformBundle && apkUpdaterAvailable();
 
+  // While it downloads, the place the bytes come from now: it can change on the way.
+  const source =
+    "result" in phase
+      ? ((phase.kind === "downloading" ? (mobile ? apkSource : desktopSource) : undefined) ?? phase.result.source)
+      : undefined;
+
   // The last install failed: say why, and offer it again or the download page. "Try
   // again" only while that version is the one on offer.
   const failed = lastInstall && !lastInstall.installed ? lastInstall : null;
@@ -210,6 +221,7 @@ function UpdatesPanel() {
     <div className="flex flex-col gap-3">
       {guardDialog}
       <StatusRow phase={phase} />
+      <UpdateSourceLine mirrors={mirrors} source={source} prerelease={channel === "prerelease"} />
       {phase.kind === "downloading" && !mobile && <UpdateDownloadProgressRow />}
       {failed && (
         <div className="rounded-[var(--radius-card)] border border-[var(--color-warn)] bg-[var(--color-surface)] p-3 text-xs">
@@ -405,6 +417,7 @@ function UpdatesPanel() {
         label={tr("update_channel_prerelease_label")}
         hint={tr("update_channel_prerelease_hint")}
       />
+      <UpdateSourceSetting mirrors={mirrors} prerelease={channel === "prerelease"} />
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

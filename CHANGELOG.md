@@ -6,6 +6,33 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A running automatic save backup shows among the running tasks,** with its progress and a Stop. Before, the
+  app said nothing about it until it was over, so with Docker you could restart in the middle of one.
+- **Esc in full screen reaches the game, and the mouse stays with it.** With the mouse captured, the first Esc
+  only took the mouse away. Now a quick Esc is Circle, and holding it leaves full screen. If the mouse pointer
+  shows after Esc, press any key or click the picture. Not tried on a real Windows PC yet.
+- **PlayStation Portal: a friend's game shows its picture too.** It uses the device's video chip, like your own
+  Remote Play does since 14.0.16. Tried in a browser that pretends to be a Portal, not on a real one yet.
+- **Updates also work where GitHub can't be reached.** When github.com doesn't answer for 8 seconds, the app asks
+  GitHub's other address, and after that SourceForge. A download that breaks off goes on from the next place.
+  This works on computers and on Android, from the update after this one. Nothing changes while GitHub answers.
+- **You can choose where updates come from:** **Settings > Updates > Update from**: Automatic, GitHub or
+  SourceForge. From SourceForge the app only takes updates with our signature, and it checks every file before
+  it installs it. Pre-releases still come from GitHub only.
+- **Update messages open the update settings directly,** no longer the top of Settings.
+- **A new upload can't end up in the unfinished folder of another one** that is just being closed. This was seen
+  only on a pretend console, never on a real PS4. Needs the new helper. Not tested on a real PS4 yet.
+- **Linux app: another program on the same computer can't disturb its notifications any more.** A security update of
+  a library.
+- **The Android app is about half as big to download.** Its main part wasn't compressed. Android unpacks it when it
+  installs the app, so the installed app takes more room than before. PS5Upload tried the same as an update on a
+  phone emulator.
+- **A finished download is really on the drive.** Before, a power cut or a USB drive pulled out right after "done"
+  could still damage the file. The app now makes the drive keep the data while it arrives. The
+  same goes for saves and packages that a friend shares with you.
+
+## 14.0.16
+
 - **Remote Play shows its picture on a PlayStation Portal,** and on other Android devices whose own web
   view can't decode it. The app uses the device's video chip there. Screenshots, clips and picture filters
   aren't available in that case. You install the normal Android app, which needs an unlocked Portal. In

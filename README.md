@@ -103,6 +103,10 @@ their moment, Home Assistant, and Remote Play below firmware 8.00. Every version
 
 ## On a computer (Mac, Windows, Linux)
 
+**Can't reach GitHub well?** The newest version is also on **[SourceForge](https://sourceforge.net/projects/phantomptr/files/PS4Upload/)**: open the folder with
+the highest version number. The files are the same.<br>
+**GitHub 下载慢或打不开？** 最新版本也可以在 **[SourceForge](https://sourceforge.net/projects/phantomptr/files/PS4Upload/)** 下载：打开版本号最大的文件夹即可，文件完全相同。
+
 From the [Releases](https://github.com/phantomptr/ps4upload/releases) page:
 
 | Computer | File |
@@ -408,8 +412,7 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
   [flate2](https://crates.io/crates/flate2), [lzma-rust2](https://crates.io/crates/lzma-rust2) and
   [bzip2](https://crates.io/crates/bzip2) (libbz2-rs-sys) — reading tar archives and zstd-packed
   `.zip` entries
-* [zbus](https://github.com/z-galaxy/zbus) — the Linux app's link to the desktop, in
-  [`third_party/zbus`](third_party/zbus) with a security fix for the version the app's parts use
+* [zbus](https://github.com/z-galaxy/zbus) — the Linux app's link to the desktop
 * [unrar](https://crates.io/crates/unrar) — the Rust wrapper for `.rar` extraction, in
   [`third_party/unrar`](third_party/unrar) with a fix for an out-of-bounds read on multi-volume
   archives

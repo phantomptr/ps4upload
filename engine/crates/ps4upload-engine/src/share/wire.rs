@@ -1215,6 +1215,7 @@ pub(crate) async fn receive_with<L: Link>(
         s.received = dirs.clone();
     });
     let mut done_bytes: u64 = 0;
+    let mut whole = Whole::default();
     for (n, (f, t)) in plan.iter().enumerate() {
         let n = n as u32 + 1;
         if std::fs::metadata(t).is_ok_and(|m| m.is_file() && m.len() == f.size) {
@@ -1257,6 +1258,7 @@ pub(crate) async fn receive_with<L: Link>(
             return RxEnd::Lost;
         }
         let mut at = have;
+        let mut kept = have;
         set(&sh, |s| s.bytes_done = done_bytes + at);
         loop {
             // Cancel is heard while the sender is silent, and a sender silent for too long is
@@ -1303,6 +1305,14 @@ pub(crate) async fn receive_with<L: Link>(
                     }
                     at += data.len() as u64;
                     set(&sh, |s| s.bytes_done = done_bytes + at);
+                    // On the way too: all of a big file at its end can take a slow drive minutes.
+                    if at - kept >= KEEP_EVERY {
+                        kept = at;
+                        if let Err(e) = keep_so_far(&file).await {
+                            let _ = link.send_text(json!({"cancel": {}}).to_string()).await;
+                            return fail(&sh, "failed", Some(e));
+                        }
+                    }
                 }
                 Some(In::Text(t)) => {
                     let v: Value = serde_json::from_str(&t).unwrap_or_default();
@@ -1334,12 +1344,20 @@ pub(crate) async fn receive_with<L: Link>(
                 None => return RxEnd::Lost,
             }
         }
-        drop(file);
-        if let Err(e) = std::fs::rename(&part, t) {
-            return fail(&sh, "failed", Some(format!("Can't finish {}: {e}", f.path)));
+        whole.bytes += at - kept;
+        whole.files.push((file, part, t.clone()));
+        if whole.files.len() >= KEEP_FILES || whole.bytes >= KEEP_EVERY {
+            if let Err(e) = std::mem::take(&mut whole).finish().await {
+                let _ = link.send_text(json!({"cancel": {}}).to_string()).await;
+                return fail(&sh, "failed", Some(e));
+            }
         }
         done_bytes += f.size;
         set(&sh, |s| s.bytes_done = done_bytes);
+    }
+    if let Err(e) = whole.finish().await {
+        let _ = link.send_text(json!({"cancel": {}}).to_string()).await;
+        return fail(&sh, "failed", Some(e));
     }
     let _ = link.send_text(json!({"done": {}}).to_string()).await;
     // The bye, briefly, so the sender has the done before the connection closes.
@@ -1353,6 +1371,48 @@ pub(crate) async fn receive_with<L: Link>(
 
 /// A connected pair of in-memory sockets: the sender's side is a [`GuestSocket`], the receiver's a
 /// [`Link`]. The tests' transport, and the shape every other one has.
+/// How much, and how many files, of what came may still be only in the computer's memory.
+const KEEP_EVERY: u64 = 64 << 20;
+const KEEP_FILES: usize = 64;
+
+/// Files that came whole and wait to be kept by the drive. They get their names only then: a power
+/// cut, or a USB drive pulled out, must not leave a broken file under a name that says it is there.
+#[derive(Default)]
+struct Whole {
+    files: Vec<(std::fs::File, std::path::PathBuf, std::path::PathBuf)>,
+    /// What of them the drive was not asked to keep yet.
+    bytes: u64,
+}
+
+impl Whole {
+    async fn finish(self) -> Result<(), String> {
+        tokio::task::spawn_blocking(move || {
+            for (file, part, to) in self.files {
+                let done = ps4upload_fpkg::durable::sync_all(&file).and_then(|()| {
+                    drop(file);
+                    std::fs::rename(&part, &to)
+                });
+                done.map_err(|e| {
+                    let name = to.file_name().unwrap_or_default().to_string_lossy();
+                    format!("Can't finish {name}: {e}")
+                })?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+}
+
+/// Has the drive keep what is written of `file` so far.
+async fn keep_so_far(file: &std::fs::File) -> Result<(), String> {
+    let file = file.try_clone().map_err(|e| e.to_string())?;
+    tokio::task::spawn_blocking(move || ps4upload_fpkg::durable::sync_data(&file))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Writing the file failed: {e}"))
+}
+
 #[cfg(test)]
 pub(crate) fn mem_pair() -> (MemSocket, MemLink) {
     let (a_tx, a_rx) = tokio::sync::mpsc::channel(64);

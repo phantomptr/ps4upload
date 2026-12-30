@@ -11,6 +11,9 @@
  * reads the picture (filters, snapshot, clips) has nothing to read here.
  */
 
+import type { DeviceVideo } from "../pad/watchPlayer";
+import { safeGetItem } from "./safeStorage";
+
 /** The activity's JavaScript interface. Answers are JSON text (`Report`). */
 export interface AndroidVideoBridge {
   /** Whether a decoder here takes H.264 of this size. */
@@ -56,6 +59,18 @@ export function androidDecodesAvc(width: number, height: number): boolean {
   } catch {
     return false;
   }
+}
+
+/** The device's decoder for a friend's game (pad/watchPlayer.ts), where this WebView has no H.264: it
+ *  then takes none in a media element either, which can be asked at once. */
+export function deviceVideoForGuests(): DeviceVideo | null {
+  const here = typeof MediaSource !== "undefined" && MediaSource.isTypeSupported('video/mp4; codecs="avc1.640028"');
+  if ((here && safeGetItem(FORCE_KEY) !== "1") || !androidDecodesAvc(1280, 720)) return null;
+  return {
+    decoder: (init, size) => new AndroidVideoDecoder(init, size) as unknown as VideoDecoder,
+    chunk: deviceChunk,
+    window: (canvas, shape) => new PictureWindow(() => canvas, shape),
+  };
 }
 
 export function toBase64(b: Uint8Array): string {

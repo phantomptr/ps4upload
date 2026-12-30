@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { isDesktopApp } from "../lib/desktop";
+import { isIOS } from "../lib/platform";
 import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
@@ -6,6 +8,7 @@ import { listGames, type Game } from "../api/engine";
 import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
 import { isArrangeable, togglePin } from "../layout/navPrefs";
 import { SHARE_SCREEN_ROUTE } from "../lib/consoleRoutes";
+import { UPDATE_FROM_WORDS } from "../lib/updateSource";
 import { filterCommands, groupCommands, type PaletteCommand } from "../lib/commands";
 import { sendHelperTo } from "../state/helperSend";
 import { useConsolesStore } from "../state/consoles";
@@ -143,6 +146,18 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
         group: "screens",
         run: go("/settings?tab=ps4"),
       },
+      // Where the app's own update has the choice: not in a browser, nor on an iPhone.
+      ...(isDesktopApp() && !isIOS()
+        ? [
+            {
+              id: "nav:update-from",
+              label: tr("update_from_label"),
+              keywords: UPDATE_FROM_WORDS,
+              group: "screens" as const,
+              run: go("/settings#updates"),
+            },
+          ]
+        : []),
     ];
     const current = consoles.find((c) => c.addr === selected);
     const actions: PaletteCommand[] = [

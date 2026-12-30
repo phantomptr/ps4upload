@@ -157,6 +157,20 @@ If macOS says the app **is damaged**, open Terminal and run this once, then open
 xattr -dr com.apple.quarantine /Applications/PS4Upload.app
 ```
 
+## Windows: the setup says "Failed to install WebView2"
+
+Windows doesn't have WebView2 yet, and the setup couldn't download or install it from Microsoft. The
+usual reasons are no internet, a firewall, VPN or proxy that blocks Microsoft's download, or a Windows
+that is too old.
+
+1. Open <https://developer.microsoft.com/microsoft-edge/webview2/>, and under **Evergreen Standalone
+   Installer** download the file for your PC (**x64** for most). It needs no internet while it installs,
+   so you can also bring it over on a USB stick.
+2. Run it, restart Windows, then start the PS4Upload setup again.
+
+Windows 7, 8 and 8.1 can't run the current WebView2. Use Windows 10 or 11, or run PS4Upload in Docker on
+another computer and open its web page in a browser.
+
 ## Windows says "Windows protected your PC"
 
 That is SmartScreen: it warns about apps it does not know yet, such as ones not signed with a
@@ -399,6 +413,19 @@ Open **What's new**: the app asks GitHub whether a newer release is out. On a co
 restarts. On an Android phone, press **Install the update** too: the app downloads it and Android
 asks you to confirm. On an iPhone, get the new `.ipa` from the release page and install it over
 this one. With Docker, pull the new image.
+
+In some networks github.com doesn't answer. After 8 seconds the app then asks GitHub's other address,
+api.github.com, and a download that breaks off goes on from there. If that doesn't answer either, the
+app goes on to SourceForge. Only full releases are there, not pre-releases.
+
+You can also choose it yourself: **Settings › Updates › Update from**: Automatic, GitHub or
+SourceForge. The one you choose is asked first. From SourceForge the app only takes updates that carry
+our signature, and it checks every file before it installs it. If GitHub has a newer version than
+SourceForge, you get that one. To download by hand:
+https://sourceforge.net/projects/phantomptr/files/PS4Upload/ (the same files as on GitHub).
+
+On an iPhone the app can still tell you about a new version this way, but its download link goes to
+GitHub.
 
 ## Can I start a game from the app?
 

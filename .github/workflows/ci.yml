@@ -139,7 +139,7 @@ jobs:
       - name: Build the RAR helper (ps4upload-unrar)
         run: cd engine && cargo build -p ps4upload-unrar --locked
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-nextest
       # Each test in a process of its own: the engine keeps its rooms, settings and router port once
@@ -456,7 +456,7 @@ jobs:
           toolchain: 1.100.1 # rust-toolchain.toml
       - name: Install cargo-nextest
         if: steps.plan.outputs.rust == 'true'
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-nextest
       - name: Install client deps
@@ -528,7 +528,7 @@ jobs:
           node-version: 26
           check-latest: true
       - name: Install cargo-audit and cargo-deny
-        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2
         with:
           tool: cargo-audit,cargo-deny
       - name: Install gitleaks (checksum-verified release)

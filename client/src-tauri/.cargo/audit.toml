@@ -1,8 +1,3 @@
 # Advisories accepted on purpose. Each needs the reason and what would lift it.
 [advisories]
-ignore = [
-    # zbus, an unknown header field cuts the program off from D-Bus (Linux only). Fixed here: our own
-    # code uses 6.9 from crates.io, and the 5.19.0 of the Tauri plugins is our copy with the fix
-    # (third_party/zbus/README.md), which cargo audit can't see. Remove this with that copy.
-    "RUSTSEC-2026-0724",
-]
+ignore = []

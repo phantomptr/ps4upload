@@ -37,7 +37,7 @@ export function UpdateCheckButton() {
   return (
     <button
       type="button"
-      onClick={() => void checkForUpdatesNow(tr, () => navigate("/settings"))}
+      onClick={() => void checkForUpdatesNow(tr, () => navigate("/settings#updates"))}
       disabled={checking}
       aria-label={label}
       title={label}

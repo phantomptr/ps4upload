@@ -1,6 +1,6 @@
 [package]
 name = "ps4upload-desktop"
-version = "14.0.15"
+version = "14.0.16"
 description = "Fast, resumable uploads and package installs for a jailbroken PS4."
 license = "GPL-3.0-or-later"
 edition = "2021"
@@ -106,9 +106,16 @@ tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 # This Windows' build number: a window has to be shown before its webview on some (pip_window.rs).
 [target.'cfg(windows)'.dependencies]
 windows-version = "0.101"
+# Esc before the web view sees it (esc_keeper.rs). Already in the tree through Tauri.
+webview2-com = "0.39"
 
 [features]
 default = []
+# For trying the updater against a stand-in server, never for a release: the mirror's address and the
+# public key can then come from the environment (src/update_sources.rs, `for_a_test`; RELEASING.md).
+# Without it the app has no code that reads them. scripts/release/update-test.test.mjs keeps it out
+# of the workflows.
+update-test = []
 
 # Dev builds: line tables are enough for a backtrace; dependencies carry no debug info, which is
 # most of what the linker chews through on every rebuild.
@@ -126,5 +133,3 @@ opt-level = "s"
 # (third_party/sevenz-rust2/README.md; 7z sizes stay u64 on the armv7 Android app).
 [patch.crates-io]
 sevenz-rust2 = { path = "../../third_party/sevenz-rust2" }
-# RUSTSEC-2026-0724 for the Tauri plugins, which are still on 5.x (third_party/zbus/README.md).
-zbus = { path = "../../third_party/zbus" }

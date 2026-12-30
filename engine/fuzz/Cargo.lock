@@ -125,9 +125,9 @@ dependencies = [
 
 [[package]]
 name = "async-trait"
-version = "0.1.92"
+version = "0.1.95"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+checksum = "1e479a42d1e9018dfd6bc42c7c719078ec5a9f697a53520cbdf076569af6fcf9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -148,9 +148,9 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "ava1"
-version = "1.0.31"
+version = "1.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd4074e4fd0f4f21ff076f8a7cc5ca3aa2c16179ff7f5b78d3320c28f122979a"
+checksum = "92d9d1fa35a2ea1b4dbe4a1fbf0adf6c9a17aee8329ac0ec0c176556076c8860"
 dependencies = [
  "blake2",
  "blake3",
@@ -2351,7 +2351,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-ava1"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "ava1",
  "bzip2",
@@ -2370,7 +2370,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-core"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "anyhow",
  "if-addrs",
@@ -2380,7 +2380,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-engine"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2445,7 +2445,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-fpkg"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "aes",
  "flate2",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-hub"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2489,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-rp"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2508,7 +2508,7 @@ dependencies = [
 
 [[package]]
 name = "ps4upload-tailnet"
-version = "14.0.15"
+version = "14.0.16"
 dependencies = [
  "cc",
 ]

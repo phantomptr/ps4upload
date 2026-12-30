@@ -86,12 +86,13 @@ The list is `scripts/release/expected-assets.sh`; `publish.yml` and `verify-rele
 | `LICENSE`, `SHA256SUMS` | |
 
 Optional (`expected-assets.sh --optional`): a release may lack these, because the phone builds
-are not gates.
+and the signature of `latest.json` are not gates.
 
 | File | What |
 |---|---|
 | `PS4Upload-X.Y.Z-android.apk`, `-android-armv7.apk` | Android (arm64; older 32-bit phones), signed with the project's key |
 | `PS4Upload-X.Y.Z-ios-unsigned.ipa` | iPhone, unsigned: the sideloading app signs it with the user's Apple ID |
+| `latest.json.sig` | the signature of `latest.json`, for copies of it that are not on GitHub ("Other places to update from" below) |
 | `altstore.json` | the iOS source (AltStore, SideStore), made from the IPA by `gen-altstore-source.py` |
 
 Inside the desktop app, the engine and its RAR helper `ps4upload-unrar` are Tauri sidecars
@@ -313,6 +314,43 @@ How publish uses it:
 - `latest.json` and `PS4Upload-X.Y.Z-mac-{arm64,x64}.app.tar.gz` are required files. Without the
   secret the builds warn and make no signatures (a dry run still builds everything), and
   create-release refuses to publish.
+
+### Other places to update from
+
+`client/src-tauri/src/update_sources.rs`. The app asks github.com, as ever. When that gives no answer
+for 8 seconds, or the connection fails, it asks api.github.com for the same release, and when that
+doesn't answer either, the mirror: SourceForge, project `phantomptr`, folder `PS4Upload/`, with
+`latest.json` and `latest.json.sig` at the top and each release's files in `PS4Upload/X.Y.Z/`. An
+error from github.com (404, rate limit, 5xx) is an answer: nobody else is asked. Pre-releases come
+from GitHub alone. **Settings › Updates › Update from** can put the mirror first.
+
+- The app believes a mirror's `latest.json` only with `latest.json.sig`: made with the updater key
+  above, over the file's exact bytes, for the version it names. So copy both files byte for byte.
+  `create-release` makes it with `tauri signer sign --app-version X.Y.Z`, like the signatures of the
+  `.dmg` and the zips: base64 of a minisign signature file (the format is written down in
+  `scripts/release/check-manifest-signature.mjs`, which checks one with the public key in
+  `tauri.conf.json`).
+- If it could not be signed, the release still comes out without it, with a warning:
+  `verify-release.sh` warns too, and fails on one that is there and wrong.
+- Copying a release to the mirror is not done here: one job does it for all projects. It must put a
+  release's files in place first and `latest.json` with its signature last, and only for a promoted
+  release.
+
+To try an update against a stand-in server, build with the feature `update-test`. Only such a build
+reads `PS4UPLOAD_TEST_MIRROR` (a base address, `http://` too) and `PS4UPLOAD_TEST_UPDATE_KEY` (the
+content of a `.pub` file) when it starts; `scripts/release/update-test.test.mjs` keeps the feature out
+of the workflows. `--config` gives the build an older version without touching `VERSION`:
+
+```bash
+cd client && npx tauri signer generate --ci -p "" -w /somewhere/test.key
+npx tauri build --features update-test --config '{"version":"14.0.1"}' --config src-tauri/tauri.release.conf.json
+PS4UPLOAD_TEST_MIRROR=http://127.0.0.1:8000/PS4Upload \
+  PS4UPLOAD_TEST_UPDATE_KEY="$(cat /somewhere/test.key.pub)" <the built app>
+```
+
+The server's `latest.json.sig` and the file signatures in its `latest.json` have to be made with the
+test key, and for the version `latest.json` names. The new version it installs should be a test build
+too if the next step is another update from there. Do not install or give away such a build.
 
 To replace the key (only if it leaked or was lost: every installed copy keeps trusting the old
 public key until people install a version with the new one by hand):
