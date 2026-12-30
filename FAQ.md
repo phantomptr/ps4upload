@@ -630,7 +630,65 @@ tested on a PS4 yet.
 Yes: each release has a Docker image with the app in your browser
 (`ghcr.io/phantomptr/ps4upload-engine-webui`) and one with the engine alone. Use host networking
 (Linux only), list the computers that may use it in `PS4UPLOAD_ALLOW_IP`, and keep `/data` on a
-volume. The README's "Docker / web UI" part has the commands. Not tested with a PS4 yet.
+volume. The README's "Docker / web UI" part has the commands, and the next answer has every step for
+a NAS. Not tested with a PS4 yet.
+
+## How do I run PS4Upload on a NAS (Synology, QNAP, Unraid, fnOS, ZSpace, UGREEN)?
+
+With Docker and a compose file. Any NAS that runs Docker containers for its own 64-bit Intel, AMD
+or ARM processor should do. Not tested on a NAS with a PS4 yet.
+
+**1. The compose file.** Make a folder on the NAS, and in it a file named `compose.yaml`:
+
+```yaml
+services:
+  ps4upload:
+    image: ghcr.io/phantomptr/ps4upload-engine-webui:latest
+    container_name: ps4upload
+    restart: unless-stopped
+    network_mode: host
+    # user: "1000:1000"                    # optional, see step 2
+    environment:
+      PS4UPLOAD_ALLOW_IP: "192.168.1.0/24" # your home network
+      PS4UPLOAD_BROWSE_ROOTS: "/pkgs"
+    volumes:
+      - ps4upload-data:/data
+      - ./ps4:/pkgs:ro                     # your packages
+
+volumes:
+  ps4upload-data:
+```
+
+Change `192.168.1.0/24` to your own network: if the NAS is `192.168.31.5`, write
+`192.168.31.0/24`. Then create a project from this file in your NAS's Docker app (on QNAP:
+**Container Station > Applications > Create**), or run `docker compose up -d` in the folder over
+SSH.
+
+**2. Folder permissions.** PS4Upload must be able to read the folder with your packages and to
+write to `/data`, where it keeps the key it pairs with.
+
+- Without a `user:` line it runs as user 65532. The `ps4upload-data` volume above fits that, and
+  your package folder must be readable for everyone.
+- Or set `user:` to the owner of your package folder: `ls -ln` in that folder shows both numbers.
+  Decide before the first start. If you change it later, `/data` can still belong to the old user:
+  the page then says that PS4Upload can't write to its data folder, and pairing fails. Run the
+  command the page shows, or this one with your own two numbers, and restart the container:
+
+```
+docker run --rm --user 0 --volumes-from ps4upload alpine chown -R 1000:1000 /data
+```
+
+**3. Open the page.** In a browser on the same network: `http://<the NAS's address>:19310/`. Add
+your PS4 under **Connection** and press **Send helper**.
+
+**4. Update.** In the folder with the compose file, run
+`docker compose pull && docker compose up -d`, or let your NAS's Docker app pull the newest image
+and create the container again. The volume keeps your settings. Then press **Send helper** again,
+so the PS4 gets the new helper too.
+
+**There is no password.** Whoever can open the page can install, delete and read files on your PS4.
+Keep it on your home network: no port forwarding on the router, and no public address through the
+NAS maker's remote access.
 
 ## Behind my reverse proxy the engine answers 403 "host not allowed"
 
