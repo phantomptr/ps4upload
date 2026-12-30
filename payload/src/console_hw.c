@@ -245,7 +245,7 @@ int time_set_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t 
 int periph_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char action[32];
     const char *sym;
-    int arg, then, rc;
+    int arg, then, rc, cycled = 0;
     int (*fn)(int);
     void *p;
     (void)json_lite_bool;
@@ -259,10 +259,12 @@ int periph_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     if (rc != 0 && then >= 0) {
         (void)fn(then);
         rc = fn(1);
+        cycled = 1;
     }
     apps_sony_unlock();
     start_tracef("SONY %s(%d) end rc=0x%x", sym, arg, (unsigned)rc);
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
-    return reply(out, cap, out_len, "{\"ok\":true,\"action\":\"%s\"}", action);
+    /* Said when the action itself was refused and only the drive's power was taken and given back. */
+    return reply(out, cap, out_len, "{\"ok\":true,\"action\":\"%s\"%s}", action, cycled ? ",\"power_cycled\":true" : "");
 }
 #endif

@@ -788,8 +788,13 @@ static int add_pad(int32_t type, uint64_t *device_id) {
     if (vdev_init() != 0) return -1;
     step_in("open the kernel log", 0);
     fd = step_out(klog_open(), 0);
-    if (fd < 0) vpad_log("no kernel log to read (errno %d)", errno);
-    else (void)klog_scan(fd, c_now() + 200, 0, NULL); /* what was already there */
+    if (fd < 0) {
+        /* The new pad's id is only ever said there. One added without it could not be used, and not be
+         * taken away again. */
+        vpad_log("no kernel log to read (errno %d): no pad is added", errno);
+        return -3;
+    }
+    (void)klog_scan(fd, c_now() + 200, 0, NULL); /* what was already there */
     memset(&param, 0, sizeof param);
     param.size = (int32_t)sizeof param;
     param.user_id = 1; /* "pick on the console": the console asks who uses the pad */
@@ -799,10 +804,8 @@ static int add_pad(int32_t type, uint64_t *device_id) {
     rc = step_out(V.add(&param, type), 0);
     apps_sony_unlock();
     *device_id = 0;
-    if (fd >= 0) {
-        if (!klog_scan(fd, c_now() + VPAD_ADD_WAIT_MS, 1, device_id)) *device_id = 0;
-        close(fd);
-    }
+    if (!klog_scan(fd, c_now() + VPAD_ADD_WAIT_MS, 1, device_id)) *device_id = 0;
+    close(fd);
     vpad_log("DeviceId from the kernel log: 0x%llx", (unsigned long long)*device_id);
     if (*device_id == 0) return rc != 0 ? rc : -2;
     return 0; /* 0x803B0006 with a DeviceId logged: added (see vpad_ps4.h) */
