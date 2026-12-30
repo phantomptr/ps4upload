@@ -154,8 +154,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Why it ended as it did: a route's reason token, `already_installed`, `install_failed`,
-    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`. Or why it is
-    /// paused: `game_not_installed`.
+    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`; `changed_while_sent`
+    /// on an upload that is done. Or why it is paused: `game_not_installed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// The PS4's own code, when it refused or failed an install (`0x80990039`).
@@ -1087,7 +1087,7 @@ impl Queue {
             });
             use crate::transfers::State as T;
             match t.state {
-                T::Done => return End::with_status(Status::Done),
+                T::Done => return upload_done(&t),
                 T::Failed => {
                     return End::failed(
                         t.error.as_deref().unwrap_or("the upload failed"),
@@ -1511,6 +1511,25 @@ impl Queue {
             }
         }
     }
+}
+
+/// How an item ends whose upload is done. Files that were written to while they were sent may be a
+/// mix of old and new on the PS4: whoever looks at the item alone hears it too.
+fn upload_done(t: &crate::transfers::View) -> End {
+    let mut end = End::with_status(Status::Done);
+    if t.changed_count > 0 {
+        let more = t.changed_count.saturating_sub(t.changed_files.len() as u64);
+        let mut files = t.changed_files.join(", ");
+        if more > 0 {
+            files.push_str(&format!(" +{more}"));
+        }
+        end.code = Some("changed_while_sent".into());
+        end.error = Some(format!(
+            "Changed while it was being sent: {files}. What is on the PS4 may be a mix of old and \
+             new. Send it again once nothing is writing to it."
+        ));
+    }
+    end
 }
 
 /// The title of a whole game `i` just installed; none for an update or add-on.
@@ -2447,6 +2466,23 @@ mod tests {
         assert!(i.comes_back(Some("helper_not_running")));
         i.kind = Kind::Install;
         assert!(!i.comes_back(Some("unreachable")));
+    }
+
+    #[test]
+    fn a_done_upload_says_which_files_changed_while_they_were_sent() {
+        let mut t = crate::transfers::blank_view();
+        let end = upload_done(&t);
+        assert_eq!(
+            (end.status, end.code, end.error),
+            (Status::Done, None, None)
+        );
+        t.changed_count = 3;
+        t.changed_files = vec!["a.bin".into(), "sub/b.bin".into()];
+        let end = upload_done(&t);
+        assert_eq!(end.status, Status::Done);
+        assert_eq!(end.code.as_deref(), Some("changed_while_sent"));
+        let words = end.error.unwrap();
+        assert!(words.contains("a.bin, sub/b.bin +1."), "{words}");
     }
 
     fn ids(book: &Book) -> Vec<&str> {

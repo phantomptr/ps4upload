@@ -1470,7 +1470,8 @@ when the package cannot be installed now (it is gone, or the PS4 cannot reach th
 nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
-`interrupted`.
+`interrupted`. An upload that is `done` has `code` `changed_while_sent` when some of its files were written to
+while they were being sent; `error` names them, and the PS4 may have a mix of old and new.
 
 ## Alerts on the owner's phone
 
