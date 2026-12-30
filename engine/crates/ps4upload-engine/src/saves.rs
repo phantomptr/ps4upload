@@ -985,69 +985,77 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         );
     }
     crate::save_moments::note_later(&st, &addr, &tid, &now, &safety);
-    let mut ids = Vec::new();
-    let mut watched = Vec::new();
     let internal =
         |e: std::io::Error| api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
+    // Every file is read first: from here on nothing is waited for, so a request that ends early
+    // (the app was closed) never leaves saves on their way with nobody to put them right.
+    let mut ready = Vec::new();
     for (user, files) in plan {
         let dest = format!("{HOME}/{user}/savedata/{tid}");
         let kept = safety.join(&user);
         for (name, image, key) in save_pairs(files) {
-            let in_two = image.is_some() && key.is_some();
-            let mut halves = Vec::new();
-            for (f, n) in [
-                (image, format!("sdimg_{name}")),
-                (key, format!("{name}.bin")),
-            ] {
-                if let Some(f) = f {
-                    match pairs::half(f, kept.join(&n)).await {
-                        Ok(h) => halves.push((n, h)),
-                        Err(e) => return internal(e),
+            let (image_name, key_name) = (format!("sdimg_{name}"), format!("{name}.bin"));
+            let half = |f: Option<PathBuf>, n: &str| {
+                let old = kept.join(n);
+                async move {
+                    match f {
+                        Some(f) => pairs::half(f, old).await.map(Some),
+                        None => Ok(None),
                     }
                 }
-            }
-            if !in_two {
-                for (n, h) in halves {
-                    let guard = pairs::guard_file(&c, &addr, format!("{dest}/{n}"), h.clone());
-                    let (to, dest) = (addr.clone(), dest.clone());
-                    match st
-                        .transfers
-                        .add_guarded(Arc::clone(&c), to, h.new, dest, None, guard)
-                    {
-                        Ok(id) => ids.push(id),
-                        Err(e) => return internal(e),
-                    }
-                }
-                continue;
-            }
-            let (Some((_, key)), Some((_, image))) = (halves.pop(), halves.pop()) else {
-                continue;
             };
-            // The image first and its key only once the image is there: an image that does not
-            // arrive leaves the PS4's own save as it was, both halves.
-            let pair = pairs::Pair {
-                id: ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or_default()),
-                addr: addr.clone(),
-                title_id: tid.clone(),
-                user: user.clone(),
-                save: name,
-                dest: dest.clone(),
-                image,
-                key,
-                safety: safety.clone(),
-                at_ms: crate::logs::now_ms(),
-                problem: None,
+            let halves = match half(image, &image_name).await {
+                Ok(image) => half(key, &key_name).await.map(|key| (image, key)),
+                Err(e) => Err(e),
             };
-            match pairs::send(&st.transfers, &c, st.data_dir.as_deref(), pair) {
-                Ok(sent) => {
-                    ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
-                    watched.push(sent);
-                }
+            ready.push(match halves {
+                Ok((Some(image), Some(key))) => Ready::Pair(Box::new(pairs::Pair {
+                    id: ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or_default()),
+                    addr: addr.clone(),
+                    title_id: tid.clone(),
+                    user: user.clone(),
+                    save: name,
+                    dest: dest.clone(),
+                    image,
+                    key,
+                    safety: safety.clone(),
+                    at_ms: crate::logs::now_ms(),
+                    problem: None,
+                })),
+                Ok((Some(image), None)) => Ready::Alone(dest.clone(), image_name, image),
+                Ok((None, Some(key))) => Ready::Alone(dest.clone(), key_name, key),
+                Ok((None, None)) => continue,
                 Err(e) => return internal(e),
-            }
+            });
         }
         users.push(user);
     }
+    let mut ids = Vec::new();
+    let mut watched = Vec::new();
+    let mut failed = None;
+    for r in ready {
+        let queued = match r {
+            // The image first and its key only once the image is there: an image that does not
+            // arrive leaves the PS4's own save as it was, both halves.
+            Ready::Pair(pair) => {
+                pairs::send(&st.transfers, &c, st.data_dir.as_deref(), *pair).map(|sent| {
+                    ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
+                    watched.push(sent);
+                })
+            }
+            Ready::Alone(dest, name, h) => {
+                let guard = pairs::guard_file(&c, &addr, format!("{dest}/{name}"), h.clone());
+                st.transfers
+                    .add_guarded(Arc::clone(&c), addr.clone(), h.new, dest, None, guard)
+                    .map(|id| ids.push(id))
+            }
+        };
+        if let Err(e) = queued {
+            failed = Some(e);
+            break;
+        }
+    }
+    // Those that were queued before one that could not be are watched all the same.
     if !watched.is_empty() {
         tokio::spawn(pairs::watch(
             Arc::clone(&st.transfers),
@@ -1055,6 +1063,9 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             st.data_dir.clone(),
             watched,
         ));
+    }
+    if let Some(e) = failed {
+        return internal(e);
     }
     ps4upload_core::clog!(
         Info,
@@ -1073,6 +1084,13 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         "skipped": skipped,
     }))
     .into_response()
+}
+
+/// What a restore sends of one save, its files read.
+enum Ready {
+    Pair(Box<pairs::Pair>),
+    /// The backup has only this file of it: the folder on the PS4, the file's name there.
+    Alone(String, String, pairs::Half),
 }
 
 /// A user folder's save files by save: `(name, image, key)`, in name order.

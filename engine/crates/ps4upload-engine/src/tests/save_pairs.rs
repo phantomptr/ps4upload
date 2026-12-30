@@ -397,3 +397,41 @@ async fn a_restore_in_the_middle_follows_its_ps4() {
     save_pairs::put(dir.as_deref(), &p).unwrap();
     assert_eq!(save_pairs::cut_off(dir.as_deref())[0]["save"], "S");
 }
+
+/// A restore whose request ends early (the app was closed) has sent nothing yet, or everything with
+/// the watch that puts a save right: never some saves on their way with nobody looking after them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_that_ends_early_leaves_no_save_unwatched() {
+    let node = TestNode::start().await;
+    put(&node, b"own image", b"own key");
+    node.put(&format!("{SAVE}/sdimg_T"), b"other image".to_vec());
+    node.put(&format!("{SAVE}/T.bin"), b"other key".to_vec());
+    let st = with_folder(&node);
+    let titles = crate::saves::collect_all(&node.client, PS4).await.unwrap();
+    let folder = node.scratch().join("b/CUSA00001/20261208-000000");
+    let stamp = "20261208-000000";
+    crate::saves::backup_titles(&node.client, PS4, "CUSA00001", &titles, &folder, stamp)
+        .await
+        .unwrap();
+    let ask = json!({"addr": PS4, "title_id": "CUSA00001", "folder": folder});
+    let ask = axum::Json(serde_json::from_value(ask).unwrap());
+    let restore = crate::saves::restore(axum::extract::State(st.clone()), ask);
+    tokio::pin!(restore);
+    // Looked at each time it waits for something.
+    let answer = std::future::poll_fn(|cx| {
+        let r = std::future::Future::poll(restore.as_mut(), cx);
+        if r.is_pending() {
+            let sent = st.transfers.list().len();
+            assert_eq!(sent, 0, "it waits with saves on their way");
+        }
+        r
+    })
+    .await;
+    assert_eq!(answer.status(), 200);
+    assert_eq!(st.transfers.list().len(), 4);
+    until("settled", || {
+        let all = st.transfers.list();
+        all.iter().all(|t| t.state == transfers::State::Done) && kept(&st).is_empty()
+    })
+    .await;
+}
