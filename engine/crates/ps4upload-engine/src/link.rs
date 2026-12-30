@@ -73,17 +73,89 @@ fn agent() -> ureq::Agent {
     )
 }
 
-fn io(url: &str, e: impl std::fmt::Display) -> RemoteError {
-    RemoteError::Unreachable(format!("{url}: {e}"))
+/// A link as an error or the log may show it: its server, and its file's name when its last part
+/// is one. The rest can each be a key that lets anybody download the file (what follows `?` or
+/// `#`, a folder's name, a user and password in front of the server), and these texts go into the
+/// log, the queue's items and bug reports.
+pub(crate) fn shown(url: &str) -> String {
+    let plain = url.trim().split(['?', '#']).next().unwrap_or_default();
+    let Some((scheme, rest)) = plain.split_once("://") else {
+        return plain.to_string();
+    };
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let server = authority.rsplit_once('@').map_or(authority, |(_, s)| s);
+    let mut parts = path.split('/').filter(|p| !p.is_empty());
+    // A last part without an ending (`/d/0123abcd`) is a key as likely as a name.
+    let name = parts.next_back().filter(|n| {
+        n.rsplit_once('.').is_some_and(|(stem, ending)| {
+            !stem.is_empty()
+                && (1..=8).contains(&ending.len())
+                && ending.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
+    });
+    match (name, parts.next().is_some()) {
+        (Some(name), false) => format!("{scheme}://{server}/{name}"),
+        (Some(name), true) => format!("{scheme}://{server}/.../{name}"),
+        (None, _) if path.is_empty() => format!("{scheme}://{server}/"),
+        (None, _) => format!("{scheme}://{server}/..."),
+    }
+}
+
+/// The server a link names, for the log.
+fn server_of(url: &str) -> String {
+    crate::sources::webdav_fs::scheme_and_host(shown(url).as_str())
+        .map_or_else(|| "(no server)".to_string(), |(_, host)| host)
+}
+
+fn io(url: &str, e: &ureq::Error) -> RemoteError {
+    RemoteError::Unreachable(format!(
+        "{}: {}",
+        shown(url),
+        crate::payload_catalog::request_error(e)
+    ))
 }
 
 /// The link's size and whether it takes ranges.
 pub fn probe(url: &str) -> Result<Probe, RemoteError> {
+    let started = std::time::Instant::now();
+    let found = look(url);
+    let took = started.elapsed().as_millis();
+    match &found {
+        Ok((p, from)) => ps4upload_core::clog!(
+            Info,
+            "link",
+            "{}: {} bytes, {}, answered in {took} ms{}",
+            shown(url),
+            p.size,
+            if p.ranges {
+                "sent in pieces"
+            } else {
+                "sent only whole"
+            },
+            // Where its server sent the request on to: the server alone, never the address.
+            match from {
+                Some(server) if *server != server_of(url) => format!(" by {server}"),
+                _ => String::new(),
+            }
+        ),
+        Err(e) => ps4upload_core::clog!(Warn, "link", "{e} (after {took} ms)"),
+    }
+    found.map(|(p, _)| p)
+}
+
+/// The server that answered, after every redirect.
+fn answered_by(r: &ureq::http::Response<ureq::Body>) -> Option<String> {
+    use ureq::ResponseExt;
+    r.get_uri().host().map(str::to_ascii_lowercase)
+}
+
+/// [`probe`], and the server that answered.
+fn look(url: &str) -> Result<(Probe, Option<String>), RemoteError> {
     let a = agent();
     if let Ok(r) = a.head(url).header("User-Agent", "ps4upload").call() {
         let s = r.status().as_u16();
         if s == 404 || s == 410 {
-            return Err(RemoteError::NotFound(format!("{url}: HTTP {s}")));
+            return Err(RemoteError::NotFound(format!("{}: HTTP {s}", shown(url))));
         }
         if (200..300).contains(&s) {
             let len = r
@@ -97,11 +169,14 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             if let Some(size) = len.filter(|n| *n > 0) {
-                let said = Probe {
-                    size,
-                    ranges,
-                    modified: last_modified(r.headers()),
-                };
+                let said = (
+                    Probe {
+                        size,
+                        ranges,
+                        modified: last_modified(r.headers()),
+                    },
+                    answered_by(&r),
+                );
                 // Many a server that sends pieces does not say so to a HEAD: one byte tells.
                 if ranges {
                     return Ok(said);
@@ -114,21 +189,22 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
     one_byte(&a, url)
 }
 
-/// [`probe`] by asking for one byte, whose Content-Range says the whole size.
-fn one_byte(a: &ureq::Agent, url: &str) -> Result<Probe, RemoteError> {
+/// [`look`] by asking for one byte, whose Content-Range says the whole size.
+fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteError> {
     let r = a
         .get(url)
         .header("User-Agent", "ps4upload")
         .header("Range", "bytes=0-0")
         .call()
-        .map_err(|e| io(url, e))?;
+        .map_err(|e| io(url, &e))?;
     let s = r.status().as_u16();
+    let link = shown(url);
     if s == 404 || s == 410 {
-        return Err(RemoteError::NotFound(format!("{url}: HTTP {s}")));
+        return Err(RemoteError::NotFound(format!("{link}: HTTP {s}")));
     }
     if s != 206 {
         return Err(RemoteError::Io(format!(
-            "{url}: HTTP {s}; the server does not say the file's size or answer byte ranges"
+            "{link}: HTTP {s}; the server does not say the file's size or answer byte ranges"
         )));
     }
     let total = r
@@ -137,12 +213,15 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<Probe, RemoteError> {
         .and_then(|v| v.to_str().ok())
         .and_then(crate::sources::webdav_fs::parse_content_range)
         .and_then(|(_, t)| t)
-        .ok_or_else(|| RemoteError::Io(format!("{url}: no file size in the answer")))?;
-    Ok(Probe {
-        size: total,
-        ranges: true,
-        modified: last_modified(r.headers()),
-    })
+        .ok_or_else(|| RemoteError::Io(format!("{link}: no file size in the answer")))?;
+    Ok((
+        Probe {
+            size: total,
+            ranges: true,
+            modified: last_modified(r.headers()),
+        },
+        answered_by(&r),
+    ))
 }
 
 /// A file at a link, read by byte range over several connections at once.
@@ -208,6 +287,9 @@ const BUSY_MAX_WAIT: Duration = Duration::from_secs(30);
 const STOP_POLL: Duration = Duration::from_millis(100);
 /// What a read that was stopped fails with.
 const STOPPED: &str = "the download was stopped";
+/// One line of the log at most this often about one link's waits and tries: its connections all
+/// wait, or all ask again, at the same moment.
+const SAID_EVERY: Duration = Duration::from_secs(10);
 
 /// How a link is read.
 #[derive(Debug, Clone, Copy)]
@@ -263,6 +345,14 @@ pub(crate) struct Fetch {
     stopped: std::sync::atomic::AtomicBool,
     /// The job's own stop, when it has one.
     cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+    said: std::sync::Mutex<Said>,
+}
+
+/// When the log last had a line about a link's waits and tries, and how many it left out since.
+#[derive(Default)]
+struct Said {
+    at: Option<std::time::Instant>,
+    left_out: u32,
 }
 
 #[derive(Default)]
@@ -379,7 +469,26 @@ impl Fetch {
             freed: std::sync::Condvar::new(),
             stopped: std::sync::atomic::AtomicBool::new(false),
             cancel,
+            said: std::sync::Mutex::default(),
         })
+    }
+
+    /// A line of the log about a wait or another try, [`SAID_EVERY`] at most.
+    fn say(&self, what: std::fmt::Arguments<'_>) {
+        let left_out = {
+            let mut said = self.said.lock().unwrap_or_else(|e| e.into_inner());
+            if said.at.is_some_and(|at| at.elapsed() < SAID_EVERY) {
+                said.left_out += 1;
+                return;
+            }
+            said.at = Some(std::time::Instant::now());
+            std::mem::take(&mut said.left_out)
+        };
+        let more = match left_out {
+            0 => String::new(),
+            n => format!(" ({n} more like it since the last line)"),
+        };
+        ps4upload_core::clog!(Info, "link", "{}: {what}{more}", shown(&self.url));
     }
 
     /// Stops every read of it, now and later.
@@ -675,18 +784,24 @@ impl Fetch {
             if self.is_stopped() {
                 return Err(RemoteError::Io(STOPPED.to_string()));
             }
+            let at = start + filled as u64;
             if stalls >= STALLS || tries >= MAX_TRIES {
                 return Err(RemoteError::Unreachable(format!(
-                    "{}: no more of the file at byte {} after {tries} tries ({last})",
-                    self.url,
-                    start + filled as u64
+                    "{}: no more of the file at byte {at} after {tries} tries ({last})",
+                    shown(&self.url)
                 )));
             }
-            if stalls > 0 && !self.wait(Duration::from_millis(500) * stalls) {
-                return Err(RemoteError::Io(STOPPED.to_string()));
+            if stalls > 0 {
+                self.say(format_args!(
+                    "asking again for the bytes from {at} (try {}): {last}",
+                    tries + 1
+                ));
+                if !self.wait(Duration::from_millis(500) * stalls) {
+                    return Err(RemoteError::Io(STOPPED.to_string()));
+                }
             }
             tries += 1;
-            match self.get_into(start + filled as u64, &mut dst[filled..]) {
+            match self.get_into(at, &mut dst[filled..]) {
                 Got::Bytes(0) => {
                     stalls += 1;
                     last = "no bytes came".to_string();
@@ -702,6 +817,10 @@ impl Fetch {
                 }
                 Got::Wait(d) => {
                     last = "the server was busy".to_string();
+                    self.say(format_args!(
+                        "the server is busy: asking again for the bytes from {at} in {} s",
+                        d.as_secs()
+                    ));
                     if !self.wait(d) {
                         return Err(RemoteError::Io(STOPPED.to_string()));
                     }
@@ -716,17 +835,18 @@ impl Fetch {
     fn get_into(&self, from: u64, dst: &mut [u8]) -> Got {
         use std::io::Read;
         let to = from + dst.len() as u64 - 1;
-        let url = &self.url;
         let r = match self
             .agent
-            .get(url)
+            .get(&self.url)
             .header("User-Agent", "ps4upload")
             .header("Range", &format!("bytes={from}-{to}"))
             .call()
         {
             Ok(r) => r,
-            Err(e) => return Got::Again(e.to_string()),
+            Err(e) => return Got::Again(crate::payload_catalog::request_error(&e)),
         };
+        // In every text below: the link as it may be shown.
+        let url = shown(&self.url);
         let s = r.status().as_u16();
         match s {
             206 => {
@@ -963,8 +1083,15 @@ impl ava1::source::ReadAt for LinkReader {
                         return Err(self.src.note(m));
                     }
                     Err(e) if tries + 1 >= SEND_TRIES => return Err(self.src.note(e.to_string())),
-                    Err(_) => {
+                    Err(e) => {
                         tries += 1;
+                        ps4upload_core::clog!(
+                            Info,
+                            "link",
+                            "reading from byte {off} again in {} s (try {} of {SEND_TRIES}): {e}",
+                            2 * tries,
+                            tries + 1
+                        );
                         std::thread::sleep(Duration::from_secs(2 * u64::from(tries)));
                     }
                 }
@@ -1490,6 +1617,77 @@ mod tests {
         }
     }
 
+    /// Answers every connection with `reply`; where it listens.
+    fn scripted(reply: &'static str) -> std::net::SocketAddr {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let _ = c.read(&mut [0; 4096]);
+                let _ = c.write_all(reply.as_bytes());
+            }
+        });
+        at
+    }
+
+    /// What a link holds besides its server and its file's name (a key after `?`, a folder that
+    /// is one, a user and password) is in no error and in no line of the log: both go into the
+    /// queue's item and into bug reports.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_links_key_is_in_no_error_and_no_line_of_the_log() {
+        const REFUSED: &str =
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const GONE: &str =
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        // Sent on to an address that cannot be one: the library quotes it in its error.
+        const SENT_ON: &str = "HTTP/1.1 302 Found\r\nLocation: //[::bad/x?sig=QUERYKEY7\r\n\
+                               Content-Length: 0\r\nConnection: close\r\n\r\n";
+        crate::logs::init(None);
+        let link = |at: std::net::SocketAddr, name: &str| {
+            format!("http://me:PASSKEY7@{at}/dl/FOLDERKEY7/{name}?hm=QUERYKEY7&x=1#frag")
+        };
+        let mut said = Vec::new();
+        // Looked at, and refused.
+        let url = link(scripted(REFUSED), "fx7-probe.pkg");
+        for u in [url.clone(), link(scripted(SENT_ON), "fx7-on.pkg")] {
+            let looked = tokio::task::spawn_blocking(move || probe(&u)).await;
+            said.push(looked.unwrap().unwrap_err().to_string());
+        }
+        // Read, and gone since it was looked at.
+        let gone = link(scripted(GONE), "fx7-read.pkg");
+        let f = Fetch::new(&gone, 1000, small(), None);
+        said.push(read(&f, 0, 100).await.unwrap_err().to_string());
+        // Sent to a PS4: what the transfer keeps as its error.
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let sent = send(
+            &node.client,
+            &node.console(),
+            [9u8; 16],
+            &url,
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &ps4upload_ava1::upload::Tuning::default(),
+        )
+        .await;
+        said.push(sent.unwrap_err().message);
+        let errors = said.len();
+        said.extend(
+            crate::logs::recent(crate::logs::RING_MAX)
+                .into_iter()
+                .map(|l| l.message)
+                .filter(|m| m.contains("fx7-")),
+        );
+        for text in &said {
+            assert!(text.contains("fx7-"), "which link: {text}");
+            for key in ["QUERYKEY7", "FOLDERKEY7", "PASSKEY7"] {
+                assert!(!text.contains(key), "{text}");
+            }
+        }
+        assert!(said.len() > errors, "the log says what a link answered");
+    }
+
     #[test]
     fn a_link_to_the_device_itself_is_told_apart() {
         for url in [
@@ -1515,6 +1713,42 @@ mod tests {
         assert!(is_this_device("127.0.0.1") && is_this_device("127.0.0.1:9130"));
         assert!(is_this_device("localhost") && is_this_device("[::1]:9130"));
         assert!(!is_this_device("192.168.1.50") && !is_this_device("192.168.1.50:9130"));
+    }
+
+    #[test]
+    fn a_link_is_shown_as_its_server_and_its_files_name() {
+        for (link, as_shown) in [
+            (
+                "https://h.example/a/b/My%20Game.pkg?token=1#x",
+                "https://h.example/.../My%20Game.pkg",
+            ),
+            ("http://h:8080/a.zip", "http://h:8080/a.zip"),
+            (
+                " https://me:pw@h.example/a.tar.gz ",
+                "https://h.example/a.tar.gz",
+            ),
+            (
+                "https://[fd00::1]:8443/d/x.pkg",
+                "https://[fd00::1]:8443/.../x.pkg",
+            ),
+            // A last part that is no file name is a key as likely as a name.
+            (
+                "https://h.example/d/0123456789abcdef",
+                "https://h.example/...",
+            ),
+            ("https://h.example/download?id=7", "https://h.example/..."),
+            ("https://h.example/.hidden", "https://h.example/..."),
+            ("https://h.example/", "https://h.example/"),
+            ("https://h.example?sig=1", "https://h.example/"),
+            ("not a link?x=1", "not a link"),
+        ] {
+            assert_eq!(shown(link), as_shown, "{link}");
+        }
+        assert_eq!(
+            server_of("https://me:pw@H.example:8443/a/b.pkg?x=1"),
+            "h.example"
+        );
+        assert_eq!(server_of("nothing"), "(no server)");
     }
 
     #[test]

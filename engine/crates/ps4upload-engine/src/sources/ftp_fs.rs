@@ -3144,7 +3144,7 @@ mod tests {
         // Read in part: its connection is kept for the rest.
         assert!(right(0, &old.read_at(0, 1 << 18).await.unwrap()));
 
-        pool.lost(&id).await;
+        pool.lost(&store, &id).await;
         let new = open("/new.bin").await.unwrap();
         assert!(right(0, &new.read_at(0, 1 << 18).await.unwrap()));
         assert_eq!(pool.connects(), 2);

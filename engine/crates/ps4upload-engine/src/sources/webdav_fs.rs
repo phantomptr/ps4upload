@@ -190,7 +190,16 @@ impl WebdavFs {
             }
         }
         match fs.propfind(&start, 0).await {
-            Ok(_) => Ok(fs),
+            Ok(_) => {
+                ps4upload_core::clog!(
+                    Info,
+                    "sources",
+                    "remote webdav: signed in to {} ({scheme}, {})",
+                    fs.host,
+                    fs.auth.name()
+                );
+                Ok(fs)
+            }
             // A certificate no authority vouches for, as a NAS's usually is: offer it for
             // acceptance. The usual trust is untouched when the server has a proper one.
             Err(RemoteError::Io(m)) if https && !unverified && is_certificate_error(&m) => {
@@ -482,6 +491,14 @@ fn on_same_server(base: &str, to: &str) -> Option<String> {
     (ours == theirs && path.starts_with('/')).then(|| format!("{base}{path}"))
 }
 
+/// The server a redirect's address names, for a text: the rest of it can hold a sign-in.
+fn server_named(to: &str) -> String {
+    scheme_and_host(to.trim()).map_or_else(
+        || "an address that can't be read".to_string(),
+        |(scheme, host)| format!("{scheme}://{host}"),
+    )
+}
+
 /// Sends `make(url)`, and once more to where a redirect points when that is on the same
 /// server. ureq's own redirects drop the Authorization header, and Apache (behind many NAS
 /// WebDAV shares) redirects a folder's URL without its trailing slash to the one with it.
@@ -507,7 +524,8 @@ fn run_dav<B: ureq::AsSendBody>(
         .unwrap_or("");
     let Some(next) = on_same_server(base, to) else {
         return Err(RemoteError::Io(format!(
-            "{host} redirected to another server ({to})"
+            "{host} redirected to another server ({})",
+            server_named(to)
         )));
     };
     agent.run(make(&next)?).map_err(|e| map_err(host, e))
@@ -859,11 +877,12 @@ impl RemoteFile for WebdavFile {
                     .flatten()
                     .ok_or_else(|| {
                         RemoteError::Io(format!(
-                            "{} sent this read to an address that is not followed ({to}): one on \
+                            "{} sent this read to an address that is not followed ({}): one on \
                              this computer or its own network, a step down from https, or too \
                              many in a row. Use the address the files are really served from \
                              for this source",
-                            inner.host
+                            inner.host,
+                            server_named(&to)
                         ))
                     })?;
                 // The sign-in goes only to the address the user saved (same scheme and port).
@@ -1618,7 +1637,7 @@ mod tests {
                 let resp = if line.starts_with("get /d/same") {
                     "HTTP/1.1 302 Found\r\nLocation: /d/data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
                 } else if line.starts_with("get /d/other") {
-                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:{port}/d/data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:{port}/d/data?sig=REDIRKEY7\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
                 } else if line.starts_with("get /d/loop") {
                     "HTTP/1.1 302 Found\r\nLocation: /d/loop\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
                 } else if line.starts_with("get /d/data") && text.contains("authorization: basic") {
@@ -1657,6 +1676,7 @@ mod tests {
             said.contains("localhost") && said.contains("not followed"),
             "{said}"
         );
+        assert!(!said.contains("REDIRKEY7"), "a key in the address: {said}");
         let after = asked.lock().unwrap().clone();
         assert_eq!(after.len(), before + 1, "{after:?}");
         assert!(

@@ -164,6 +164,15 @@ pub(super) enum Auth {
 }
 
 impl Auth {
+    /// How requests are signed, for the log.
+    pub(super) fn name(&self) -> &'static str {
+        match self {
+            Self::None => "no sign-in",
+            Self::Basic(_) => "Basic",
+            Self::Digest { .. } => "Digest",
+        }
+    }
+
     pub(super) fn basic(user: &str, password: &str) -> Self {
         Self::Basic(format!(
             "Basic {}",

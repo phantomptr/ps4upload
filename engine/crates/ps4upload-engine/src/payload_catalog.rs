@@ -542,12 +542,18 @@ fn shown(url: &str) -> &str {
     url.split(['?', '#']).next().unwrap_or(url)
 }
 
-/// A failed request in words that never carry a link: the two errors that quote one (a redirect
-/// to a malformed or plain-http address, which may be a signed one) are named only.
-fn request_error(e: &ureq::Error) -> String {
+/// A failed request in words that never carry a link: the errors that quote one (a redirect to a
+/// malformed or plain-http address, which may be a signed one) are named only.
+pub(crate) fn request_error(e: &ureq::Error) -> String {
     match e {
         ureq::Error::BadUri(_) => "bad address".into(),
         ureq::Error::RequireHttpsOnly(_) => "not an https address".into(),
+        // What is wrong with the answer, without what it quotes of it after `: ` (a redirect's
+        // address, a header).
+        ureq::Error::Protocol(p) => {
+            let said = p.to_string();
+            said.split(": ").next().unwrap_or_default().to_string()
+        }
         e => e.to_string(),
     }
 }
