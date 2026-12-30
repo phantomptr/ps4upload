@@ -302,6 +302,24 @@ static void test_format(const char *file) {
 
 static char g_file[512];
 
+/* A queue file that cannot be read is kept beside, not written over by the next change. */
+static void test_unreadable_file(void) {
+    char bad[600], got[32] = "", err[64];
+    FILE *f = fopen(g_file, "w");
+    uint32_t id;
+    snprintf(bad, sizeof bad, "%s.bad", g_file);
+    CHECK(f && fputs("{\"items\": broken", f) >= 0 && fclose(f) == 0);
+    mq_test_reset();
+    mq_pause(1);
+    id = mq_add("/data/pkg/a.pkg", "", 0, err, sizeof err);
+    CHECK(id && mq_act(id, "remove") == 0);
+    f = fopen(bad, "r");
+    CHECK(f && fgets(got, sizeof got, f) && !strcmp(got, "{\"items\": broken"));
+    if (f) fclose(f);
+    CHECK(unlink(bad) == 0);
+    mq_pause(0);
+}
+
 static void test_add_and_order(void) {
     char err[64];
     uint32_t a, b, c;
@@ -569,6 +587,7 @@ int main(int argc, char **argv) {
     unlink(g_file);
     mq_test_file(g_file);
     test_format(g_file);
+    test_unreadable_file();
     test_add_and_order();
     test_runs();
     unlink(g_file);

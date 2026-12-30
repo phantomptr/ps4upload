@@ -638,6 +638,27 @@ static const char *j_ws(const char *p) {
     return p;
 }
 
+/* Past one value of any kind (NUL-terminated text), or NULL. */
+static const char *j_skip(const char *p) {
+    int depth = 0, quoted = 0;
+    const char *from = p;
+    for (; *p; p++) {
+        if (quoted) {
+            if (*p == '\\' && p[1]) p++;
+            else if (*p == '"') quoted = 0;
+        } else if (*p == '"') {
+            quoted = 1;
+        } else if (*p == '{' || *p == '[') {
+            depth++;
+        } else if (depth && (*p == '}' || *p == ']')) {
+            depth--;
+        } else if (!depth && (*p == ',' || *p == '}' || *p == ']')) {
+            return p > from ? p : NULL;
+        }
+    }
+    return NULL;
+}
+
 /* One line of the file (NUL-terminated): 0 and the share, or -1 (dropped). */
 static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
     const char *p = j_ws(line);
@@ -673,12 +694,10 @@ static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
             else if (!strcmp(k, "domain")) dst = r->s.domain, cap = sizeof r->s.domain;
             else if (!strcmp(k, "start")) dst = r->s.start, cap = sizeof r->s.start;
             else if (!strcmp(k, "secret")) dst = secret, cap = sizeof secret;
-            if (*p++ != '"') return -1;
             if (dst) {
-                if (j_str(&p, dst, cap) != 0) return -1;
-            } else {
-                char skip[LINE_MAX_BYTES];
-                if (j_str(&p, skip, sizeof skip) != 0) return -1;
+                if (*p++ != '"' || j_str(&p, dst, cap) != 0) return -1;
+            } else if (!(p = j_skip(p))) { /* a field a newer helper wrote: its share is kept */
+                return -1;
             }
         }
         p = j_ws(p);

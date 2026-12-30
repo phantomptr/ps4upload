@@ -206,6 +206,12 @@ static void load_locked(void) {
     close(fd);
     buf[n] = 0;
     if (n <= 0 || mq_parse(buf, (size_t)n, g_q, MQ_MAX, &g_n, &g_paused, &g_next) != 0) {
+        if (n > 0) { /* kept beside: the next change writes a new one in its place */
+            char bad[540];
+            snprintf(bad, sizeof bad, "%s.bad", g_file);
+            fprintf(stderr, "[minion] the install queue could not be read: %s %s\n",
+                    rename(g_file, bad) == 0 ? "it is kept as" : "it could not be moved to", bad);
+        }
         g_n = 0;
         g_paused = 0;
         g_next = 1;

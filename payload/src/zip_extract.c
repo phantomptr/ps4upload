@@ -16,6 +16,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "inflate.h"
+#include "json_lite.h"
 #include "path_policy.h"
 #include "zip_index.h"
 
@@ -280,8 +281,10 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         clock_gettime(CLOCK_REALTIME, &ts);
         x->part_tag = ((uint64_t)ts.tv_sec << 30) ^ (uint64_t)ts.tv_nsec ^ ((uint64_t)getpid() << 48) ^ (uint64_t)(uintptr_t)x;
     }
-    if (apps_json_str((const char *)args, n, "path", zpath, sizeof zpath) != 0 ||
-        apps_json_str((const char *)args, n, "dest", x->dest, sizeof x->dest) != 0) {
+    (void)json_lite_bool;
+    /* (a name may have a quote or a backslash in it) */
+    if (json_lite_str((const char *)args, n, "path", zpath, sizeof zpath) != 1 ||
+        json_lite_str((const char *)args, n, "dest", x->dest, sizeof x->dest) != 1) {
         ava1_op_message(c, "zip_bad_request");
         rc = AVA1_ERR_PROTOCOL;
         goto out;

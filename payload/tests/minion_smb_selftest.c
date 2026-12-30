@@ -127,6 +127,24 @@ static void test_shares(void) {
     snprintf(path, sizeof path, "%s/shares.key", g_dir);
     CHECK(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600);
 
+    /* a field this helper does not know, of any kind, does not cost the share */
+    {
+        static const char *const extra[] = { "\"x\":\"a}b\",", "\"x\":true,", "\"x\":-1.5e3,", "\"x\":{\"a\":[1,\"}\"],\"b\":null},", "\"x\":[],",
+                                             "\"x\":\"q\\\"}\"," };
+        size_t k;
+        FILE *f;
+        char *at = strstr(text, "{\"id\"");
+        snprintf(path, sizeof path, "%s/shares.json", g_dir);
+        CHECK(at != NULL);
+        for (k = 0; at && k < sizeof extra / sizeof extra[0]; k++) {
+            f = fopen(path, "w");
+            CHECK(f && fprintf(f, "%.*s%s%s", (int)(at + 1 - text), text, extra[k], at + 1) > 0 && fclose(f) == 0);
+            CHECK(msmb_share_get(first, &got) == 0 && !strcmp(got.host, "192.168.1.20") && got.has_password);
+        }
+        f = fopen(path, "w");
+        CHECK(f && fputs(text, f) >= 0 && fclose(f) == 0);
+    }
+
     /* an edit without a password keeps it; "" clears it */
     got = list[0];
     snprintf(got.name, sizeof got.name, "Renamed");

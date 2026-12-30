@@ -55,6 +55,7 @@ static pthread_mutex_t g_life = PTHREAD_MUTEX_INITIALIZER; /* start / stop / app
 static conn_t g_pending[PENDING_MAX];
 static int g_npending;
 static worker_t g_workers[MINION_WORKERS];
+static unsigned g_gen; /* under g_mu: which start the workers are of */
 static pthread_t g_accept;
 static int g_started;
 static int g_stop;  /* __atomic */
@@ -201,7 +202,7 @@ int minion_send_all(int fd, const void *buf, size_t n) {
             if (pf.revents & (POLLERR | POLLHUP | POLLNVAL)) return 0;
             continue;
         }
-        k = send(fd, p, n, 0);
+        k = send(fd, p, n, MSG_NOSIGNAL); /* (another payload may share this process) */
         if (k < 0) {
             if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
             return 0;
@@ -313,6 +314,10 @@ out:
 
 static void *worker_main(void *arg) {
     worker_t *w = arg;
+    unsigned gen;
+    pthread_mutex_lock(&g_mu);
+    gen = g_gen;
+    pthread_mutex_unlock(&g_mu);
     for (;;) {
         conn_t c;
         pthread_mutex_lock(&g_mu);
@@ -332,6 +337,12 @@ static void *worker_main(void *arg) {
         (void)shutdown(c.fd, SHUT_WR);
         close(c.fd);
         pthread_mutex_lock(&g_mu);
+        if (gen != g_gen) {
+            /* Too busy at a stop to be waited for, and Minion was started again since: its place is
+             * another thread's now. */
+            pthread_mutex_unlock(&g_mu);
+            return NULL;
+        }
         w->fd = -1;
         w->peer = 0;
         pthread_mutex_unlock(&g_mu);
@@ -494,7 +505,10 @@ static int start_locked(void) {
     if (g_started) return 0;
     __atomic_store_n(&g_stop, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_accept_done, 0, __ATOMIC_RELEASE);
+    pthread_mutex_lock(&g_mu);
+    g_gen++;
     g_npending = 0;
+    pthread_mutex_unlock(&g_mu);
     if (pthread_attr_init(&attr) != 0) return -1;
     (void)pthread_attr_setstacksize(&attr, 512 * 1024);
     for (i = 0; i < MINION_WORKERS; i++) {

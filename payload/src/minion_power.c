@@ -628,11 +628,9 @@ static void fan_set(mpg_t *pg) {
         const char *vars[] = { "c", cs, NULL };
         snprintf(cs, sizeof cs, "%d", c);
         mb_init(&t);
-        if (reset)
-            mp_tf(&t, pg, "fan_reset_done", "Back to {c} \xc2\xb0" "C, and nothing is saved any more.", vars);
-        else
-            mp_tf(&t, pg, "minion_fan_applied",
-                  "The fan now speeds up at {c} \xc2\xb0" "C, until the PS4 is turned off or restarts.", vars);
+        /* (Also after a reset: a value the app saved for this PS4 is the app's, and may come back.) */
+        mp_tf(&t, pg, "minion_fan_applied",
+              "The fan now speeds up at {c} \xc2\xb0" "C, until the PS4 is turned off or restarts.", vars);
         mp_result(pg, NAV_POWER, "ok", mb_str(&t), "/power");
         mb_free(&t);
         return;

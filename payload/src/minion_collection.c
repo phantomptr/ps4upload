@@ -680,7 +680,7 @@ static void coll_add_page(mpg_t *pg) {
 
 /* A folder to pick from: its folders, "Add this folder", up. */
 static void coll_pick(mpg_t *pg) {
-    char src[MPK_SRC_CAP], id[9], rel[MPK_SRC_CAP], err[64], label[MPK_SRC_CAP + 200];
+    char src[MPK_SRC_CAP], id[9], rel[MPK_SRC_CAP], err[64] = "no_memory", label[MPK_SRC_CAP + 200];
     mi_entry_t *e = NULL;
     int n = -1, i, more = 0, shown = 0, root = 0;
     mb_t b, h;
