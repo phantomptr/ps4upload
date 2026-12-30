@@ -83,6 +83,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   nothing_to_restore: "err_nothing_to_restore",
   no_room: "err_no_space",
   no_room_here: "err_no_space_here",
+  read_only_here: "err_read_only_here",
   source: "err_source",
   // An upload read straight from a network source.
   source_server: "err_source_server",
@@ -142,6 +143,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // Install from a link
   link_unreachable: "err_link_unreachable",
   link_refused: "err_link_refused",
+  link_no_pieces: "err_link_no_pieces",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
   // GitHub's limit on requests from one network: the engine's words say for how long.

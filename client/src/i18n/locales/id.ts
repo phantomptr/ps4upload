@@ -417,6 +417,7 @@ const id: Translations = {
   err_nothing_to_restore: "Belum ada yang bisa dipulihkan.",
   err_no_space: "Ruang kosong di PS4 sudah habis. Kosongkan sebagian, lalu coba lagi.",
   err_no_space_here: "Ruang kosong di komputer ini tidak cukup untuk salinan. Kosongkan sebagian, lalu coba lagi.",
+  err_read_only_here: "Folder di komputer ini tidak bisa ditulisi. Pilih folder lain, atau periksa izinnya.",
   err_download_short: "Unduhan berakhir sebelum seluruh file tersimpan, jadi tidak ada yang disimpan. Periksa ruang kosong di perangkat ini, lalu coba lagi.",
   err_file_keeps_changing: "File ini terus berubah di PS4, jadi salinan utuhnya tidak bisa dibuat. Tutup yang menulis ke file itu, lalu coba lagi.",
   err_source: "Tidak bisa membaca file di komputer ini. Pastikan file masih ada, lalu coba lagi.",
@@ -1797,6 +1798,7 @@ const id: Translations = {
   activity_kind_install_link: "Instal dari tautan",
   err_link_unreachable: "Tautan tidak bisa dijangkau dari komputer ini. Periksa alamat dan koneksi internet.",
   err_link_refused: "Server tautan tidak memberikan file ini. Tautan mungkin sudah kedaluwarsa atau perlu masuk: buka di browser web untuk memeriksanya, lalu coba tautan baru.",
+  err_link_no_pieces: "Server tautan ini tidak bisa mengirim file per bagian, jadi file tidak bisa langsung ke PS4. Unduh dulu file ke komputer ini, lalu tambahkan.",
   // Cheat repositories
   cheat_repo_title: "Cari cheat online",
   cheat_repo_intro: "File cheat dari repositori komunitas, untuk game di PS4 Anda. Setiap file cheat dibuat untuk satu versi game: yang cocok dengan versi Anda ditandai.",

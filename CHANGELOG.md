@@ -35,6 +35,12 @@ What's new in PS4Upload, written for humans.
   An upload that changed while it was sent says so in the queue.
 - **Automations:** "Rest mode" waits until the whole queue is done, and only says "resting" when the PS4 really
   went quiet. A package whose install has an unknown end is not installed a second time.
+- **Servers and links, security:** a server you added, a payload's download page or a link can no longer send the
+  app to addresses inside your home or to this computer. A password typed into the Server field is moved to its own
+  protected field. Keys in download links no longer show up in logs or bug reports.
+- **Servers and links:** errors now say what really failed, with a hint that fits. Testing a server you edit accepts
+  the key you already trusted, and slow payload downloads can finish. A payload source that keeps its files at a
+  different home address is refused now; add it with that address.
 - **Helper on the PS4, security:** the pairing code is shown on the TV only and can no longer be read from the
   notification list. Saved network share passwords moved to a protected folder that file access can't reach. A
   download can't be redirected into your home network.

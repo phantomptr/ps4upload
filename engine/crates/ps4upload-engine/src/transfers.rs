@@ -1390,11 +1390,17 @@ impl Transfers {
         copy: Option<CopyFrom>,
         guard: Option<Guard>,
     ) {
+        let from = src.to_string_lossy();
         ps4upload_core::clog!(
             Info,
             "transfer",
             "{id} started: {} -> {dest}{}",
-            src.display(),
+            // (A link can hold a key: never written down whole.)
+            if crate::link::is_link(&from) {
+                crate::link::shown(&from)
+            } else {
+                from.to_string()
+            },
             if archive.is_some() {
                 " (extracting)"
             } else {

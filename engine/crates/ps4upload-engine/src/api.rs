@@ -713,7 +713,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
             Ok(Ok(_)) => {
                 return api_err(
                     StatusCode::BAD_REQUEST,
-                    "unsupported",
+                    "link_no_pieces",
                     "this link's server cannot send the file in pieces",
                 )
             }

@@ -417,6 +417,7 @@ const pl: Translations = {
   err_nothing_to_restore: "Na razie nie ma czego przywracać.",
   err_no_space: "Na PS4 skończyło się wolne miejsce. Zwolnij trochę i spróbuj ponownie.",
   err_no_space_here: "Na tym komputerze brakuje wolnego miejsca na kopię. Zwolnij trochę i spróbuj ponownie.",
+  err_read_only_here: "Nie można zapisywać w folderze na tym komputerze. Wybierz inny folder albo sprawdź jego uprawnienia.",
   err_download_short: "Pobieranie skończyło się, zanim zapisano cały plik, więc niczego nie zachowano. Sprawdź wolne miejsce na tym urządzeniu i spróbuj ponownie.",
   err_file_keeps_changing: "Ten plik ciągle zmienia się na PS4, więc nie udało się zrobić pełnej kopii. Zamknij to, co w nim zapisuje, i spróbuj ponownie.",
   err_source: "Nie udało się odczytać pliku na tym komputerze. Sprawdź, czy nadal tam jest, i spróbuj ponownie.",
@@ -1797,6 +1798,7 @@ const pl: Translations = {
   activity_kind_install_link: "Instalacja z linku",
   err_link_unreachable: "Ten komputer nie może połączyć się z linkiem. Sprawdź adres i połączenie z internetem.",
   err_link_refused: "Serwer linku nie wydał tego pliku. Link mógł wygasnąć albo wymaga logowania: otwórz go w przeglądarce, aby to sprawdzić, a potem spróbuj z nowym linkiem.",
+  err_link_no_pieces: "Serwer tego linku nie potrafi wysłać pliku w częściach, więc nie może on trafić prosto na PS4. Najpierw pobierz plik na ten komputer, a potem go dodaj.",
   // Cheat repositories
   cheat_repo_title: "Znajdź kody w internecie",
   cheat_repo_intro: "Pliki kodów z repozytoriów społeczności, dla gier na twojej PS4. Plik kodów jest przygotowany dla jednej wersji gry: te dla twojej wersji są oznaczone.",

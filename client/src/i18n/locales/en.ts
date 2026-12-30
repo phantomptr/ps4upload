@@ -419,6 +419,7 @@ const en: Translations = {
   err_nothing_to_restore: "There is nothing to restore yet.",
   err_no_space: "The PS4 is out of free space. Free some up, then try again.",
   err_no_space_here: "This computer doesn't have enough free space for the copy. Free some up, then try again.",
+  err_read_only_here: "The folder on this computer can't be written to. Choose another folder, or check its permissions.",
   err_download_short: "The download ended before the whole file was saved, so nothing was kept. Check the free space on this device, then try again.",
   err_file_keeps_changing: "This file keeps changing on the PS4, so no whole copy of it could be made. Close what writes to it, then try again.",
   err_source: "Couldn't read the file on this computer. Check that it is still there, then try again.",
@@ -1732,6 +1733,7 @@ const en: Translations = {
   activity_kind_install_link: "Install from a link",
   err_link_unreachable: "The link can't be reached from this computer. Check the address and the internet connection.",
   err_link_refused: "The link's server did not give this file. The link may have run out or need a sign-in: open it in a web browser to check, then try a new link.",
+  err_link_no_pieces: "This link's server can't send the file in pieces, so it can't go straight to the PS4. Download the file to this computer first, then add it.",
   // Cheat repositories
   cheat_repo_title: "Find cheats online",
   cheat_repo_intro: "Cheat files from the community repositories, for the games on your PS4. A cheat file is made for one game version: the ones for the version you have are marked.",

@@ -424,7 +424,7 @@ async fn fetch_file(fs: &dyn RemoteFs, from: &str, to: &Path) -> Result<u64, Rem
         out.write_all(&b).await.map_err(here)?;
         at += b.len() as u64;
     }
-    crate::saves::on_disk(&out).await.map_err(here)?;
+    crate::saves::finish(&mut out).await.map_err(here)?;
     Ok(size)
 }
 

@@ -417,6 +417,7 @@ const zhCN: Translations = {
   err_nothing_to_restore: "目前还没有可以恢复的内容。",
   err_no_space: "PS4 的可用空间已满。请腾出一些空间后重试。",
   err_no_space_here: "这台电脑没有足够的可用空间来复制。请腾出一些空间后重试。",
+  err_read_only_here: "无法写入这台电脑上的文件夹。请选择其他文件夹，或检查它的权限。",
   err_download_short: "下载在整个文件保存完之前就结束了，因此没有保留任何内容。请检查这台设备的可用空间，然后重试。",
   err_file_keeps_changing: "这个文件在 PS4 上不断变化，因此无法得到完整的副本。请关闭正在写入它的程序，然后重试。",
   err_source: "无法读取这台电脑上的文件。请确认文件还在，然后重试。",
@@ -1797,6 +1798,7 @@ const zhCN: Translations = {
   activity_kind_install_link: "通过链接安装",
   err_link_unreachable: "这台电脑无法访问该链接。请检查地址和网络连接。",
   err_link_refused: "链接的服务器没有提供这个文件。链接可能已过期或需要登录：请在网页浏览器中打开它确认，然后换一个新链接再试。",
+  err_link_no_pieces: "这个链接的服务器不能分段发送文件，因此无法直接传到 PS4。请先把文件下载到这台电脑，再添加它。",
   // Cheat repositories
   cheat_repo_title: "在线查找金手指",
   cheat_repo_intro: "来自社区仓库的金手指文件，适用于你 PS4 上的游戏。每个金手指文件只适用于游戏的一个版本：适合你的版本的文件会有标记。",

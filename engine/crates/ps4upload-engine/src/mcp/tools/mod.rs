@@ -580,7 +580,7 @@ fn hint_for(reply: &ApiReply, reason: Option<&str>, said: &str) -> Option<&'stat
         );
     }
     match reply.status.as_u16() {
-        404 if reply.body.is_empty() => {
+        404 if reply.body.is_empty() || reason == Some("no_route") => {
             Some("There is no such route: api_catalog and ps4upload://catalog list them all.")
         }
         405 => {

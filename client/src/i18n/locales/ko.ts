@@ -417,6 +417,7 @@ const ko: Translations = {
   err_nothing_to_restore: "아직 복원할 것이 없습니다.",
   err_no_space: "PS4의 여유 공간이 없습니다. 공간을 확보한 다음 다시 시도하세요.",
   err_no_space_here: "이 컴퓨터에 복사할 만큼 여유 공간이 없습니다. 공간을 확보한 다음 다시 시도하세요.",
+  err_read_only_here: "이 컴퓨터의 폴더에 쓸 수 없습니다. 다른 폴더를 선택하거나 권한을 확인하세요.",
   err_download_short: "파일이 모두 저장되기 전에 다운로드가 끝나서 아무것도 남기지 않았습니다. 이 기기의 여유 공간을 확인한 다음 다시 시도하세요.",
   err_file_keeps_changing: "이 파일은 PS4에서 계속 바뀌고 있어 온전한 사본을 만들 수 없었습니다. 파일에 쓰고 있는 것을 닫은 다음 다시 시도하세요.",
   err_source: "이 컴퓨터의 파일을 읽을 수 없습니다. 파일이 아직 있는지 확인한 다음 다시 시도하세요.",
@@ -1797,6 +1798,7 @@ const ko: Translations = {
   activity_kind_install_link: "링크로 설치",
   err_link_unreachable: "이 컴퓨터에서 링크에 접속할 수 없습니다. 주소와 인터넷 연결을 확인하세요.",
   err_link_refused: "링크의 서버가 이 파일을 내주지 않았습니다. 링크가 만료되었거나 로그인이 필요할 수 있습니다. 웹 브라우저에서 열어 확인한 다음 새 링크로 시도하세요.",
+  err_link_no_pieces: "이 링크의 서버는 파일을 나누어 보낼 수 없어 PS4로 바로 보낼 수 없습니다. 먼저 이 컴퓨터에 파일을 내려받은 다음 추가하세요.",
   // Cheat repositories
   cheat_repo_title: "온라인에서 치트 찾기",
   cheat_repo_intro: "커뮤니티 저장소의 치트 파일을 PS4에 있는 게임별로 보여 줍니다. 치트 파일은 게임의 한 버전용으로 만들어집니다. 사용 중인 버전용 파일에는 표시가 있습니다.",

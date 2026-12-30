@@ -417,6 +417,7 @@ const ptBR: Translations = {
   err_nothing_to_restore: "Ainda não há nada para restaurar.",
   err_no_space: "O PS4 está sem espaço livre. Libere um pouco e tente de novo.",
   err_no_space_here: "Este computador não tem espaço livre suficiente para a cópia. Libere um pouco e tente de novo.",
+  err_read_only_here: "Não é possível gravar na pasta deste computador. Escolha outra pasta ou verifique as permissões dela.",
   err_download_short: "O download terminou antes de o arquivo inteiro ser salvo, então nada foi mantido. Confira o espaço livre neste dispositivo e tente de novo.",
   err_file_keeps_changing: "Este arquivo muda o tempo todo no PS4, então não foi possível fazer uma cópia completa. Feche o que grava nele e tente de novo.",
   err_source: "Não foi possível ler o arquivo neste computador. Confira se ele ainda está lá e tente de novo.",
@@ -1797,6 +1798,7 @@ const ptBR: Translations = {
   activity_kind_install_link: "Instalar por um link",
   err_link_unreachable: "Não foi possível acessar o link a partir deste computador. Confira o endereço e a conexão com a internet.",
   err_link_refused: "O servidor do link não entregou este arquivo. O link pode ter expirado ou exigir login: abra-o em um navegador para conferir e depois tente um link novo.",
+  err_link_no_pieces: "O servidor deste link não consegue enviar o arquivo em partes, então ele não pode ir direto para o PS4. Baixe primeiro o arquivo neste computador e depois adicione-o.",
   // Cheat repositories
   cheat_repo_title: "Encontrar cheats online",
   cheat_repo_intro: "Arquivos de cheat dos repositórios da comunidade, para os jogos do seu PS4. Cada arquivo de cheat é feito para uma versão do jogo: os da sua versão estão marcados.",

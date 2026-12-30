@@ -417,6 +417,7 @@ const vi: Translations = {
   err_nothing_to_restore: "Chưa có gì để khôi phục.",
   err_no_space: "PS4 đã hết dung lượng trống. Hãy giải phóng bớt rồi thử lại.",
   err_no_space_here: "Máy tính này không đủ dung lượng trống để sao chép. Hãy giải phóng bớt rồi thử lại.",
+  err_read_only_here: "Không thể ghi vào thư mục trên máy tính này. Hãy chọn thư mục khác hoặc kiểm tra quyền của nó.",
   err_download_short: "Quá trình tải xuống kết thúc trước khi lưu xong toàn bộ tệp, nên không giữ lại gì. Hãy kiểm tra dung lượng trống trên thiết bị này rồi thử lại.",
   err_file_keeps_changing: "Tệp này liên tục thay đổi trên PS4 nên không thể tạo bản sao đầy đủ. Hãy đóng thứ đang ghi vào tệp rồi thử lại.",
   err_source: "Không đọc được tệp trên máy tính này. Hãy kiểm tra tệp vẫn còn đó rồi thử lại.",
@@ -1797,6 +1798,7 @@ const vi: Translations = {
   activity_kind_install_link: "Cài từ liên kết",
   err_link_unreachable: "Máy tính này không truy cập được liên kết. Hãy kiểm tra địa chỉ và kết nối internet.",
   err_link_refused: "Máy chủ của liên kết không đưa tệp này. Liên kết có thể đã hết hạn hoặc cần đăng nhập: hãy mở nó trong trình duyệt web để kiểm tra, rồi thử một liên kết mới.",
+  err_link_no_pieces: "Máy chủ của liên kết này không thể gửi tệp theo từng phần nên tệp không thể đi thẳng đến PS4. Hãy tải tệp về máy tính này trước rồi thêm vào.",
   // Cheat repositories
   cheat_repo_title: "Tìm cheat trực tuyến",
   cheat_repo_intro: "Tệp cheat từ các kho của cộng đồng, cho các trò chơi trên PS4 của bạn. Mỗi tệp cheat chỉ dành cho một phiên bản trò chơi: những tệp hợp với phiên bản của bạn được đánh dấu.",

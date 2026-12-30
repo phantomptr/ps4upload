@@ -417,6 +417,7 @@ const tr: Translations = {
   err_nothing_to_restore: "Henüz geri yüklenecek bir şey yok.",
   err_no_space: "PS4'te boş alan kalmadı. Biraz yer açın, sonra yeniden deneyin.",
   err_no_space_here: "Bu bilgisayarda kopya için yeterli boş alan yok. Biraz yer açın, sonra yeniden deneyin.",
+  err_read_only_here: "Bu bilgisayardaki klasöre yazılamıyor. Başka bir klasör seçin ya da izinlerini denetleyin.",
   err_download_short: "İndirme, dosyanın tamamı kaydedilmeden bitti; bu yüzden hiçbir şey saklanmadı. Bu cihazdaki boş alanı kontrol edin, sonra yeniden deneyin.",
   err_file_keeps_changing: "Bu dosya PS4'te sürekli değişiyor, bu yüzden tam bir kopyası alınamadı. Dosyaya yazan şeyi kapatıp yeniden deneyin.",
   err_source: "Bu bilgisayardaki dosya okunamadı. Hâlâ orada olduğunu kontrol edin, sonra yeniden deneyin.",
@@ -1797,6 +1798,7 @@ const tr: Translations = {
   activity_kind_install_link: "Bağlantıdan kur",
   err_link_unreachable: "Bu bilgisayardan bağlantıya ulaşılamıyor. Adresi ve internet bağlantısını kontrol edin.",
   err_link_refused: "Bağlantının sunucusu bu dosyayı vermedi. Bağlantının süresi dolmuş veya oturum açmak gerekiyor olabilir: kontrol etmek için bir web tarayıcısında açın, ardından yeni bir bağlantı deneyin.",
+  err_link_no_pieces: "Bu bağlantının sunucusu dosyayı parça parça gönderemiyor, bu yüzden dosya doğrudan PS4'e gidemez. Önce dosyayı bu bilgisayara indirin, sonra ekleyin.",
   // Cheat repositories
   cheat_repo_title: "Hileleri internette bul",
   cheat_repo_intro: "Topluluk depolarından, PS4'ünüzdeki oyunlar için hile dosyaları. Bir hile dosyası oyunun tek bir sürümü için yapılır: sizin sürümünüze uygun olanlar işaretlidir.",

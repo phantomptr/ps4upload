@@ -417,6 +417,7 @@ const fr: Translations = {
   err_nothing_to_restore: "Il n'y a encore rien à restaurer.",
   err_no_space: "La PS4 n'a plus d'espace libre. Libérez-en un peu, puis réessayez.",
   err_no_space_here: "Cet ordinateur n'a pas assez d'espace libre pour la copie. Libérez-en un peu, puis réessayez.",
+  err_read_only_here: "Impossible d'écrire dans le dossier de cet ordinateur. Choisissez un autre dossier ou vérifiez ses autorisations.",
   err_download_short: "Le téléchargement s'est arrêté avant que le fichier entier soit enregistré, donc rien n'a été gardé. Vérifiez l'espace libre sur cet appareil, puis réessayez.",
   err_file_keeps_changing: "Ce fichier change sans cesse sur la PS4 : impossible d'en faire une copie complète. Fermez ce qui y écrit, puis réessayez.",
   err_source: "Impossible de lire le fichier sur cet ordinateur. Vérifiez qu'il est toujours là, puis réessayez.",
@@ -1797,6 +1798,7 @@ const fr: Translations = {
   activity_kind_install_link: "Installer depuis un lien",
   err_link_unreachable: "Le lien est inaccessible depuis cet ordinateur. Vérifiez l'adresse et la connexion Internet.",
   err_link_refused: "Le serveur du lien n'a pas donné ce fichier. Le lien a peut-être expiré ou demande une connexion : ouvrez-le dans un navigateur web pour vérifier, puis essayez un nouveau lien.",
+  err_link_no_pieces: "Le serveur de ce lien ne peut pas envoyer le fichier par morceaux : il ne peut donc pas aller directement sur la PS4. Téléchargez d'abord le fichier sur cet ordinateur, puis ajoutez-le.",
   // Cheat repositories
   cheat_repo_title: "Trouver des codes de triche en ligne",
   cheat_repo_intro: "Des fichiers de triche issus des dépôts de la communauté, pour les jeux de votre PS4. Un fichier de triche est fait pour une seule version du jeu : ceux pour votre version sont signalés.",

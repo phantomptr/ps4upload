@@ -417,6 +417,7 @@ const hu: Translations = {
   err_nothing_to_restore: "Még nincs mit visszaállítani.",
   err_no_space: "Elfogyott a szabad hely a PS4-en. Szabadíts fel valamennyit, aztán próbáld újra.",
   err_no_space_here: "Ezen a számítógépen nincs elég szabad hely a másoláshoz. Szabadíts fel valamennyit, aztán próbáld újra.",
+  err_read_only_here: "Nem lehet írni a számítógép mappájába. Válassz másik mappát, vagy ellenőrizd a jogosultságait.",
   err_download_short: "A letöltés véget ért, mielőtt a teljes fájl mentése megtörtént volna, ezért semmi sem maradt meg. Nézd meg a szabad helyet ezen az eszközön, aztán próbáld újra.",
   err_file_keeps_changing: "Ez a fájl folyamatosan változik a PS4-en, ezért nem sikerült teljes másolatot készíteni róla. Zárd be, ami írja, majd próbáld újra.",
   err_source: "Nem sikerült olvasni a fájlt ezen a számítógépen. Ellenőrizd, hogy még megvan-e, aztán próbáld újra.",
@@ -1797,6 +1798,7 @@ const hu: Translations = {
   activity_kind_install_link: "Telepítés hivatkozásról",
   err_link_unreachable: "A hivatkozás nem érhető el erről a számítógépről. Ellenőrizd a címet és az internetkapcsolatot.",
   err_link_refused: "A hivatkozás kiszolgálója nem adta ki ezt a fájlt. Lehet, hogy a hivatkozás lejárt, vagy bejelentkezés kell hozzá: nyisd meg egy webböngészőben, hogy ellenőrizd, majd próbálkozz egy új hivatkozással.",
+  err_link_no_pieces: "A hivatkozás kiszolgálója nem tudja darabokban küldeni a fájlt, ezért az nem mehet közvetlenül a PS4-re. Előbb töltsd le a fájlt erre a számítógépre, majd add hozzá.",
   // Cheat repositories
   cheat_repo_title: "Csalások keresése az interneten",
   cheat_repo_intro: "Csalásfájlok a közösségi gyűjteményekből, a PS4-eden lévő játékokhoz. Egy csalásfájl egyetlen játékverzióhoz készül: a te verziódhoz valók meg vannak jelölve.",

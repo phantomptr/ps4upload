@@ -417,6 +417,7 @@ const zhTW: Translations = {
   err_nothing_to_restore: "目前還沒有可以還原的內容。",
   err_no_space: "PS4 的可用空間已滿。請釋出一些空間後再試一次。",
   err_no_space_here: "這台電腦沒有足夠的可用空間來複製。請釋出一些空間後再試一次。",
+  err_read_only_here: "無法寫入這台電腦上的資料夾。請選擇其他資料夾，或檢查它的權限。",
   err_download_short: "下載在整個檔案儲存完之前就結束了，因此沒有保留任何內容。請檢查這台裝置的可用空間，然後再試一次。",
   err_file_keeps_changing: "這個檔案在 PS4 上不斷變化，因此無法取得完整的副本。請關閉正在寫入它的程式，然後再試一次。",
   err_source: "無法讀取這台電腦上的檔案。請確認檔案還在，然後再試一次。",
@@ -1797,6 +1798,7 @@ const zhTW: Translations = {
   activity_kind_install_link: "透過連結安裝",
   err_link_unreachable: "這台電腦無法連到該連結。請檢查位址和網路連線。",
   err_link_refused: "連結的伺服器沒有提供這個檔案。連結可能已過期或需要登入：請在網頁瀏覽器中開啟它確認，然後換一個新連結再試。",
+  err_link_no_pieces: "這個連結的伺服器無法分段傳送檔案，因此無法直接傳到 PS4。請先把檔案下載到這台電腦，再加入它。",
   // Cheat repositories
   cheat_repo_title: "線上尋找金手指",
   cheat_repo_intro: "來自社群儲存庫的金手指檔，適用於你 PS4 上的遊戲。每個金手指檔只適用於遊戲的一個版本：適合你版本的檔案會有標記。",

@@ -417,6 +417,7 @@ const es: Translations = {
   err_nothing_to_restore: "Todavía no hay nada que restaurar.",
   err_no_space: "La PS4 no tiene espacio libre. Libera algo e inténtalo de nuevo.",
   err_no_space_here: "Este ordenador no tiene espacio libre suficiente para la copia. Libera algo e inténtalo de nuevo.",
+  err_read_only_here: "No se puede escribir en la carpeta de este ordenador. Elige otra carpeta o revisa sus permisos.",
   err_download_short: "La descarga terminó antes de guardar el archivo completo, así que no se conservó nada. Comprueba el espacio libre de este dispositivo e inténtalo de nuevo.",
   err_file_keeps_changing: "Este archivo cambia todo el tiempo en la PS4, así que no se pudo hacer una copia completa. Cierra lo que escribe en él e inténtalo de nuevo.",
   err_source: "No se pudo leer el archivo en este ordenador. Comprueba que sigue ahí e inténtalo de nuevo.",
@@ -1797,6 +1798,7 @@ const es: Translations = {
   activity_kind_install_link: "Instalar desde un enlace",
   err_link_unreachable: "No se puede acceder al enlace desde este ordenador. Revisa la dirección y la conexión a internet.",
   err_link_refused: "El servidor del enlace no entregó este archivo. Puede que el enlace haya caducado o necesite iniciar sesión: ábrelo en un navegador web para comprobarlo y prueba con un enlace nuevo.",
+  err_link_no_pieces: "El servidor de este enlace no puede enviar el archivo por partes, así que no puede ir directo a la PS4. Descarga primero el archivo en este ordenador y luego añádelo.",
   // Cheat repositories
   cheat_repo_title: "Buscar trucos en internet",
   cheat_repo_intro: "Archivos de trucos de los repositorios de la comunidad, para los juegos de tu PS4. Cada archivo de trucos es para una sola versión del juego: los de tu versión están marcados.",
