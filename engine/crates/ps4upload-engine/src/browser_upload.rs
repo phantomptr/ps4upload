@@ -9,7 +9,13 @@
 //!
 //! Uploads live in `<data>/uploads/<id>/`. Anything there older than a week is removed when the
 //! next upload starts. A request bigger than the free space is refused before the first byte; a
-//! browser that goes away mid-file leaves nothing behind.
+//! browser that goes away mid-file leaves nothing behind. `?total_bytes=` without a form comes
+//! before many files: it says whether all of them fit, and starts the upload they are added to. On
+//! its own, as an answer that comes while a browser is still sending a big file can get lost.
+//!
+//! Every name comes from the browser: none reaches out of the upload's folder ([`safe_name`],
+//! [`safe_relpath`]), a link in there is not followed ([`make_parents`]), and a file that is there
+//! already is not written over.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -32,6 +38,10 @@ pub struct StageQuery {
     upload_id: Option<String>,
     #[serde(default)]
     relpath: Option<String>,
+    /// Bytes of everything about to be sent: refused at once when that does not fit, not after
+    /// hours of copying. Without a file it only starts the upload.
+    #[serde(default)]
+    total_bytes: Option<u64>,
 }
 
 fn uploads_dir(st: &AppState) -> Option<PathBuf> {
@@ -52,12 +62,38 @@ fn new_id() -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
+/// Whether Windows makes something else of `name` than a file called that: a device (`NUL`,
+/// `con.txt`), another name (it drops dots and spaces at the end), or characters it has no names
+/// with. Elsewhere these are names like any other, and a game may use them.
+fn odd_on_windows(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("").trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let numbered = |p: &str| {
+        stem.strip_prefix(p).is_some_and(|n| {
+            let mut c = n.chars();
+            matches!(c.next(), Some('0'..='9' | '\u{b9}' | '\u{b2}' | '\u{b3}'))
+                && c.next().is_none()
+        })
+    };
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || numbered("COM")
+        || numbered("LPT")
+        || name.ends_with(['.', ' '])
+        || name.contains(['<', '>', ':', '"', '|', '?', '*', '/', '\\'])
+}
+
 /// The most bytes of a file's name kept.
 const NAME_BYTES: usize = 240;
 
 /// A file's own name, safe to be one path segment: separators, control characters and
 /// leading dots go; an empty result is `file`.
 pub fn safe_name(name: &str) -> String {
+    safe_name_on(name, cfg!(windows))
+}
+
+fn safe_name_on(name: &str, windows: bool) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let cleaned: String = base
         .chars()
@@ -66,6 +102,12 @@ pub fn safe_name(name: &str) -> String {
         .trim()
         .trim_start_matches('.')
         .to_string();
+    let cleaned = if windows && odd_on_windows(&cleaned) {
+        let kept = cleaned.replace(['<', '>', '"', '|', '?', '*'], "");
+        format!("_{}", kept.trim_end_matches(['.', ' ']))
+    } else {
+        cleaned
+    };
     if cleaned.is_empty() {
         "file".into()
     } else {
@@ -81,21 +123,57 @@ pub fn safe_name(name: &str) -> String {
     }
 }
 
-/// A path inside an upload: its names, each safe, or `None` for one that climbs out or names
-/// nothing.
+/// A path inside an upload: its names, each safe, or `None` for one that climbs out, names
+/// nothing, or has a name this computer would take for something else.
 pub fn safe_relpath(rel: &str) -> Option<Vec<String>> {
+    safe_relpath_on(rel, cfg!(windows))
+}
+
+fn safe_relpath_on(rel: &str, windows: bool) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for seg in rel.split(['/', '\\']) {
         if seg.is_empty() || seg == "." {
             continue;
         }
         let cleaned: String = seg.chars().filter(|c| !c.is_control()).collect();
-        if cleaned.is_empty() || cleaned.chars().all(|c| c == '.') || cleaned.contains(':') {
+        // Dots and spaces alone: Windows reads ".. " as "..".
+        if cleaned.chars().all(|c| c == '.' || c == ' ')
+            || cleaned.contains(':')
+            || (windows && odd_on_windows(&cleaned))
+        {
             return None;
         }
         out.push(cleaned);
     }
     (!out.is_empty()).then_some(out)
+}
+
+/// Makes the folders above the last of `segs` in the upload's folder `dir`, one by one, and gives
+/// the place of the last. A name on the way that is a link or a file is `AlreadyExists`; a `dir`
+/// that is gone is `NotFound`, and not made again.
+async fn make_parents(dir: &Path, segs: &[String]) -> std::io::Result<PathBuf> {
+    let (last, parents) = segs.split_last().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let mut at = dir.to_path_buf();
+    for seg in parents {
+        at.push(seg);
+        match tokio::fs::create_dir(&at).await {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if !is_real_dir(&at).await {
+                    return Err(e);
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(at.join(last))
+}
+
+/// A folder, not a link to one.
+async fn is_real_dir(p: &Path) -> bool {
+    tokio::fs::symlink_metadata(p)
+        .await
+        .is_ok_and(|m| m.is_dir())
 }
 
 /// Whether something unfinished still reads from the folder `dir`: a transfer that can go on or
@@ -158,12 +236,28 @@ fn bad(msg: &str) -> Response {
     api_err(StatusCode::BAD_REQUEST, "bad_request", msg)
 }
 
+/// Why a file could not be put at its place.
+fn place_err(e: &std::io::Error) -> Response {
+    if e.kind() == std::io::ErrorKind::AlreadyExists {
+        return api_err(
+            StatusCode::CONFLICT,
+            "name_clash",
+            "a file of that name is in this upload already",
+        );
+    }
+    api_err(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "internal",
+        format!("could not write the file: {e}"),
+    )
+}
+
 /// `POST /api/upload/stage`
 pub async fn stage(
     State(st): State<AppState>,
     Query(q): Query<StageQuery>,
     headers: HeaderMap,
-    mut form: Multipart,
+    form: Option<Multipart>,
 ) -> Response {
     let Some(base) = uploads_dir(&st) else {
         return api_err(
@@ -180,7 +274,7 @@ pub async fn stage(
     {
         Some(r) => match safe_relpath(r) {
             Some(segs) => Some(segs),
-            None => return bad("invalid relpath"),
+            None => return api_err(StatusCode::BAD_REQUEST, "bad_name", "invalid relpath"),
         },
         None => None,
     };
@@ -197,7 +291,7 @@ pub async fn stage(
                 return bad("invalid upload id");
             }
             let dir = base.join(existing);
-            if !tokio::fs::metadata(&dir).await.is_ok_and(|m| m.is_dir()) {
+            if !is_real_dir(&dir).await {
                 return api_err(StatusCode::NOT_FOUND, "not_found", "no such upload");
             }
             (existing.to_string(), dir, false)
@@ -208,35 +302,52 @@ pub async fn stage(
             (id, dir, true)
         }
     };
-    if let Err(e) = tokio::fs::create_dir_all(&dir).await {
-        return api_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "internal",
-            format!("could not make the upload folder: {e}"),
-        );
+    if fresh {
+        if let Err(e) = tokio::fs::create_dir_all(&dir).await {
+            return api_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("could not make the upload folder: {e}"),
+            );
+        }
     }
     // The size is known before the first byte: refuse now rather than half-way.
-    if let Some(want) = headers
+    let announced = headers
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.trim().parse::<u64>().ok())
-    {
+        .and_then(|v| v.trim().parse::<u64>().ok());
+    if let Some(want) = announced.max(q.total_bytes) {
         let room = dir.clone();
         let free = tokio::task::spawn_blocking(move || ps4upload_fpkg::space::free_bytes(&room))
             .await
             .ok()
             .flatten();
-        if free.is_some_and(|f| f < want) {
+        if let Some(free) = free.filter(|f| *f < want) {
             if fresh {
                 let _ = tokio::fs::remove_dir_all(&dir).await;
             }
-            return api_err(
+            return (
                 StatusCode::INSUFFICIENT_STORAGE,
-                "no_space",
-                "Not enough free space on the computer running the engine for this file.",
-            );
+                Json(serde_json::json!({
+                    "error": "Not enough free space on the computer running the engine.",
+                    "reason": "no_space",
+                    "need": want,
+                    "free": free,
+                })),
+            )
+                .into_response();
         }
     }
+    let Some(mut form) = form else {
+        if fresh && q.total_bytes.is_some() {
+            return Json(serde_json::json!({ "upload_id": id, "files": [], "root": null }))
+                .into_response();
+        }
+        if fresh {
+            let _ = tokio::fs::remove_dir_all(&dir).await;
+        }
+        return bad("no file in the upload");
+    };
     let mut guard = RemoveOnDrop(fresh.then(|| (dir.clone(), true)));
     let mut files = Vec::new();
     let mut root: Option<PathBuf> = None;
@@ -247,31 +358,21 @@ pub async fn stage(
             Err(e) => return bad(&format!("malformed upload: {e}")),
         };
         let name = safe_name(field.file_name().unwrap_or("file"));
-        let dest = match &rel {
+        let place = match &rel {
             Some(segs) => {
                 root = Some(dir.join(&segs[0]));
-                segs.iter().fold(dir.clone(), |p, s| p.join(s))
+                make_parents(&dir, segs).await
             }
-            None => dir.join(&name),
+            None => Ok(dir.join(&name)),
         };
-        if let Some(parent) = dest.parent() {
-            if let Err(e) = tokio::fs::create_dir_all(parent).await {
-                return api_err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "internal",
-                    format!("could not make a folder: {e}"),
-                );
-            }
-        }
-        let mut file = match tokio::fs::File::create(&dest).await {
+        let dest = match place {
+            Ok(p) => p,
+            Err(e) => return place_err(&e),
+        };
+        // Only a new file: not over one that is there, nor through a link.
+        let mut file = match tokio::fs::File::create_new(&dest).await {
             Ok(f) => f,
-            Err(e) => {
-                return api_err(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "internal",
-                    format!("could not write the file: {e}"),
-                )
-            }
+            Err(e) => return place_err(&e),
         };
         let mut part = RemoveOnDrop((!fresh).then(|| (dest.clone(), false)));
         loop {
@@ -323,7 +424,23 @@ pub async fn remove(State(st): State<AppState>, UrlPath(id): UrlPath<String>) ->
     if !valid_id(&id) {
         return bad("invalid upload id");
     }
-    let _ = tokio::fs::remove_dir_all(base.join(&id)).await;
+    // A file the browser just stopped sending may still be on its way out: look again shortly.
+    let dir = base.join(&id);
+    let mut tries = 0;
+    while let Err(e) = tokio::fs::remove_dir_all(&dir).await {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            break;
+        }
+        tries += 1;
+        if tries == 10 {
+            return api_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                format!("could not remove the upload: {e}"),
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
     Json(serde_json::json!({ "removed": id })).into_response()
 }
 
@@ -362,5 +479,52 @@ mod tests {
         assert!(safe_relpath("Game/../../x").is_none());
         assert!(safe_relpath("C:/x").is_none());
         assert!(safe_relpath("//").is_none());
+        for out in [
+            "..",
+            "Game/..",
+            "Game\\..\\..\\x",
+            ".. /x",
+            "Game/. ./x",
+            "\\\\?\\C:\\x",
+            "a/..\u{0}/x",
+        ] {
+            assert!(safe_relpath(out).is_none(), "{out}");
+        }
+        // An absolute path is one inside the upload.
+        assert_eq!(safe_relpath("/etc/passwd").unwrap(), vec!["etc", "passwd"]);
+        assert_eq!(safe_relpath("\\etc\\x").unwrap(), vec!["etc", "x"]);
+    }
+
+    #[test]
+    fn names_windows_takes_for_something_else_are_not_used_there() {
+        for odd in [
+            "NUL",
+            "con.txt",
+            "Aux",
+            "com1.bin",
+            "LPT9",
+            "COM\u{b9}",
+            "nul .txt",
+            "CONIN$",
+            "a.",
+            "a ",
+            "a?b",
+            "a|b",
+        ] {
+            assert!(
+                safe_relpath_on(&format!("Game/{odd}/x"), true).is_none(),
+                "{odd}"
+            );
+            assert!(
+                safe_relpath_on(&format!("Game/{odd}/x"), false).is_some(),
+                "{odd}"
+            );
+            assert!(!odd_on_windows(&safe_name_on(odd, true)), "{odd}");
+        }
+        for fine in ["console.bin", "COM10", "nullable", "aux1", "a.b", ".git"] {
+            assert!(safe_relpath_on(fine, true).is_some(), "{fine}");
+        }
+        assert_eq!(safe_name_on("NUL.pkg", true), "_NUL.pkg");
+        assert_eq!(safe_name_on("NUL.pkg", false), "NUL.pkg");
     }
 }

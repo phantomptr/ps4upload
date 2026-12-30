@@ -4619,6 +4619,48 @@ async fn the_network_check_reads_this_computers_link_and_the_reply_time() {
 
 mod console_tools;
 
+/// The start of a browser's form with none of it sent: a refusal that comes before the body is
+/// read is not lost to a reset over unread bytes.
+async fn post_form_start(a: SocketAddr, path: &str) -> (u16, serde_json::Value) {
+    let form = "Content-Type: multipart/form-data; boundary=X\r\n";
+    let (code, _, body) = raw_with(a, "POST", path, form, b"").await;
+    (
+        code,
+        serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null),
+    )
+}
+
+/// One file, as a browser's form sends it.
+async fn post_file(
+    a: SocketAddr,
+    path: &str,
+    name: &str,
+    content: &[u8],
+) -> (u16, serde_json::Value) {
+    let b = "XBOUNDARYX";
+    let mut body = format!(
+        "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(content);
+    body.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
+    let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
+    let head = format!(
+        "POST {path} HTTP/1.1\r\nHost: {a}\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary={b}\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    s.write_all(&body).await.unwrap();
+    let mut out = Vec::new();
+    s.read_to_end(&mut out).await.unwrap();
+    let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let code = String::from_utf8_lossy(&out[9..12]).parse().unwrap();
+    (
+        code,
+        serde_json::from_slice(&out[split + 4..]).unwrap_or(serde_json::Value::Null),
+    )
+}
+
 /// A file picked in a browser lands in the engine's upload folder, at its place in a folder sent
 /// file by file; a path that climbs out and a made-up id are refused; DELETE removes it.
 #[tokio::test]
@@ -4630,44 +4672,14 @@ async fn a_browser_upload_is_staged_for_the_engine() {
     st.data_dir = Some(data.clone());
     let a = start(st).await;
 
-    async fn post(
-        a: SocketAddr,
-        path: &str,
-        name: &str,
-        content: &[u8],
-    ) -> (u16, serde_json::Value) {
-        let b = "XBOUNDARYX";
-        let mut body = format!(
-            "--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
-        )
-        .into_bytes();
-        body.extend_from_slice(content);
-        body.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
-        let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
-        let head = format!(
-            "POST {path} HTTP/1.1\r\nHost: {a}\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary={b}\r\nContent-Length: {}\r\n\r\n",
-            body.len()
-        );
-        s.write_all(head.as_bytes()).await.unwrap();
-        s.write_all(&body).await.unwrap();
-        let mut out = Vec::new();
-        s.read_to_end(&mut out).await.unwrap();
-        let split = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
-        let code = String::from_utf8_lossy(&out[9..12]).parse().unwrap();
-        (
-            code,
-            serde_json::from_slice(&out[split + 4..]).unwrap_or(serde_json::Value::Null),
-        )
-    }
-
-    let (code, v) = post(a, "/api/upload/stage", "../game.pkg", b"PKG").await;
+    let (code, v) = post_file(a, "/api/upload/stage", "../game.pkg", b"PKG").await;
     assert_eq!(code, 200, "{v}");
     let id = v["upload_id"].as_str().unwrap().to_string();
     let path = v["files"][0]["path"].as_str().unwrap();
     assert!(path.ends_with("game.pkg") && path.starts_with(data.join("uploads").to_str().unwrap()));
     assert_eq!(std::fs::read(path).unwrap(), b"PKG");
 
-    let (code, v) = post(
+    let (code, v) = post_file(
         a,
         &format!("/api/upload/stage?upload_id={id}&relpath=Game/sce_sys/param.sfo"),
         "param.sfo",
@@ -4682,19 +4694,137 @@ async fn a_browser_upload_is_staged_for_the_engine() {
         .join("Game/sce_sys/param.sfo")
         .is_file());
 
-    // Refused before any of the body is read: sent without one, so the early answer is not lost
-    // to a reset over unread bytes.
-    for path in [
-        format!("/api/upload/stage?upload_id={id}&relpath=../../x"),
-        "/api/upload/stage?upload_id=nothere".to_string(),
+    for (query, code, reason) in [
+        (format!("upload_id={id}&relpath=../../x"), 400, "bad_name"),
+        ("upload_id=nothere".to_string(), 400, "bad_request"),
+        (format!("upload_id={}", "0".repeat(32)), 404, "not_found"),
     ] {
-        let (code, _, _) = raw(a, "POST", &path, b"").await;
-        assert_eq!(code, 400, "{path}");
+        let (got, v) = post_form_start(a, &format!("/api/upload/stage?{query}")).await;
+        assert_eq!((got, &v["reason"]), (code, &json!(reason)), "{query}");
     }
 
     let (code, _) = req(a, "DELETE", &format!("/api/upload/stage/{id}"), b"").await;
     assert_eq!(code, 200);
     assert!(!data.join("uploads").join(&id).exists());
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// What a browser names never leaves its upload: links in there are not followed, nothing is
+/// written over, and removing one upload leaves the others. Too little room for everything is said
+/// with the first file.
+#[tokio::test]
+async fn a_browser_upload_stays_in_its_folder() {
+    let data = crate::test_tmp::temp_path(format!("ps4u-stage-in-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let outside = data.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("keep"), b"KEEP").unwrap();
+    let mut st = state(None);
+    st.data_dir = Some(data.clone());
+    let a = start(st).await;
+    let uploads = data.join("uploads");
+    let count = || std::fs::read_dir(&uploads).unwrap().count();
+
+    let (code, v) = post_file(
+        a,
+        "/api/upload/stage?relpath=Game/a.bin&total_bytes=3",
+        "a",
+        b"ONE",
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let id = v["upload_id"].as_str().unwrap().to_string();
+    let dir = uploads.join(&id);
+    let (code, v) = post_file(a, "/api/upload/stage", "other.pkg", b"PKG").await;
+    assert_eq!(code, 200, "{v}");
+    let other = std::path::PathBuf::from(v["files"][0]["path"].as_str().unwrap());
+
+    // More than there is room for, all in all: said before a file is sent, with the figures.
+    let huge = format!("/api/upload/stage?total_bytes={}", u64::MAX);
+    let (code, _, body) = raw(a, "POST", &huge, b"").await;
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!((code, &v["reason"]), (507, &json!("no_space")), "{v}");
+    assert_eq!(v["need"].as_u64(), Some(u64::MAX));
+    assert!(v["free"].is_u64(), "{v}");
+    assert_eq!(count(), 2, "the refused upload left a folder");
+    // What fits starts the upload its files are added to; nothing at all starts none.
+    let (code, _, body) = raw(a, "POST", "/api/upload/stage?total_bytes=5", b"").await;
+    let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!((code, &v["files"]), (200, &json!([])), "{v}");
+    let begun = v["upload_id"].as_str().unwrap();
+    let to = format!("/api/upload/stage?upload_id={begun}");
+    let (code, v) = post_file(a, &to, "loose.bin", b"12345").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(uploads.join(begun).join("loose.bin").is_file());
+    assert_eq!(raw(a, "POST", "/api/upload/stage", b"").await.0, 400);
+    assert_eq!(count(), 3);
+
+    // The same place twice, and a file where a folder would be.
+    for rel in ["Game/a.bin", "Game/a.bin/b"] {
+        let to = format!("/api/upload/stage?upload_id={id}&relpath={rel}");
+        let (code, v) = post_file(a, &to, "x", b"TWO").await;
+        assert_eq!(
+            (code, &v["reason"]),
+            (409, &json!("name_clash")),
+            "{rel}: {v}"
+        );
+    }
+    assert_eq!(std::fs::read(dir.join("Game/a.bin")).unwrap(), b"ONE");
+
+    for rel in [
+        "%2E%2E/x",
+        "..%5C..%5Cx",
+        "Game/..%20/x",
+        "C:%5Cx",
+        "Game/%2E%2E/%2E%2E/%2E%2E/outside/keep",
+    ] {
+        let to = format!("/api/upload/stage?upload_id={id}&relpath={rel}");
+        let (code, v) = post_form_start(a, &to).await;
+        assert_eq!((code, &v["reason"]), (400, &json!("bad_name")), "{rel}");
+    }
+    // An absolute path is a place inside the upload.
+    let keep = outside.join("keep");
+    let to = format!(
+        "/api/upload/stage?upload_id={id}&relpath={}",
+        keep.display()
+    );
+    let (code, v) = post_file(a, &to, "keep", b"MINE").await;
+    assert_eq!(code, 200, "{v}");
+    assert!(std::path::Path::new(v["files"][0]["path"].as_str().unwrap()).starts_with(&dir));
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(&outside, dir.join("way")).unwrap();
+        symlink(outside.join("new"), dir.join("Game/new")).unwrap();
+        for rel in ["way/keep", "way/deep/x", "Game/new"] {
+            let to = format!("/api/upload/stage?upload_id={id}&relpath={rel}");
+            let (code, v) = post_file(a, &to, "x", b"OUT").await;
+            assert_eq!(code, 409, "{rel}: {v}");
+        }
+        // An upload that is a link itself is none; removing it takes the link only.
+        let linked = "0".repeat(32);
+        symlink(&outside, uploads.join(&linked)).unwrap();
+        let to = format!("/api/upload/stage?upload_id={linked}");
+        assert_eq!(post_form_start(a, &to).await.0, 404);
+        let _ = req(a, "DELETE", &format!("/api/upload/stage/{linked}"), b"").await;
+    }
+
+    for bad in ["..", "%2E%2E%2Foutside", &id[..31], "outside"] {
+        let (code, _) = req(a, "DELETE", &format!("/api/upload/stage/{bad}"), b"").await;
+        assert_ne!(code, 200, "{bad}");
+    }
+    let (code, _) = req(a, "DELETE", &format!("/api/upload/stage/{id}"), b"").await;
+    assert_eq!(code, 200);
+    assert!(!dir.exists());
+    assert_eq!(std::fs::read(&other).unwrap(), b"PKG");
+    assert_eq!(std::fs::read(&keep).unwrap(), b"KEEP");
+    assert_eq!(std::fs::read_dir(&outside).unwrap().count(), 1);
+
+    // An upload that is gone is not started again by a late file.
+    let to = format!("/api/upload/stage?upload_id={id}&relpath=Game/late");
+    assert_eq!(post_form_start(a, &to).await.0, 404);
+    assert!(!dir.exists());
     let _ = std::fs::remove_dir_all(&data);
 }
 
