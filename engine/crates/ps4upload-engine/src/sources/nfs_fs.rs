@@ -301,6 +301,30 @@ fn bind_low(mut bind: impl FnMut(std::net::SocketAddr) -> std::io::Result<()>, v
     }
 }
 
+/// Whether this app gets a port below 1024 here ([`bind_low`]).
+fn has_low_port() -> bool {
+    let mut got = false;
+    let bind = |a| std::net::UdpSocket::bind(a).map(|_| got = true);
+    bind_low(bind, true);
+    got
+}
+
+/// Why the server would not let this computer mount `export`. The port is named only when it can
+/// be the reason, and with what the server's owner can do: running the whole app as an
+/// administrator to change a port is no advice.
+fn mount_refused(export: &str, low_port: bool) -> String {
+    let port = if low_port {
+        ""
+    } else {
+        ". If they are right, mark the export \"insecure\" on the server: it may only accept ports \
+         below 1024, which this app doesn't get here"
+    };
+    format!(
+        "the server doesn't let this computer mount {export}: check the export's allowed \
+         addresses{port}"
+    )
+}
+
 async fn dial(host: &str, port: u16) -> Result<TcpStream, RemoteError> {
     let addr = address(host, port).await?;
     let socket = if addr.is_ipv4() {
@@ -1082,13 +1106,7 @@ impl Inner {
         let mut i = In::new(&reply);
         match i.u32() {
             0 => {}
-            1 | 13 => {
-                return Err(RemoteError::Auth(format!(
-                    "the server doesn't let this computer mount {export}: check the export's \
-                     allowed addresses. Exports marked \"secure\" need a port below 1024, so \
-                     mark it \"insecure\" or run the app as an administrator"
-                )))
-            }
+            1 | 13 => return Err(RemoteError::Auth(mount_refused(export, has_low_port()))),
             2 => {
                 return Err(RemoteError::NotFound(format!(
                     "the server has no export {export}"
@@ -2182,6 +2200,17 @@ mod tests {
         let listed = fs.list("/", None).await.unwrap();
         assert_eq!(listed.entries.len(), 1);
         assert_eq!(listed.entries[0].name, "game");
+    }
+
+    #[test]
+    fn a_refused_mount_never_asks_to_run_the_app_as_an_administrator() {
+        for low_port in [true, false] {
+            let m = mount_refused("/PS4", low_port);
+            assert!(m.contains("/PS4") && m.contains("allowed addresses"), "{m}");
+            assert!(!m.contains("administrator"), "{m}");
+            // With such a port already, the port is not the reason.
+            assert_eq!(m.contains("insecure"), !low_port, "{m}");
+        }
     }
 
     /// The server lists its exports and lets this computer into none of them.
