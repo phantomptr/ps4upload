@@ -20,6 +20,8 @@ use ps4upload_ava1::{gen, Client};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::folder_zip::waiting;
+use crate::saves::COPY_WAITS;
 use crate::{api_err, AppState};
 
 /// System files and folders copied as they are (read with the unsafe-read flag; never written).
@@ -280,8 +282,7 @@ async fn tree(
     while let Some(dir) = todo.pop() {
         let mut offset = 0u32;
         loop {
-            let r = c
-                .fs_list(addr, &dir, offset, 500)
+            let (r, _) = waiting(COPY_WAITS, || c.fs_list(addr, &dir, offset, 500))
                 .await
                 .map_err(|e| format!("{dir}: {e}"))?;
             offset += r.entries.len() as u32;
@@ -404,7 +405,7 @@ async fn run(
     // 3. Saves, in the layout Saves › Restore reads: saves/<title>/<stamp>/<user>/.
     update(id, |j| j.step = "saves");
     let stamp = crate::saves::chrono_like_stamp();
-    let titles = crate::saves::collect_all(c, addr)
+    let (titles, _) = waiting(COPY_WAITS, || crate::saves::collect_all(c, addr))
         .await
         .map_err(|e| format!("saves: {e}"))?;
     let mut by_title: HashMap<String, Vec<crate::saves::TitleSaves>> = HashMap::new();

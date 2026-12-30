@@ -33,7 +33,7 @@ What's new in PS4Upload, written for humans.
 - **Bug reports now show why a cheat could not be switched,** and how much of the game a switched one changed.
 - **Save backups survive a short break of the connection.** One dropped connection ended the whole automatic backup,
   and the other games then said "a game is open" when none was. Now each file is tried again for up to 30 seconds,
-  and the reason shown is the right one.
+  and the reason shown is the right one. The backup of the whole PS4 does the same.
 - **After a reconnect the PS4 no longer reads a large unfinished file again from the start.** Needs the new helper. Not
   tested on a real PS4 yet.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
