@@ -269,7 +269,7 @@ fn write_manifest(
     note: &str,
 ) -> std::io::Result<()> {
     let manifest = json!({ "title_id": tid, "console": addr, "created": stamp, "note": note });
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         folder.join("backup.json"),
         serde_json::to_vec_pretty(&manifest)?,
     )

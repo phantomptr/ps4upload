@@ -6,6 +6,16 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **PlayStation Portal: the on-screen controller also goes away after an update.** Older versions could save it as
+  on, and that setting stayed. It is now dropped once on a Portal. If you switch it on again, it stays on. A
+  PS5Upload user found this on a real Portal. We haven't tried the fix on one.
+- **PlayStation Portal: no more "Connect a controller" in a friend's room.** The Portal has its own.
+- **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
+- **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
+  "done" could still damage it.
+- **Bug Report: "Where reports go" is easy to read on small wide screens.** The buttons go below the text when there
+  isn't enough room.
+
 ## 14.0.18
 
 - **A running automatic save backup shows among the running tasks,** with its progress and a Stop. Before, the

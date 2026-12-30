@@ -19,7 +19,11 @@ async function join(page: Page, { pad = false, always = false, picture = false }
     ({ pad, always }) => {
       window.localStorage.setItem("ps4upload.join.name", "Ben");
       window.localStorage.setItem("ps4upload.join.guided", "1");
-      if (always) window.localStorage.setItem("ps4upload.rp_prefs.v1", JSON.stringify({ touchControls: "on" }));
+      if (always) {
+        window.localStorage.setItem("ps4upload.rp_prefs.v1", JSON.stringify({ touchControls: "on" }));
+        // Chosen with this version: only one an older version saved is dropped.
+        window.localStorage.setItem("ps4upload.rp_portal_pad.v1", "1");
+      }
       const own = {
         id: "Wireless Controller (Vendor: 054c Product: 0ce6)",
         index: 0,
@@ -88,6 +92,9 @@ test.describe("a PlayStation Portal", () => {
     await join(page);
     await expect(offer(page)).toBeVisible();
     await expect(onScreen(page)).toHaveCount(0);
+    // It has a controller: nothing about connecting one, or about a keyboard.
+    await expect(page.getByTestId("join-pad")).not.toContainText("Connect a controller");
+    await expect(page.getByTestId("join-pad-keys")).toHaveCount(0);
     // It stays while the other buttons are hidden: there is nothing else to press.
     await expect(page.getByTestId("join-show-controls")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("join-pad")).toHaveCSS("opacity", "1");

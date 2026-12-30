@@ -367,7 +367,7 @@ async fn run(
                 .collect()
         })
         .unwrap_or_default();
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         folder.join("users.json"),
         serde_json::to_vec_pretty(&users.clone().unwrap_or(Value::Null)).unwrap_or_default(),
     )
@@ -380,7 +380,7 @@ async fn run(
     match crate::registry::read_items(st, addr, &crate::registry::plan_items(&slots, true)).await {
         Ok(r) => {
             let entries: Vec<&Value> = r.entries.values().collect();
-            std::fs::write(
+            ps4upload_fpkg::durable::write(
                 folder.join("registry.json"),
                 serde_json::to_vec_pretty(
                     &json!({ "slots": slots, "complete": r.complete, "entries": entries }),
@@ -481,12 +481,13 @@ async fn run(
     manifest["skipped"] = json!(skipped);
     manifest["saves_missing"] = json!(saves_missing);
     manifest["saves_titles"] = json!(held);
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         folder.join("backup.json"),
         serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
     )
     .map_err(|e| e.to_string())?;
-    std::fs::write(folder.join("RESTORE.md"), checklist(&manifest)).map_err(|e| e.to_string())?;
+    ps4upload_fpkg::durable::write(folder.join("RESTORE.md"), checklist(&manifest))
+        .map_err(|e| e.to_string())?;
     update(id, |j| j.step = "done");
     Ok(())
 }
