@@ -20,7 +20,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ava1::manifest::{self, Manifest};
-use ava1::send::{send_job, Progress, SendError, SendOptions};
+use ava1::send::{send_job, Progress, SendError, SendOptions, SpaceFigures, SpaceGate};
 use ava1::seq::SeqSource;
 use ava1::source::{LocalSource, Source};
 
@@ -469,7 +469,7 @@ pub async fn upload_archive(
         root: archive_root(dest_dir),
         flags: 0,
     };
-    send(client, console, job_id, job, progress, cancel, tuning)
+    send_fitting(client, console, job_id, job, progress, cancel, tuning, true)
         .await
         .map_err(|e| match (&e.source, faults.first()) {
             (Some(_), Some(f)) => fail(f.reason, f.message),
@@ -487,6 +487,37 @@ pub(crate) struct Job {
     pub flags: u32,
 }
 
+/// Free space for `dest` on the PS4, or for its nearest folder that exists (an upload may make
+/// `dest`). None: the PS4 did not say.
+pub async fn free_in(client: &Client, console: &str, dest: &str) -> Option<u64> {
+    let mut at = dest.trim_end_matches('/').to_string();
+    for _ in 0..16 {
+        let path = if at.is_empty() { "/" } else { at.as_str() };
+        match client.fs_freespace(console, path).await {
+            Ok(f) => return Some(f.usable),
+            // Only a folder that is not there is worth a look one level up.
+            Err(e) if classify(&e).reason != crate::client::REFUSED || path == "/" => return None,
+            Err(_) => {}
+        }
+        at = at[..at.rfind('/')?].to_string();
+    }
+    None
+}
+
+/// Whether what an upload still has to put on the PS4 fits in `free` bytes. The PS4 has said by
+/// then what it holds of the job, so a resume is asked only for the rest.
+fn fits_in(free: u64) -> SpaceGate {
+    Arc::new(move |f: &SpaceFigures| {
+        let needs = f.to_allocate();
+        if needs <= free {
+            return Ok(());
+        }
+        Err(format!(
+            "not enough free space on the PS4: the files need {needs} bytes, {free} bytes are free"
+        ))
+    })
+}
+
 /// Sends `job` until it is done, retrying lost sessions and "busy" answers.
 pub(crate) async fn send(
     client: &Client,
@@ -496,6 +527,25 @@ pub(crate) async fn send(
     progress: Arc<Progress>,
     cancel: Arc<AtomicBool>,
     tuning: &Tuning,
+) -> Result<Uploaded, UploadError> {
+    send_fitting(
+        client, console, job_id, job, progress, cancel, tuning, false,
+    )
+    .await
+}
+
+/// [`send`]. With `must_fit` it ends with `no_room` before the first byte when what is still to be
+/// sent does not fit on the PS4's drive.
+#[allow(clippy::too_many_arguments)]
+async fn send_fitting(
+    client: &Client,
+    console: &str,
+    job_id: [u8; 16],
+    job: Job,
+    progress: Arc<Progress>,
+    cancel: Arc<AtomicBool>,
+    tuning: &Tuning,
+    mut must_fit: bool,
 ) -> Result<Uploaded, UploadError> {
     let Job {
         manifest,
@@ -570,6 +620,10 @@ pub(crate) async fn send(
         opts.cancel = cancel.clone();
         opts.bandwidth_cap = tuning.bandwidth_cap;
         opts.seq = seq.clone();
+        // Once for each run: a session lost on the way changes nothing about the room.
+        if std::mem::take(&mut must_fit) {
+            opts.space_gate = free_in(client, console, &root).await.map(fits_in);
+        }
         let sent_before = progress.bytes_sent.load(Ordering::Relaxed);
         let mut link = session.job(job_id);
         let ended = match send_job(&mut link, manifest.clone(), source.clone(), opts).await {

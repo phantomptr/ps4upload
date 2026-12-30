@@ -2840,6 +2840,7 @@ async fn remote_play_ws_refuses_other_sites() {
 }
 mod access;
 mod alerts;
+mod archive_room;
 mod automations;
 mod cheat_repos;
 mod cheats_live;
