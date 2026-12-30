@@ -243,11 +243,61 @@ pub struct BackupBody {
 }
 
 /// How [`copy_file`] says that a file never stood still.
-const KEEPS_CHANGING: &str = "keeps changing while it is copied";
+const KEEPS_CHANGING: &str = "file_keeps_changing";
 
-/// Whether [`copy_file`] failed because something writes to the file, not for want of the PS4.
-pub(crate) fn keeps_changing(error: &str) -> bool {
-    error.contains(KEEPS_CHANGING)
+/// Why [`copy_file`] made no copy. Only a PS4 that did not answer is `unreachable`: taken for that,
+/// a full disk was "the PS4 was off", and nobody was told that no backup is made any more.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CopyFail {
+    pub status: StatusCode,
+    pub reason: &'static str,
+    pub message: String,
+}
+
+impl CopyFail {
+    /// The PS4's file `from` could not be read.
+    fn there(from: &str, e: &ava1::Ava1Error) -> Self {
+        let reason = ps4upload_ava1::classify(e).reason;
+        let status = if reason == ps4upload_ava1::client::REFUSED {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            StatusCode::BAD_GATEWAY
+        };
+        CopyFail {
+            status,
+            reason,
+            message: format!("{from}: {e}"),
+        }
+    }
+
+    /// `path` on this computer could not be written.
+    fn here(path: &Path, e: std::io::Error) -> Self {
+        use std::io::ErrorKind as K;
+        let (status, reason) = match e.kind() {
+            K::StorageFull | K::QuotaExceeded => (StatusCode::INSUFFICIENT_STORAGE, "no_room_here"),
+            K::PermissionDenied | K::ReadOnlyFilesystem => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "read_only_here")
+            }
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
+        };
+        CopyFail {
+            status,
+            reason,
+            message: format!("{}: {e}", path.display()),
+        }
+    }
+}
+
+impl From<CopyFail> for String {
+    fn from(e: CopyFail) -> String {
+        e.message
+    }
+}
+
+impl From<CopyFail> for Fail {
+    fn from(e: CopyFail) -> Fail {
+        (e.status, e.reason, e.message)
+    }
 }
 
 /// How often a file that is written to while it is copied is copied again.
@@ -267,14 +317,15 @@ pub(crate) async fn copy_file(
     to: &Path,
     incomplete: bool,
     progress: Option<&Progress>,
-) -> Result<Option<u64>, String> {
-    let here = |e: std::io::Error| format!("{}: {e}", to.display());
+) -> Result<Option<u64>, CopyFail> {
+    let here = |e: std::io::Error| CopyFail::here(to, e);
+    let there = |e: ava1::Ava1Error| CopyFail::there(from, &e);
     for again in 1..=COPY_TRIES {
         let stat = || waiting(COPY_WAITS, || c.fs_stat(addr, from));
         let (size, mtime) = match stat().await {
             Ok((s, _)) => (s.size, s.mtime),
             Err(e) if incomplete && crate::is_missing(&e) => return Ok(None),
-            Err(e) => return Err(format!("{from}: {e}")),
+            Err(e) => return Err(there(e)),
         };
         let mut file = tokio::fs::File::create_new(to).await.map_err(here)?;
         let mut off = 0u64;
@@ -283,7 +334,7 @@ pub(crate) async fn copy_file(
                 c.fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
             })
             .await
-            .map_err(|e| format!("{from}: {e}"))?;
+            .map_err(there)?;
             file.write_all(&r.data).await.map_err(here)?;
             off += r.data.len() as u64;
             if let Some(p) = progress {
@@ -295,11 +346,11 @@ pub(crate) async fn copy_file(
             }
         }
         // Also after a wait: the end of another file never goes behind the beginning of this one.
-        let (now, _) = stat().await.map_err(|e| format!("{from}: {e}"))?;
+        let (now, _) = stat().await.map_err(there)?;
         if off == size && (now.size, now.mtime) == (size, mtime) {
             // On the disk, not only handed to the system: a power cut must not leave a backup
             // that looks whole.
-            on_disk(&file).await.map_err(here)?;
+            finish(&mut file).await.map_err(here)?;
             return Ok(Some(off));
         }
         drop(file);
@@ -316,15 +367,19 @@ pub(crate) async fn copy_file(
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
     }
-    Err(format!(
-        "{from} {KEEPS_CHANGING}; close the game and try again"
-    ))
+    Err(CopyFail {
+        status: StatusCode::CONFLICT,
+        reason: KEEPS_CHANGING,
+        message: format!("{from} keeps changing while it is copied; close the game and try again"),
+    })
 }
 
 /// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
 /// every save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`
 /// (`dest`: the backup folder of the automatic backups when left out),
-/// with `backup.json` describing it. Read-only on the PS4.
+/// with `backup.json` describing it. Read-only on the PS4. No copy: 502 `unreachable` only when the
+/// PS4 did not answer, 422 `refused` for a file it does not give, 409 `file_keeps_changing`, 507
+/// `no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder can't be written).
 pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -545,11 +600,7 @@ impl Drop for Unfinished<'_> {
 }
 
 fn backup_io(path: &Path, error: std::io::Error) -> Fail {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "internal",
-        format!("{}: {error}", path.display()),
-    )
+    CopyFail::here(path, error).into()
 }
 
 async fn write_backup(
@@ -577,10 +628,7 @@ async fn write_backup(
                         }
                     }
                     Ok(None) => {}
-                    Err(e) if keeps_changing(&e) => {
-                        return Err((StatusCode::CONFLICT, "file_keeps_changing", e))
-                    }
-                    Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
+                    Err(e) => return Err(e.into()),
                 }
             }
         }
@@ -604,8 +652,15 @@ async fn write_backup(
     file.write_all(&manifest)
         .await
         .map_err(|e| backup_io(&path, e))?;
-    on_disk(&file).await.map_err(|e| backup_io(&path, e))?;
+    finish(&mut file).await.map_err(|e| backup_io(&path, e))?;
     Ok((files, bytes))
+}
+
+/// `file` written whole and on the disk ([`on_disk`]). The last write is still under way when
+/// `write_all` returns, and that it failed (the disk is full) only the flush says.
+async fn finish(file: &mut tokio::fs::File) -> std::io::Result<()> {
+    file.flush().await?;
+    on_disk(file).await
 }
 
 /// `file` flushed to the disk, also where the backup folder is a network share: a Mac says "not
@@ -1157,13 +1212,42 @@ mod tests {
             assert_eq!(copied, Ok(Some(want.len() as u64)));
             assert!(std::fs::read(&to).unwrap() == want);
         }
-        // What waiting does not mend is said at once.
+        // What waiting does not mend is said at once, and is no PS4 that is away.
         let started = std::time::Instant::now();
         let to = node.scratch().join("none");
-        assert!(copy_file(&c, &addr, "/data/none", &to, false, None)
-            .await
-            .is_err());
+        let e = copy_file(&c, &addr, "/data/none", &to, false, None).await;
+        assert_eq!(e.unwrap_err().reason, "refused");
         assert!(started.elapsed() < COPY_WAITS / 2);
+        let to = node.scratch().join("no-folder").join("copy");
+        let e = copy_file(&c, &addr, "/data/save", &to, false, None).await;
+        assert_eq!(e.unwrap_err().reason, "internal");
+    }
+
+    #[test]
+    fn what_this_computer_could_not_write_is_not_the_ps4_that_is_away() {
+        use std::io::ErrorKind as K;
+        for (kind, reason) in [
+            (K::StorageFull, "no_room_here"),
+            (K::ReadOnlyFilesystem, "read_only_here"),
+            (K::PermissionDenied, "read_only_here"),
+            (K::Other, "internal"),
+        ] {
+            assert_eq!(CopyFail::here(Path::new("x"), kind.into()).reason, reason);
+            assert_eq!(backup_io(Path::new("x"), kind.into()).1, reason);
+        }
+        let away = ava1::Ava1Error::Io(K::TimedOut.into());
+        assert_eq!(CopyFail::there("/x", &away).reason, "unreachable");
+    }
+
+    /// The disk is full at the last piece of a file: no copy that looks whole.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_last_write_that_failed_is_said() {
+        let file = std::fs::File::options().write(true).open("/dev/full");
+        let mut file = tokio::fs::File::from_std(file.unwrap());
+        file.write_all(b"the last piece").await.unwrap();
+        let e = finish(&mut file).await.unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::StorageFull);
     }
 
     /// The game saves while its save is copied: the copy is one of the two saves, whole.
@@ -1211,7 +1295,7 @@ mod tests {
                 assert_eq!(p.bytes_done.load(Ordering::Relaxed), size as u64);
                 assert!(std::fs::read(&to).unwrap() == vec![2; size]);
             } else {
-                assert!(keeps_changing(&copied.unwrap_err()));
+                assert_eq!(copied.unwrap_err().reason, "file_keeps_changing");
                 assert!(!to.exists());
             }
         }

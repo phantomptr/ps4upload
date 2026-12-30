@@ -830,7 +830,7 @@ impl AutoBackup {
                 let (files, bytes) = match result {
                     Ok(v) => v,
                     Err((_, reason, msg)) => {
-                        if reason == "unreachable" {
+                        if crate::transfers::went_away(reason) {
                             runs = Runs::Unsaid;
                         }
                         out.waiting
@@ -2507,6 +2507,25 @@ mod tests {
             assert_eq!(got.is_some(), said.is_some(), "{trigger} {pass:?}: {got:?}");
             assert!(said.is_none_or(|s| got.unwrap().contains(s)));
         }
+    }
+
+    /// Saves the PS4 answers about and does not give are a failed backup, not a PS4 that was off.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_is_refused_is_said() {
+        use ps4upload_ava1::gen;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+        node.put(&format!("{save}/sdimg_A"), vec![1; 50]);
+        node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        let st = crate::tests::state(Some(node.client.clone()));
+        let a = AutoBackup::quick(None);
+        a.lock().settings.dir = node.scratch().join("b").display().to_string();
+        node.refuse(gen::METHOD_FS_READ, 1, gen::ERR_IO);
+        let never = AtomicBool::new(false);
+        let pass = a.pass(&st, "127.0.0.1", "interval", None, &never).await;
+        assert_eq!(pass.waiting[0]["why"], "refused", "{pass:?}");
+        let said = a.newly_failed("127.0.0.1", "interval", &pass);
+        assert!(said.is_some_and(|s| s.contains("sdimg_A")), "{pass:?}");
     }
 
     #[test]

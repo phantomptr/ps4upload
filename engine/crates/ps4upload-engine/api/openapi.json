@@ -34428,7 +34428,7 @@
     },
     "/api/ps4/saves/backup": {
       "post": {
-        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4.",
+        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4. No copy: 502 `unreachable` only when the\nPS4 did not answer, 422 `refused` for a file it does not give, 409 `file_keeps_changing`, 507\n`no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder can't be written).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34472,14 +34472,6 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Engine error"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -35724,10 +35716,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
