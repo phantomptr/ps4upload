@@ -85,7 +85,7 @@ OBJS := $(patsubst src/%.c,$(B)/%.o,$(SRCS)) $(MINION_GEN_OBJS)
 
 HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
 
-.PHONY: all clean host-test hello padprobe padtest minion-harness
+.PHONY: all clean host-test hello padprobe padtest minion-harness frame-check
 
 all: $(ELF)
 
@@ -169,6 +169,17 @@ $(B)/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
 $(B)/rp_pair_elf.o: src/rp_pair_elf.S $(B)/rppair.elf
 	$(CC) -DRPPAIR_ELF='"$(B)/rppair.elf"' -c -o $@ $<
 
+# Reports the helper's functions whose own stack frame is over FRAME_MAX bytes (its threads have 256 KiB
+# or 512 KiB of stack, and a frame counts once for every caller above it). A report, never a failure.
+FRAME_MAX ?= 8192
+frame-check:
+	@mkdir -p $(B)/frame-check
+	@for f in $(SRCS); do \
+		$(CC) $(CFLAGS) $(HEAP_RENAMES) -I$(SMB2_DIR)/include -Wno-error -Wframe-larger-than=$(FRAME_MAX) \
+			-c -o $(B)/frame-check/$$(basename $$f .c).o $$f 2>&1 | grep 'stack frame size' || true; \
+	done | sort | tee $(B)/frame-check/report.txt
+	@echo "frame-check: $$(wc -l < $(B)/frame-check/report.txt) function(s) over $(FRAME_MAX) bytes"
+
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
 hello: $(HELLO)
@@ -243,7 +254,7 @@ endif
 	./$(B)/host/backup_selftest
 	$(HOST_CC) -O2 -Wall -Wextra -Werror -Isrc -o $(B)/host/inflate_selftest tests/inflate_selftest.c src/inflate.c -lz
 	./$(B)/host/inflate_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c src/text_name.c
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c src/text_name.c -lpthread
 	./$(B)/host/zip_index_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/text_name_selftest tests/text_name_selftest.c src/text_name.c
 	./$(B)/host/text_name_selftest

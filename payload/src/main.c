@@ -281,9 +281,12 @@ int main(void) {
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;
+        pthread_attr_t attr, *ap = NULL;
         struct timespec until;
         int extra_s = 0;
-        if (pthread_create(&t, NULL, stopper_main, NULL) == 0) {
+        /* The stop goes some 22 KiB deep (AVA1's teardown): never on whatever a thread gets by itself. */
+        if (pthread_attr_init(&attr) == 0) ap = pthread_attr_setstacksize(&attr, 256 * 1024) == 0 ? &attr : NULL;
+        if (pthread_create(&t, ap, stopper_main, NULL) == 0) {
             pthread_detach(t);
             clock_gettime(CLOCK_REALTIME, &until);
             until.tv_sec += STOP_WATCHDOG_S;
