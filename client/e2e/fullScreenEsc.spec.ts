@@ -95,6 +95,8 @@ async function play(page: Page, view: WebView): Promise<number[]> {
 }
 
 const locked = (page: Page) => page.evaluate(() => !!document.pointerLockElement);
+/** Asked once: the card goes by itself after a while, so waiting for it to be gone says nothing. */
+const windowCard = (page: Page) => page.locator('[data-testid="rp-kbm-card"][data-reason="esc_window"]').count();
 const full = (page: Page) => page.getByTestId("rp-stage").getAttribute("data-full");
 
 test("the app keeps Esc for the game: Circle, the mouse stays, holding it leaves", async ({ page }) => {
@@ -106,12 +108,24 @@ test("the app keeps Esc for the game: Circle, the mouse stays, holding it leaves
   expect(await full(page)).toBeTruthy();
 
   const before = pads.length;
-  await page.keyboard.press("Escape", { delay: 1000 });
+  // Held for as long as it takes, not for a time that a busy machine can miss.
+  await page.keyboard.down("Escape");
   await expect.poll(() => full(page)).toBeFalsy();
+  await page.keyboard.up("Escape");
   expect(await locked(page)).toBe(false);
   expect(pads.slice(before).some((b) => (b & CIRCLE) !== 0)).toBe(false);
   // Given back: Esc is the web view's again.
   await expect.poll(() => page.evaluate(() => (window as unknown as { __seen: { keep: boolean } }).__seen.keep)).toBe(false);
+});
+
+test("full screen left by holding Esc: no card that says to play in full screen instead", async ({ page }) => {
+  await play(page, "app_keeps_esc");
+  await page.keyboard.down("Escape");
+  await expect.poll(() => full(page)).toBeFalsy();
+  await page.keyboard.up("Escape");
+  await expect.poll(() => locked(page)).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await windowCard(page)).toBe(0);
 });
 
 test("a web view that takes Esc: still Circle, once, and the next key has the mouse again", async ({ page }) => {
@@ -121,7 +135,26 @@ test("a web view that takes Esc: still Circle, once, and the next key has the mo
   expect(await full(page)).toBeTruthy();
   expect(await locked(page)).toBe(false);
   // This computer's cursor does not show over the game's menu meanwhile.
-  await expect(page.getByTestId("rp-stage")).toHaveCSS("cursor", "none");
+  const stage = page.getByTestId("rp-stage");
+  await expect(stage).toHaveCSS("cursor", "none");
+  // Nor does the stream's bar, under a cursor that is hidden, or a card about playing in a window.
+  const bar = page.getByTestId("rp-settings-button").locator("xpath=ancestor::div[contains(@class,'transition-opacity')][1]");
+  await page.mouse.move(300, 300);
+  await page.mouse.move(340, 320);
+  await page.waitForTimeout(400);
+  expect(await bar.evaluate((el) => getComputedStyle(el).opacity)).toBe("0");
+  expect(await windowCard(page)).toBe(0);
   await page.keyboard.press("Enter");
   await expect.poll(() => locked(page)).toBe(true);
+
+  // Taken once more: Ctrl+Alt gives the mouse and the keys back, the cursor shows and the bar comes.
+  await page.keyboard.press("Escape", { delay: 60 });
+  await expect(stage).toHaveCSS("cursor", "none");
+  await page.keyboard.down("Control");
+  await page.keyboard.down("Alt");
+  await page.keyboard.up("Alt");
+  await page.keyboard.up("Control");
+  await expect(stage).not.toHaveCSS("cursor", "none");
+  await expect(bar).toHaveCSS("opacity", "1");
+  expect(await locked(page)).toBe(false);
 });

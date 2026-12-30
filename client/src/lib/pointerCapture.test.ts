@@ -236,7 +236,53 @@ describe("pointer capture", () => {
   });
 });
 
+describe("a lock that comes after the wait for it", () => {
+  it("is the capture of the picture that has the keys", async () => {
+    setup(false);
+    const el = stage("late");
+    requestCapture(el);
+    vi.advanceTimersByTime(LOCK_WAIT_MS);
+    expect(captureState()).toMatchObject({ kind: "none", failed: true, engaged: el });
+    grantLock(el);
+    expect(isCaptured(el)).toBe(true);
+    expect(captureState().failed).toBe(false);
+    releaseCapture();
+    expect(doc.pointerLockElement).toBeNull();
+  });
+
+  it("is given back when the mouse was given back meanwhile", () => {
+    setup(false);
+    const el = stage("late");
+    requestCapture(el);
+    releaseCapture("release_keys");
+    grantLock(el);
+    expect(doc.pointerLockElement).toBeNull();
+    expect(isCaptured()).toBe(false);
+  });
+});
+
 describe("a lock the web view ends on Esc, for a picture that keeps the keyboard", () => {
+  it("is said until the lock is back, also when asking again is refused", () => {
+    setup(false);
+    const el = stage("never");
+    onBrowserUnlock(() => true);
+    requestCapture(el);
+    grantLock(el);
+    expect(captureState().taken).toBe(false);
+    doc.exitPointerLock();
+    expect(captureState().taken).toBe(true);
+    const seen: unknown[] = [];
+    subscribeCapture(() => seen.push(captureState().taken));
+    requestCapture(el);
+    vi.advanceTimersByTime(LOCK_WAIT_MS);
+    expect(seen).not.toContain(false);
+    grantLock(el);
+    expect(captureState()).toMatchObject({ kind: "lock", taken: false });
+    doc.exitPointerLock();
+    releaseCapture("release_keys");
+    expect(captureState()).toMatchObject({ kind: "none", engaged: null, taken: false });
+  });
+
   it("this computer's cursor stays hidden until the mouse is back, given back or not wanted any more", () => {
     setup(false);
     const el = stage("never");

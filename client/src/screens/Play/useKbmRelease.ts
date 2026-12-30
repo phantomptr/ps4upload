@@ -19,7 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { EscapeAttemptDetector } from "../../lib/kbmEscape";
 import { ShortcutListener } from "../../lib/kbmShortcuts";
-import { captureState, releaseCapture, subscribeCapture } from "../../lib/pointerCapture";
+import { captureEndReason, captureState, releaseCapture, subscribeCapture } from "../../lib/pointerCapture";
 import { useKbmStore } from "../../state/kbm";
 import type { KbmHintReason } from "./KbmHints";
 
@@ -64,10 +64,13 @@ export interface KbmRelease {
 export function useKbmRelease({
   stage,
   playing,
+  full,
   onReleased,
 }: {
   stage: RefObject<HTMLElement | null>;
   playing: boolean;
+  /** The picture fills the screen. */
+  full: boolean;
   /** Everything held on the PS4 let go, and anything else the stream shows. */
   onReleased: () => void;
 }): KbmRelease {
@@ -96,8 +99,10 @@ export function useKbmRelease({
   const held = playing && (focused || locked);
 
   const onReleasedRef = useRef(onReleased);
+  const fullRef = useRef(full);
   useEffect(() => {
     onReleasedRef.current = onReleased;
+    fullRef.current = full;
   });
 
   const listener = useMemo(() => new ShortcutListener(() => useKbmStore.getState().shortcuts), []);
@@ -123,13 +128,8 @@ export function useKbmRelease({
     if (!playing) setHint(null);
   }, [playing]);
 
-  /** Set while this hook gives the capture back itself: any other end of a lock is the
-   *  browser's own (Esc in a window, where no page can keep it). */
-  const releasing = useRef(false);
   const release = useCallback(
     (reason = "release_keys") => {
-      releasing.current = true;
-      window.setTimeout(() => (releasing.current = false), 500);
       listener.reset();
       setHint(null);
       releaseCapture(reason);
@@ -142,6 +142,8 @@ export function useKbmRelease({
   );
 
   // The browser ended the lock itself in a window: Esc does that and no page can stop it there.
+  // Not when the app gave it back (Esc held, the safety net), nor where the picture fills the
+  // screen: the card tells to play in full screen instead. Nor when another window came in front.
   // Not when the locked picture left the page: going into or out of full screen puts the picture
   // in a new element (a double click from the free pointer locks on its first click), and the
   // browser ends a lock whose element is gone. No Esc was pressed then, and a card saying so
@@ -154,8 +156,10 @@ export function useKbmRelease({
         was.kind === "lock" &&
         now.kind === "none" &&
         !!was.el?.isConnected &&
-        !releasing.current &&
+        captureEndReason() === "browser" &&
+        !fullRef.current &&
         !document.fullscreenElement &&
+        document.hasFocus() &&
         playing
       )
         showHint("esc_window");
