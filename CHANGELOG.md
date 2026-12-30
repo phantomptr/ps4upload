@@ -6,6 +6,10 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Web page: drop files and whole folders anywhere on Upload & Install.** Drop files, folders or a mix, or choose
+  a folder; subfolders are kept. If the computer running the engine doesn't have enough space, you are told before
+  anything is copied. If a file fails or you press Cancel, what arrived whole stays on the list and a half-copied
+  folder is removed. Empty folders are left out. Tried in Chromium; not in Firefox, Safari or on a phone yet.
 - **PlayStation Portal: the on-screen controller also goes away after an update.** Older versions could save it as
   on, and that setting stayed. It is now dropped once on a Portal. If you switch it on again, it stays on. A
   PS5Upload user found this on a real Portal. We haven't tried the fix on one.
