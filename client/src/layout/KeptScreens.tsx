@@ -9,7 +9,7 @@ export const KEPT_SCREENS = 6;
 /** Suspense fallback while a screen's code loads. Deliberately empty: a spinner would compete
  *  with the screen that is about to show, and the code is on this device (a blink at most). */
 function ScreenLoader() {
-  return <div className="flex h-full items-center justify-center" />;
+  return <div className="flex h-full items-center justify-center" data-testid="screen-loading" />;
 }
 
 /** Which screens to keep, most recent last: `here` moved (or added) to the end, the oldest

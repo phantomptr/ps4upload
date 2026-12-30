@@ -30,7 +30,10 @@ test("while the engine starts (35 s), no answer is not shown as down; after that
   await engineThatCanStop(page, state);
   await page.goto("/#/home");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await pass(page, 30_000);
+  // Only the test moves the clock from here (a slow computer's own time added up to the 35 s), and
+  // the time the page took to open counts too.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+  await pass(page, 30_000 - (await page.evaluate(() => performance.now())), 500);
   await expect(page.getByText(BANNER)).toHaveCount(0);
   await pass(page, 9000);
   await expect(page.getByText(BANNER)).toBeVisible();
