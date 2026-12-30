@@ -227,7 +227,8 @@ the app. A source is a GitHub repository (releases from `api.github.com`) or a G
 on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
 (the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the one named for the PS4, else the
 first `.elf`, else `.bin`; never one named for the PS5. The newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
-each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
+each source kept; a repository that does not answer is 502 `repos_unreachable`, one that is gone 404
+`not_found`, GitHub's limit on requests 502 `rate_limited`, any other answer 502 `source_error`. Not tried on a PS4 yet.
 
 ## Files on the PS4
 
@@ -398,7 +399,7 @@ restart; nothing of that is on disk. Not tested on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/np/state?addr=&slot=` | `{"ok","slot","user_id","activated","signed_in","online_id","dob","sub_account","offline_adult","age","login_flag","files":{"auth_dat","config_dat","account_dat","token_dat"},"backup","backup_slot"}`; unreadable numbers are `null`. `signed_in`: an online id and auth.dat |
-| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable`; its site gives the file to web browsers only: 502 `browser_only` (download it there and use `path`) |
+| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable` (or as under Payload catalog); its site gives the file to web browsers only: 502 `browser_only` (download it there and use `path`) |
 | `POST /api/ps4/np/check` `{"path"}` | `{"file","size","sha256","elf","known_good","wrong":null\|{"version","why":"ps5_build"\|"outdated"}}` for a `.elf` on this computer |
 | `POST /api/ps4/np/signin` `{"addr","slot","path","port"?}` | `{"ok","slot","user_id","backup":{"created","copy"},"sent":{"bytes","port"},"sha256"}`. A known wrong build: 400 `wrong_build` (with `wrong`). The user must be the one using the PS4 (409 `not_foreground`) and activated (409 `not_activated`). A backup the PS4 cannot take: 409 `io`, nothing sent. The engine keeps a copy of the backup in `<data folder>/np-backups/<addr>/` (`copy`), then sends the file to the ELF loader (port 9021 by default). Restart the PS4 afterwards |
 | `POST /api/ps4/np/restore` `{"addr","slot"}` | `{"ok","slot","user_id","written","failed","skipped"}`: every value readable before the sign-in is written back and read back (`skipped` were not readable and stay as the sign-in wrote them); files absent before are removed; the backup is renamed `.restored`. No backup: 404 `not_found`; part of it not put back: 409 `io`, the backup kept |

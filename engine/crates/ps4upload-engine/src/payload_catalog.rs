@@ -534,15 +534,46 @@ pub async fn remove_source(State(st): State<AppState>, UrlPath(id): UrlPath<Stri
     Json(json!({ "ok": true })).into_response()
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(60)))
-            .http_status_as_error(false)
-            // Followed by [`fetch`], which looks at each address first.
-            .max_redirects(0)
-            .build(),
-    )
+/// What is asked for, which decides how long it may take.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// A list of releases: small, so there is a limit on the whole of it.
+    List,
+    /// A payload's file: as long as bytes keep coming. A minute in all cut off every bigger file
+    /// on a slow line.
+    File,
+}
+
+fn agent(kind: Kind) -> ureq::Agent {
+    let b = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        // Followed by [`fetch`], which looks at each address first.
+        .max_redirects(0);
+    let b = match kind {
+        Kind::List => b.timeout_global(Some(Duration::from_secs(60))),
+        Kind::File => b
+            .timeout_connect(Some(Duration::from_secs(15)))
+            .timeout_recv_response(Some(Duration::from_secs(60)))
+            .timeout_per_read(Some(Duration::from_secs(60))),
+    };
+    ureq::Agent::new_with_config(b.build())
+}
+
+/// When an answer is a server's limit on how often it is asked: how many seconds are left of it,
+/// 0 when it does not say. GitHub allows 60 questions an hour from one address, so a shared
+/// network meets it, and "can't be reached" told nobody to simply wait.
+fn limited_for(status: u16, headers: &ureq::http::HeaderMap, now: u64) -> Option<u64> {
+    if status != 403 && status != 429 {
+        return None;
+    }
+    let number =
+        |name: &str| -> Option<u64> { headers.get(name)?.to_str().ok()?.trim().parse().ok() };
+    let after = number("retry-after");
+    if number("x-ratelimit-remaining") != Some(0) && after.is_none() {
+        return None;
+    }
+    let reset = number("x-ratelimit-reset").map(|at| at.saturating_sub(now));
+    Some(after.or(reset).unwrap_or(0))
 }
 
 /// Where GitHub serves release files from: `github.com/.../releases/download/...` answers 302 to
@@ -625,6 +656,8 @@ fn redirected(current: &str, location: &str) -> Option<String> {
 enum FetchError {
     /// Its last answer, which is none of 200 to 299.
     Status(u16),
+    /// It takes no more questions for so many seconds ([`limited_for`]).
+    Limited(u64),
     /// Sent on to an address [`hop_allowed`] refuses: that server alone, as the rest of an
     /// address can be a signed token.
     Refused(String),
@@ -636,6 +669,12 @@ impl std::fmt::Display for FetchError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Status(s) => write!(f, "HTTP {s}"),
+            Self::Limited(0) => write!(f, "too many requests from this network for now"),
+            Self::Limited(s) => write!(
+                f,
+                "too many requests from this network, again in {} min",
+                s.div_ceil(60)
+            ),
             Self::Refused(to) => write!(
                 f,
                 "it leads to {to}, where this source's files are not fetched from. If that is the \
@@ -647,14 +686,53 @@ impl std::fmt::Display for FetchError {
     }
 }
 
+/// A failure as the API answers it.
+#[derive(Debug)]
+struct Failure {
+    reason: &'static str,
+    message: String,
+}
+
+impl Failure {
+    /// `what`: the address or file it is about. A server that did not answer is one thing, and
+    /// one that did is another: the connection is fine then.
+    fn new(s: &Source, what: &str, e: &FetchError) -> Self {
+        Self {
+            reason: match e {
+                FetchError::Request(_) => "repos_unreachable",
+                FetchError::Status(404 | 410) => "not_found",
+                // The app's sentence for it names GitHub.
+                FetchError::Limited(_) if s.host == "github.com" => "rate_limited",
+                _ => "source_error",
+            },
+            message: format!("{what}: {e}"),
+        }
+    }
+
+    fn answer(self) -> Response {
+        let code = if self.reason == "not_found" {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_GATEWAY
+        };
+        api_err(code, self.reason, self.message)
+    }
+}
+
 /// GET `url`, following redirects while `allowed` takes each address, the first one too.
 fn fetch(
     allowed: &dyn Fn(&str) -> bool,
     url: &str,
-    accept: &str,
+    kind: Kind,
     patience: Option<Duration>,
 ) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
-    let agent = agent();
+    let agent = agent(kind);
+    let limits = agent.config().timeouts();
+    let accept = match kind {
+        Kind::List => "application/json",
+        // What makes api.github.com give the file and not its description.
+        Kind::File => "application/octet-stream",
+    };
     let mut current = url.to_string();
     for _ in 0..=MAX_REDIRECTS {
         if !allowed(&current) {
@@ -667,8 +745,8 @@ fn fetch(
         let resp = agent
             .get(&current)
             .config()
-            .timeout_connect(patience)
-            .timeout_recv_response(patience)
+            .timeout_connect(patience.or(limits.connect))
+            .timeout_recv_response(patience.or(limits.recv_response))
             .build()
             .header("User-Agent", "ps4upload")
             .header("Accept", accept)
@@ -677,6 +755,9 @@ fn fetch(
         let status = resp.status().as_u16();
         if resp.status().is_success() {
             return Ok(resp);
+        }
+        if let Some(secs) = limited_for(status, resp.headers(), now()) {
+            return Err(FetchError::Limited(secs));
         }
         let next = resp
             .headers()
@@ -758,7 +839,7 @@ const RELEASES_KEPT: Duration = Duration::from_secs(60 * 60);
 static RELEASES: Mutex<Vec<(String, Instant, Vec<Release>)>> = Mutex::new(Vec::new());
 
 /// The source's releases, as read in the last hour when they were.
-fn releases_kept_or_read(s: &Source) -> Result<Vec<Release>, String> {
+fn releases_kept_or_read(s: &Source) -> Result<Vec<Release>, Failure> {
     let key = releases_key(s);
     let kept = {
         let g = RELEASES.lock().unwrap_or_else(|e| e.into_inner());
@@ -781,20 +862,25 @@ fn releases_key(s: &Source) -> String {
 }
 
 /// A source's releases, newest first (as the host lists them).
-fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
+fn releases_of(s: &Source) -> Result<Vec<Release>, Failure> {
     let url = releases_api(&s.host, &s.owner, &s.repo);
-    let resp = fetch(&|to| hop_allowed(s, to), &url, "application/json", None)
-        .map_err(|e| format!("{url}: {e}"))?;
+    let failed = |e: FetchError| Failure::new(s, &url, &e);
+    // It answered, with something else than a list of releases.
+    let odd = |why: String| Failure {
+        reason: "source_error",
+        message: format!("{url}: {why}"),
+    };
+    let resp = fetch(&|to| hop_allowed(s, to), &url, Kind::List, None).map_err(failed)?;
     let bytes = resp
         .into_body()
         .with_config()
         .limit(16 << 20)
         .read_to_vec()
-        .map_err(|e| format!("{url}: {}", request_error(&e)))?;
-    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| format!("{url}: {e}"))?;
+        .map_err(|e| failed(FetchError::Request(e)))?;
+    let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| odd(e.to_string()))?;
     let list = v
         .as_array()
-        .ok_or_else(|| format!("{url}: not a list of releases"))?;
+        .ok_or_else(|| odd("not a list of releases".into()))?;
     let list: Vec<Release> = list
         .iter()
         .filter(|r| r["draft"].as_bool() != Some(true))
@@ -852,10 +938,6 @@ fn keep_source(root: &Path, s: &Source) -> Result<(), String> {
     write_json(&root.join("sources.json"), &all)
 }
 
-fn unreachable(e: String) -> Response {
-    api_err(StatusCode::BAD_GATEWAY, "repos_unreachable", e)
-}
-
 /// `GET /api/payloads/sources/{id}/releases` → `{"releases":[{tag, name, prerelease,
 /// published_at, asset, asset_url, size, files:[{name, size}]}]}`, as read in the last hour. `id`:
 /// a source's, or a catalog entry's.
@@ -866,7 +948,7 @@ pub async fn releases(State(st): State<AppState>, UrlPath(id): UrlPath<String>) 
     };
     match tokio::task::spawn_blocking(move || releases_kept_or_read(&s)).await {
         Ok(Ok(r)) => Json(json!({ "releases": r })).into_response(),
-        Ok(Err(e)) => unreachable(e),
+        Ok(Err(e)) => e.answer(),
         Err(_) => internal("reading the releases stopped"),
     }
 }
@@ -1028,8 +1110,7 @@ fn read_file(
     patience: Duration,
 ) -> Result<Vec<u8>, FetchError> {
     let read = |url: &str, patience: Option<Duration>| {
-        // What makes api.github.com give the file and not its description.
-        fetch(allowed, url, "application/octet-stream", patience)?
+        fetch(allowed, url, Kind::File, patience)?
             .into_body()
             .with_config()
             .limit(MAX_BYTES + 1)
@@ -1065,7 +1146,7 @@ fn download_inner(
     tag: Option<String>,
     file: Option<String>,
 ) -> Result<Version, Response> {
-    let list = releases_of(s).map_err(unreachable)?;
+    let list = releases_of(s).map_err(Failure::answer)?;
     let r = match &tag {
         Some(t) => list.iter().find(|r| &r.tag == t).ok_or_else(|| {
             api_err(
@@ -1117,9 +1198,9 @@ fn download_inner(
             ),
             e @ FetchError::Refused(_) => {
                 ps4upload_core::clog!(Warn, "payloads", "{}: {}: {e}", s.id, f.name);
-                unreachable(format!("{}: {e}", f.name))
+                Failure::new(s, &f.name, &e).answer()
             }
-            e => unreachable(format!("{}: {e}", shown(&f.url))),
+            e => Failure::new(s, shown(&f.url), &e).answer(),
         }
     })?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
@@ -1309,7 +1390,7 @@ pub async fn check_updates(State(st): State<AppState>, Query(q): Query<CheckQuer
                             );
                         }
                     }
-                    Err(e) => row["error"] = json!(e),
+                    Err(e) => row["error"] = json!(e.message),
                 }
                 Ok(row)
             })
@@ -1520,6 +1601,52 @@ mod tests {
         let own = source(other.trim_end_matches("/file.elf"));
         let got = read_file(&|to| hop_allowed(&own, to), &other, None, GITHUB_PATIENCE);
         assert_eq!(got.unwrap(), b"file");
+    }
+
+    /// A project that is gone, a server's limit and a file that takes long are not a connection
+    /// that is down.
+    #[test]
+    fn a_failure_of_a_source_says_which_it_is() {
+        const GONE: &str =
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const BROKEN: &str = "HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\npage";
+        const LIMIT: &str = "HTTP/1.1 403 Forbidden\r\nX-RateLimit-Remaining: 0\r\n\
+             Retry-After: 1801\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let asked = |reply: &'static str| {
+            let at = host(reply).0;
+            releases_of(&source(at.trim_end_matches("/file.elf"))).unwrap_err()
+        };
+        assert_eq!(asked(GONE).reason, "not_found");
+        assert_eq!(asked(BROKEN).reason, "source_error");
+        assert_eq!(asked(PAGE).reason, "source_error");
+        let limit = asked(LIMIT);
+        assert!(
+            limit.message.contains("again in 31 min"),
+            "{}",
+            limit.message
+        );
+        let nobody = releases_of(&source("http://127.0.0.1:1")).unwrap_err();
+        assert_eq!(nobody.reason, "repos_unreachable");
+        let github = Failure::new(&source("github.com"), "x", &FetchError::Limited(0));
+        assert_eq!(github.reason, "rate_limited");
+
+        let mut h = ureq::http::HeaderMap::new();
+        assert_eq!(limited_for(403, &h, 100), None, "a plain refusal");
+        h.insert("x-ratelimit-remaining", "0".parse().unwrap());
+        assert_eq!(limited_for(403, &h, 100), Some(0));
+        h.insert("x-ratelimit-reset", "160".parse().unwrap());
+        assert_eq!(limited_for(429, &h, 100), Some(60));
+        assert_eq!(limited_for(404, &h, 100), None);
+
+        // A file may take as long as bytes keep coming; a list may not.
+        assert_eq!(agent(Kind::File).config().timeouts().global, None);
+        assert!(agent(Kind::File)
+            .config()
+            .timeouts()
+            .recv_response
+            .is_some());
+        assert!(agent(Kind::List).config().timeouts().global.is_some());
     }
 
     /// A list that is there and can't be read is not an empty one: a source added then would be

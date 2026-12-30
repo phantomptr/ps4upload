@@ -144,6 +144,8 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   link_refused: "err_link_refused",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
+  // GitHub's limit on requests from one network: the engine's words say for how long.
+  rate_limited: "update_err_rate_limited_later",
   // A payload's download that is not what its release lists
   checksum_mismatch: "payloads_err_checksum",
   download_cut_short: "payloads_err_cut_short",

@@ -67,6 +67,7 @@ describe("engine reasons", () => {
     ["bad_request", "err_bad_request"],
     ["internal", "err_internal"],
     ["link_refused", "err_link_refused"],
+    ["rate_limited", "update_err_rate_limited_later"],
   ])("%s", (reason, key) => {
     expect(explainError(http(409, reason)).key).toBe(key);
   });
