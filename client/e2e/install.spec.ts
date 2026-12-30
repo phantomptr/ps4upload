@@ -125,6 +125,41 @@ test("an install under way is stopped after asking", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a slow install says why, and takes it back when that no longer holds", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  let lately: unknown = { bytes_per_sec: 20_000_000, reading: true };
+  await mockEngine(page, (path) => {
+    if (path !== "/api/queue") return undefined;
+    return {
+      body: {
+        items: [
+          item({
+            id: "q3",
+            label: "Big.pkg",
+            status: "running",
+            phase: "installing",
+            job: "7",
+            request: { src: "/pc/Big.pkg" },
+            info: { type: "PS4GD", size: 1000 },
+            progress: { transferred: 250, length: 1000, lately },
+          }),
+        ],
+        consoles: [{ console: TEST_PS4.addr, state: "running" }],
+      },
+    };
+  });
+  await openScreen(page, "/send", "Upload & Install");
+  const why = page.getByTestId("install-slow");
+  await expect(why).toContainText("Reading the package on this computer is what holds it back");
+  lately = { bytes_per_sec: 11_000_000, reading: false };
+  await expect(why).toContainText("all a 100 Mbit connection can carry", { timeout: 20_000 });
+  lately = null;
+  await expect(why).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByText("250 B / 1000 B (25%)")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("what is not a package is uploaded, into the folder asked for", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

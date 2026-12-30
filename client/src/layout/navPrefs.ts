@@ -1,13 +1,15 @@
 /**
- * The sidebar as the person arranged it in Settings: the fixed screens (Home, Remote Play, Bug
- * Report) first, then the pinned screens in pin order, then the sections without the pinned and
- * hidden screens. The fixed screens and Settings are never hidden or moved (navItems FIXED_NAV).
+ * The sidebar as the person arranged it: Home, Play and Rooms first, then the pinned screens in
+ * pin order, Bug Report and Thanks, then the sections, each without the pinned and hidden screens.
+ * The fixed screens and Settings are never hidden or moved (navItems FIXED_NAV).
  */
-import { groupNavItems, isArrangeable, NAV_ITEMS, type NavGroup, type NavItem } from "./navItems";
+import { ALL_NAV_ITEMS, groupNavItems, isArrangeable, NAV_ITEMS, TOP_NAV_ITEMS, type NavGroup, type NavItem } from "./navItems";
 
 export { isArrangeable };
 
 export interface ArrangedNav {
+  /** Home, then Play and Rooms where they are neither pinned nor hidden. */
+  top: NavItem[];
   pinned: NavItem[];
   groups: NavGroup[];
 }
@@ -20,18 +22,17 @@ export interface ArrangedNav {
 export function arrangeNav(
   hidden: readonly string[],
   pinned: readonly string[],
-  items: readonly NavItem[] = NAV_ITEMS,
 ): ArrangedNav {
-  const byRoute = new Map(items.map((i) => [i.to, i]));
+  const byRoute = new Map(ALL_NAV_ITEMS.map((i) => [i.to, i]));
   const pins = pinned
     .filter((to) => isArrangeable(to) && !hidden.includes(to))
     .map((to) => byRoute.get(to))
     .filter((i): i is NavItem => !!i);
   const shown = (i: NavItem) => !pins.includes(i) && (!isArrangeable(i.to) || !hidden.includes(i.to));
-  const groups = groupNavItems(items)
+  const groups = groupNavItems(NAV_ITEMS)
     .map((g) => ({ section: g.section, items: g.items.filter(shown) }))
     .filter((g) => g.items.length > 0);
-  return { pinned: pins, groups };
+  return { top: TOP_NAV_ITEMS.filter(shown), pinned: pins, groups };
 }
 
 /** Pins or unpins a screen. Any number of them can be pinned. */

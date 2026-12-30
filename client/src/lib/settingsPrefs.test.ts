@@ -4,7 +4,7 @@ import { restTrigger, stillBusy } from "./restAfterJobs";
 import { BACKUP_APP, BACKUP_KEYS, PLAY_KEYS, applyBackup, backupFileName, makeBackup, readBackup } from "./settingsBackup";
 import { whatsNewState, WHATS_NEW_SHOW_MS, parseSeen } from "./whatsNew";
 import { arrangeNav, isArrangeable, toggleHidden, togglePin } from "../layout/navPrefs";
-import { NAV_ITEMS } from "../layout/navItems";
+import { ALL_NAV_ITEMS } from "../layout/navItems";
 import { cleanNavList, cleanUiScale, parseSettings } from "../state/settings";
 
 const entry = (over: Partial<ActivityEntry>): ActivityEntry => ({
@@ -73,17 +73,24 @@ describe("sidebar", () => {
     expect(groups.map((g) => g.section)).toContain("nav_section_diagnostics");
   });
 
-  it("never hides or pins Home, Remote Play, Bug Report and Settings", () => {
+  it("never hides or pins Home, Bug Report, Thanks and Settings", () => {
     const all = arrangeNav(["/settings"], []).groups.flatMap((g) => g.items.map((i) => i.to));
     expect(all).toContain("/settings");
-    for (const to of ["/home", "/play", "/bug-report", "/settings"]) {
+    for (const to of ["/home", "/bug-report", "/thanks", "/settings"]) {
       expect(togglePin([], to)).toEqual([]);
       expect(toggleHidden([], [], to).hidden).toEqual([]);
     }
   });
 
+  it("hides and pins Play and Rooms, which leave the top", () => {
+    expect(arrangeNav([], []).top.map((i) => i.to)).toEqual(["/home", "/play", "/rooms"]);
+    const nav = arrangeNav(["/rooms"], ["/files", "/play"]);
+    expect(nav.top.map((i) => i.to)).toEqual(["/home"]);
+    expect(nav.pinned.map((i) => i.to)).toEqual(["/files", "/play"]);
+  });
+
   it("pins every screen there is, kept across a restart, and unpins a screen that is hidden", () => {
-    const all = NAV_ITEMS.map((i) => i.to).filter(isArrangeable);
+    const all = ALL_NAV_ITEMS.map((i) => i.to).filter(isArrangeable);
     expect(all.length).toBeGreaterThan(12);
     const pinned = all.reduce<string[]>((list, to) => togglePin(list, to), []);
     expect(pinned).toEqual(all);

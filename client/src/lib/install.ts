@@ -5,6 +5,7 @@
  */
 import type { PackageType, QueueItem } from "../api/engine";
 import { explainInstallCode, explainReason, installCodeKey, type PlainError, partName } from "./errorText";
+import type { Lately } from "./slowHint";
 
 /** Where the package is: on this computer (Stream & install) or already on the PS4. */
 export type InstallSource = "computer" | "console";
@@ -61,6 +62,8 @@ export interface InstallItem {
   length: number;
   restSec: number;
   preparing: boolean;
+  /** How fast the PS4 fetched it from this computer lately, where a cause can be named. */
+  lately: Lately | null;
   /** Uninstall the title first (the person asked to install it again). */
   reinstall: boolean;
   /** Asked to install over the game the PS4 has. */
@@ -266,11 +269,18 @@ export function fromQueueItem(item: QueueItem): InstallItem {
     length: count(progress.length),
     restSec: count(progress.rest_sec),
     preparing: progress.preparing === true,
+    lately: latelyOf(progress.lately),
     reinstall: !!item.uninstallFirst,
     over: item.request.over === true,
     parts: count(info.parts),
     problem: state === "already" ? undefined : queueProblem(item),
   };
+}
+
+function latelyOf(v: unknown): Lately | null {
+  const l = v as { bytes_per_sec?: unknown; reading?: unknown } | null | undefined;
+  const bytesPerSec = count(l?.bytes_per_sec);
+  return bytesPerSec > 0 ? { bytesPerSec, reading: l?.reading === true } : null;
 }
 
 /** Rows that can be removed from the list: not being worked on. */

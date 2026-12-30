@@ -211,6 +211,21 @@ pub fn over(url: &str) -> bool {
         })
 }
 
+/// The link the running install `task` on `addr` was given.
+pub(crate) fn url_of(addr: &str, task: i64) -> Option<String> {
+    let host = ps4upload_ava1::client::host_of(addr);
+    let task = task.to_string();
+    let runs = runs().lock().unwrap_or_else(|e| e.into_inner());
+    runs.iter().rev().find_map(|r| {
+        let r = r.lock().unwrap_or_else(|e| e.into_inner());
+        (r.state == "running"
+            && r.task.as_deref() == Some(task.as_str())
+            && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(&host))
+        .then(|| r.url.clone())
+        .flatten()
+    })
+}
+
 /// The packages on the PS4 `host` (lower case) that an install the engine follows reads now:
 /// their paths on the PS4.
 pub fn installing_from(host: &str) -> Vec<String> {
@@ -768,7 +783,7 @@ pub async fn history_route(State(st): State<AppState>, Query(q): Query<AddrQuery
     Json(json!({ "addr": addr, "runs": all })).into_response()
 }
 
-fn num(v: &Value, k: &str) -> u64 {
+pub(crate) fn num(v: &Value, k: &str) -> u64 {
     v.get(k)
         .and_then(|x| {
             x.as_u64()

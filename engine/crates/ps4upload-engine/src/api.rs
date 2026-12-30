@@ -278,6 +278,7 @@ pub(crate) async fn fs_delete_job(State(st): State<AppState>, Json(b): Json<Path
         return bad_path();
     };
     let args = json!({ "path": path }).to_string();
+    crate::just_there::wait(&c, &addr).await;
     match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
         Ok(id) => {
             let id = ava1::hex::encode(&id);
@@ -1424,6 +1425,7 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         return missing_addr();
     };
     if let Some(c) = &st.client {
+        crate::just_there::wait(c, &addr).await;
         if crate::pkg_host::is_later_on_console(c, &addr, &path).await {
             return crate::pkg_host::later_part();
         }
@@ -1643,8 +1645,9 @@ pub struct InstallStatusQuery {
 }
 
 /// `GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,
-/// rest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: "nexhen"`,
-/// and `message` when it failed.
+/// rest_sec, preparing, local_copy, lately?}`. An install nexHEN's installer took also says
+/// `via: "nexhen"`, and `message` when it failed. `lately` (`{bytes_per_sec, reading}`): how the PS4
+/// fetched the package from this computer in the last half minute, after an even flow only.
 pub async fn install_status(
     State(st): State<AppState>,
     Query(q): Query<InstallStatusQuery>,
@@ -1673,22 +1676,44 @@ pub(crate) async fn install_state(
     addr: Option<String>,
     task: i64,
 ) -> Result<Value, Box<Response>> {
-    if crate::nexhen::is_task(task) {
-        let Some(addr) = need_addr(addr) else {
-            return Err(Box::new(crate::missing_addr()));
-        };
-        return crate::nexhen::install_status(&addr, task).await;
-    }
     let host = need_addr(addr.clone()).unwrap_or_default();
-    let now = text_call_value(
-        st,
-        addr,
-        gen::METHOD_PKG_INSTALL,
-        json!({ "op": "status", "task": task.to_string() }),
-    )
-    .await;
-    // A failed one was taken off the PS4's list: it is told as it ended, not as unknown.
-    now.or_else(|e| st.queue.install_failure(&host, task).ok_or(e))
+    let mut now = if crate::nexhen::is_task(task) {
+        if host.is_empty() {
+            return Err(Box::new(crate::missing_addr()));
+        }
+        crate::nexhen::install_status(&host, task).await
+    } else {
+        let now = text_call_value(
+            st,
+            addr,
+            gen::METHOD_PKG_INSTALL,
+            json!({ "op": "status", "task": task.to_string() }),
+        )
+        .await;
+        // A failed one was taken off the PS4's list: it is told as it ended, not as unknown.
+        now.or_else(|e| st.queue.install_failure(&host, task).ok_or(e))
+    };
+    if let Ok(v) = &mut now {
+        say_lately(st, &host, task, v);
+    }
+    now
+}
+
+/// While the PS4 fetches the package from this computer: how fast that went lately, where a cause
+/// can be named (serve_pace.rs).
+fn say_lately(st: &AppState, host: &str, task: i64, v: &mut Value) {
+    use crate::install_runs::{num, token_of, url_of};
+    if num(v, "transferred") >= num(v, "length") {
+        return;
+    }
+    let url = url_of(host, task);
+    let lately = url
+        .as_deref()
+        .and_then(token_of)
+        .and_then(|t| st.pkg_host.lately(t));
+    if let (Some(o), Some(l)) = (v.as_object_mut(), lately) {
+        o.insert("lately".into(), json!(l));
+    }
 }
 
 /// The PS4's own installer could not be used for this one (`failed`, its answer): nexHEN's, when it

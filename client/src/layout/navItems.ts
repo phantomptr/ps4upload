@@ -52,17 +52,30 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-/** Above every section, in this order, never hidden or pinned: a way back to a known screen,
- *  the console's picture, and the way to report a problem. */
-export const FIXED_NAV_ITEMS: readonly NavItem[] = [
-  { to: "/home", key: "nav_home", icon: LayoutDashboard },
+const HOME_NAV_ITEM: NavItem = { to: "/home", key: "nav_home", icon: LayoutDashboard };
+
+/** Right under Home, outside the sections; hidden and pinned like the screens in them. */
+const PLAY_NAV_ITEMS: readonly NavItem[] = [
   // Go live is a panel of Remote Play (its own address, /go-live, still opens it).
   { to: "/play", key: "nav_remote_play", icon: MonitorPlay },
   // The public rooms to join or watch: /rooms opens Play on its Rooms tab (ROOMS_ROUTE).
   { to: "/rooms", key: "rooms_title", icon: Globe },
+];
+
+/** The top of the sidebar, above the pinned screens. */
+export const TOP_NAV_ITEMS: readonly NavItem[] = [HOME_NAV_ITEM, ...PLAY_NAV_ITEMS];
+
+/** Between the pinned screens and the sections: the way to report a problem, and thanks. */
+export const BELOW_PINNED_NAV_ITEMS: readonly NavItem[] = [
   { to: "/bug-report", key: "nav_bug_report", icon: Bug },
   { to: "/thanks", key: "thanks_nav", icon: Heart },
 ];
+
+/** Every screen outside the sections. */
+export const UNSECTIONED_NAV_ITEMS: readonly NavItem[] = [...TOP_NAV_ITEMS, ...BELOW_PINNED_NAV_ITEMS];
+
+/** The ones never hidden or pinned: a way back to a known screen is always there. */
+export const FIXED_NAV_ITEMS: readonly NavItem[] = [HOME_NAV_ITEM, ...BELOW_PINNED_NAV_ITEMS];
 
 /** The sections, grouped by what someone is trying to do: the same screens, names, icons and
  *  order as the sibling app's sidebar. */
@@ -100,8 +113,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: "/faq", key: "nav_help", icon: CircleHelp },
 ];
 
-/** Every screen of the sidebar: the fixed ones, then the sections. */
-export const ALL_NAV_ITEMS: readonly NavItem[] = [...FIXED_NAV_ITEMS, ...NAV_ITEMS];
+/** Every screen of the sidebar: the ones outside the sections, then the sections. */
+export const ALL_NAV_ITEMS: readonly NavItem[] = [...UNSECTIONED_NAV_ITEMS, ...NAV_ITEMS];
 
 /** Help's parts: its tabs (FAQ, About, What's new) and Thanks, for More and the palette. */
 export const HELP_ITEMS: readonly NavItem[] = [
@@ -138,9 +151,9 @@ export function navIsCurrent(to: string, pathname: string, search: string): bool
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
-/** Whether a screen can be pinned or hidden. */
+/** Whether a screen can be pinned or hidden: Play, Rooms, and the sections' but Settings. */
 export function isArrangeable(to: string): boolean {
-  return !FIXED_NAV.includes(to) && NAV_ITEMS.some((i) => i.to === to);
+  return !FIXED_NAV.includes(to) && ALL_NAV_ITEMS.some((i) => i.to === to);
 }
 
 /** Screens with a new address and nothing else changed: a pin or a hidden entry goes along. */
@@ -157,7 +170,6 @@ const NAV_JOINED: Readonly<Record<string, string>> = {
   "/collection": "/games",
   "/library": "/games",
   "/make-package": "/workshop",
-  "/go-live": "/play",
   "/transfers": "/tasks",
   "/logs": "/tasks",
   "/whats-new": "/faq",
@@ -169,6 +181,7 @@ const NAV_JOINED: Readonly<Record<string, string>> = {
 /** Screens that became a part of a screen that was there already. Its own entry says whether it
  *  is hidden: hiding Search never meant hiding Files. */
 const NAV_INTO: Readonly<Record<string, string>> = {
+  "/go-live": "/play",
   "/search": "/files",
   "/disk-usage": "/files",
   "/backup": "/files",
@@ -189,13 +202,30 @@ export function navMoved(to: string): string {
 }
 
 /**
+ * How a hidden Play or Rooms is stored. A saved "/play" from an older version did nothing for
+ * long, and may still be there. Only this spelling, written from 14.0.21 on, hides them, so nobody
+ * loses Play to an old choice with the update. It is part of the value, so it holds wherever the
+ * list goes: other browsers, other devices, settings.json, a backup.
+ */
+const HIDDEN_AS: Readonly<Record<string, string>> = { "/play": "/play#hidden", "/rooms": "/rooms#hidden" };
+
+/** The hidden list as it is saved (cleanHidden reads it back). */
+export function storedHidden(hidden: readonly string[]): string[] {
+  return hidden.map((to) => HIDDEN_AS[to] ?? to);
+}
+
+/**
  * A stored hidden list made current: old addresses become the screen that holds them now. A
  * screen made from several old ones stays hidden only if every one of them was hidden, and one
  * that took another in only if it was hidden itself, so nothing someone used disappears from the
  * sidebar.
  */
 export function cleanHidden(list: readonly unknown[]): string[] {
-  const given = new Set(list.filter((v): v is string => typeof v === "string"));
+  const given = new Set(
+    list
+      .filter((v): v is string => typeof v === "string" && !(v in HIDDEN_AS))
+      .map((v) => Object.keys(HIDDEN_AS).find((to) => HIDDEN_AS[to] === v) ?? v),
+  );
   const out: string[] = [];
   for (const v of given) {
     if (NAV_INTO[v]) continue;

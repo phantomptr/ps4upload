@@ -210,6 +210,8 @@ pub struct Client {
     on_session: Mutex<Option<SessionHook>>,
     /// The hosts last dialled through Tailscale (core's route.rs): their calls get longer.
     away: Mutex<std::collections::HashSet<String>>,
+    /// When each host last let this engine in or answered it.
+    answered: Mutex<HashMap<String, std::time::Instant>>,
 }
 
 /// Hears the host of a session that just opened.
@@ -239,6 +241,7 @@ impl Client {
             pending: tokio::sync::Mutex::default(),
             on_session: Mutex::default(),
             away: Mutex::default(),
+            answered: Mutex::default(),
         })
     }
 
@@ -458,6 +461,7 @@ impl Client {
         }
         let s = Arc::new(s);
         self.sessions.lock().await.insert(host.clone(), s.clone());
+        self.note_answer(&host);
         let hook = self
             .on_session
             .lock()
@@ -467,6 +471,21 @@ impl Client {
             hook(&host);
         }
         Ok(s)
+    }
+
+    fn note_answer(&self, host: &str) {
+        let mut a = self.answered.lock().unwrap_or_else(|e| e.into_inner());
+        a.insert(host.to_string(), std::time::Instant::now());
+    }
+
+    /// Whether `console` answered this engine within `within`. Asks nothing of the console; false
+    /// once its helper was asked to exit.
+    pub fn answered_within(&self, console: &str, within: Duration) -> bool {
+        self.answered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&host_of(console))
+            .is_some_and(|t| t.elapsed() < within)
     }
 
     /// Whether a session with `console` is open now. Asks nothing of the console.
@@ -531,7 +550,11 @@ impl Client {
         loop {
             tries -= 1;
             let s = self.session(console).await?;
-            match self.call_on(&s, console, method, body, timeout).await {
+            let said = self.call_on(&s, console, method, body, timeout).await;
+            if said.is_ok() {
+                self.note_answer(&host_of(console));
+            }
+            match said {
                 Ok(r) if r.status == gen::STATUS_OK => return Ok(r.body),
                 Ok(r) => {
                     return Err(Ava1Error::Refused {
@@ -658,6 +681,10 @@ impl Client {
             .call(console, gen::METHOD_NODE_SHUTDOWN, &[], SHUTDOWN_TIMEOUT)
             .await;
         self.forget(console).await;
+        self.answered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&host_of(console));
         r.map(|_| ())
     }
 

@@ -1498,6 +1498,7 @@ impl Queue {
                     "length": length,
                     "rest_sec": num("rest_sec"),
                     "preparing": preparing,
+                    "lately": s.get("lately"),
                 }));
             });
             let code = s.get("error").and_then(Value::as_str).unwrap_or("");

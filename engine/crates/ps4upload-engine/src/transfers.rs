@@ -1423,6 +1423,9 @@ impl Transfers {
         }
         let stall_after = self.stall_after.unwrap_or(STALL_AFTER);
         let fut = async {
+            for ps4 in copy.iter().map(|c| c.addr.as_str()).chain([addr]) {
+                crate::just_there::wait_unless(client, ps4, &cancel).await;
+            }
             if let Some(guard) = &guard {
                 guard().await?;
             }

@@ -43,9 +43,17 @@ You can check a download against `SHA256SUMS` on the same page.
 
 1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
    [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
-2. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
+2. Connect the computer or phone and the PS4 to the **same router**. A guest Wi-Fi or a VPN often
+   keeps them apart.
+3. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
-3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+4. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+5. Your first game: open **Upload & Install**, choose its package and install it.
+6. Turn on save backups: open **Save Data** and tick **Back up this PS4's saves by themselves**. The
+   copies are kept on the computer PS4Upload runs on.
+
+Nothing found, or the PS4 doesn't answer? Is it on, and not in rest mode? Compare the address with
+the one the PS4 shows: it can change after a restart.
 
 Send the helper only once per PS4 start. If it does not answer, wait about two minutes before
 trying again. Sending it again and again while it is starting can make the PS4 stop answering.
@@ -447,6 +455,14 @@ https://sourceforge.net/projects/phantomptr/files/PS4Upload/ (the same files as 
 On an iPhone the app can still tell you about a new version this way, but its download link goes to
 GitHub.
 
+## Can I arrange the sidebar?
+
+Yes. Hover a screen in the sidebar and press the pin to keep it in **Pinned**, near the top, or the
+crossed-out eye to hide it, **Play** and **Rooms** too. **More** has the same buttons for every
+screen, and brings a hidden one back. To change the order of the pins, press **Edit** beside
+**Pinned** (in the sidebar or in More) and use the arrows. **Settings › Sidebar** has it all in one
+list, with a button that puts everything back.
+
 ## Can I start a game from the app?
 
 Launching and closing games is turned off. It can crash the PS4; turn it on in **Settings ›
@@ -614,7 +630,88 @@ tested on a PS4 yet.
 Yes: each release has a Docker image with the app in your browser
 (`ghcr.io/phantomptr/ps4upload-engine-webui`) and one with the engine alone. Use host networking
 (Linux only), list the computers that may use it in `PS4UPLOAD_ALLOW_IP`, and keep `/data` on a
-volume. The README's "Docker / web UI" part has the commands. Not tested with a PS4 yet.
+volume. The README's "Docker / web UI" part has the commands, and the next answer has every step for
+a NAS. Not tested with a PS4 yet.
+
+## How do I run PS4Upload on a NAS (Synology, QNAP, Unraid, fnOS, ZSpace, UGREEN)?
+
+With Docker and a compose file. Any NAS that runs Docker containers for its own 64-bit Intel, AMD
+or ARM processor should do. Not tested on a NAS with a PS4 yet.
+
+**1. The compose file.** Make a folder on the NAS, and in it a file named `compose.yaml`:
+
+```yaml
+services:
+  ps4upload:
+    image: ghcr.io/phantomptr/ps4upload-engine-webui:latest
+    container_name: ps4upload
+    restart: unless-stopped
+    network_mode: host
+    # user: "1000:1000"                    # optional, see step 2
+    environment:
+      PS4UPLOAD_ALLOW_IP: "192.168.1.0/24" # your home network
+      PS4UPLOAD_BROWSE_ROOTS: "/pkgs"
+    volumes:
+      - ps4upload-data:/data
+      - ./ps4:/pkgs:ro                     # your packages
+
+volumes:
+  ps4upload-data:
+```
+
+Change `192.168.1.0/24` to your own network: if the NAS is `192.168.31.5`, write
+`192.168.31.0/24`. Then create a project from this file in your NAS's Docker app (on QNAP:
+**Container Station > Applications > Create**), or run `docker compose up -d` in the folder over
+SSH.
+
+**2. Folder permissions.** PS4Upload must be able to read the folder with your packages and to
+write to `/data`, where it keeps the key it pairs with.
+
+- Without a `user:` line it runs as user 65532. The `ps4upload-data` volume above fits that, and
+  your package folder must be readable for everyone.
+- Or set `user:` to the owner of your package folder: `ls -ln` in that folder shows both numbers.
+  Decide before the first start. If you change it later, `/data` can still belong to the old user:
+  the page then says that PS4Upload can't write to its data folder, and pairing fails. Run the
+  command the page shows, or this one with your own two numbers, and restart the container:
+
+```
+docker run --rm --user 0 --volumes-from ps4upload alpine chown -R 1000:1000 /data
+```
+
+**3. Open the page.** In a browser on the same network: `http://<the NAS's address>:19310/`. Add
+your PS4 under **Connection** and press **Send helper**.
+
+**4. Update.** In the folder with the compose file, run
+`docker compose pull && docker compose up -d`, or let your NAS's Docker app pull the newest image
+and create the container again. The volume keeps your settings. Then press **Send helper** again,
+so the PS4 gets the new helper too.
+
+**There is no password.** Whoever can open the page can install, delete and read files on your PS4.
+Keep it on your home network: no port forwarding on the router, and no public address through the
+NAS maker's remote access.
+
+## Can I build PS4Upload myself?
+
+Yes, on Windows, macOS and Linux. All of the source is public. The README has the commands for each
+system: [Build it yourself](https://github.com/phantomptr/ps4upload#build-it-yourself). In short:
+install the tools, get the source, then `make install-sdk`, `make setup` and `make dist`. The first
+build downloads a lot and takes a while; later ones are much faster.
+
+**When it stops with an error:**
+
+- **"PS4 Payload SDK not found"**: run `make install-sdk`.
+- **`cargo`, `rustc`, `node` or `npm` isn't found**: open a new terminal window after installing
+  them.
+- **`make` isn't found (Windows)**: run `winget install ezwinports.make`, open a new Git Bash window
+  and try again.
+- **A folder under `third_party` is empty**: run `git submodule update --init --recursive`.
+- **A library is missing (Linux)**: install the packages the README lists; other distributions have
+  their own names for them.
+- Something else: open an issue with your system and the last 30 lines of the output.
+
+The app you built comes from the same source, but its files aren't byte for byte the same as ours.
+To see that a download of ours was really built from this source, use the
+[GitHub CLI](https://cli.github.com): `gh attestation verify <file> -R phantomptr/ps4upload`.
 
 ## Behind my reverse proxy the engine answers 403 "host not allowed"
 

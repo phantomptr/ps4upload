@@ -46,6 +46,8 @@ export const ENGINE_URL = engineUrlFor(
 );
 
 const DEFAULT_TIMEOUT_MS = 8000;
+/** Starting a job on the PS4: the engine waits up to 10 s for one that was just there. */
+const JOB_START_TIMEOUT_MS = 30_000;
 /** The longest an answer that has begun may take to arrive. */
 const BODY_TIMEOUT_MS = 60_000;
 
@@ -922,6 +924,7 @@ export async function deletePath(
     await request("/api/ps4/fs/delete", {
       method: "POST",
       json: { addr, path },
+      timeoutMs: JOB_START_TIMEOUT_MS,
       ...opts,
     }),
   );
@@ -5295,7 +5298,7 @@ export async function copyPath(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<CopyStarted> {
-  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   return { job: str(json, "job") };
 }
 
@@ -5307,7 +5310,7 @@ export async function movePath(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<CopyStarted> {
-  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   return { job: str(json, "job") };
 }
 
@@ -5490,7 +5493,7 @@ export async function extractZip(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<string> {
-  const json = obj(await request("/api/ps4/fs/extract", { method: "POST", json: { addr, path, dest, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/extract", { method: "POST", json: { addr, path, dest, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   const job = str(json, "job");
   if (!job) throw new EngineError("bad_response", "the engine did not answer a job");
   return job;

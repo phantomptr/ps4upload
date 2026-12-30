@@ -69,6 +69,7 @@ async fn start_copy(
     mv: bool,
     overwrite: bool,
 ) -> Result<[u8; 16], ava1::Ava1Error> {
+    crate::just_there::wait(c, addr).await;
     let until = std::time::Instant::now() + CLEARED_WITHIN;
     loop {
         match c.job_copy(addr, from, to, mv, overwrite).await {
@@ -355,6 +356,7 @@ pub async fn extract(State(st): State<AppState>, Json(b): Json<ExtractBody>) -> 
     if b.overwrite {
         args["overwrite"] = json!("1");
     }
+    crate::just_there::wait(&c, &addr).await;
     match c
         .job_run(
             &addr,

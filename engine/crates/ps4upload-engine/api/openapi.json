@@ -27311,7 +27311,7 @@
     },
     "/api/ps4/install/status": {
       "get": {
-        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: \"nexhen\"`,\nand `message` when it failed.",
+        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy, lately?}`. An install nexHEN's installer took also says\n`via: \"nexhen\"`, and `message` when it failed. `lately` (`{bytes_per_sec, reading}`): how the PS4\nfetched the package from this computer in the last half minute, after an even flow only.",
         "parameters": [
           {
             "in": "query",
