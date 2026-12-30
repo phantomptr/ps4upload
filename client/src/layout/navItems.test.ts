@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import appSource from "../App.tsx?raw";
 import en from "../i18n/locales/en";
-import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, NAV_ITEMS, NAV_MOVED, ROOMS_ROUTE, cleanHidden, cleanPinned, groupNavItems, navHref, navIsCurrent } from "./navItems";
+import { ALL_NAV_ITEMS, NAV_ITEMS, NAV_MOVED, ROOMS_ROUTE, cleanHidden, cleanPinned, groupNavItems, navHref, navIsCurrent, storedHidden, UNSECTIONED_NAV_ITEMS } from "./navItems";
 
 const current = (url: string) => {
   const [pathname, search = ""] = url.split("?");
@@ -28,7 +28,7 @@ describe("the sidebar's screen on show", () => {
 describe("the sidebar's screens", () => {
   const names = en as Record<string, string>;
   it("are the sibling app's, by name and in its order", () => {
-    expect(FIXED_NAV_ITEMS.map((i) => names[i.key])).toEqual(["Home", "Play", "Rooms", "Bug Report", "Thanks & Support"]);
+    expect(UNSECTIONED_NAV_ITEMS.map((i) => names[i.key])).toEqual(["Home", "Play", "Rooms", "Bug Report", "Thanks & Support"]);
     expect(groupNavItems(NAV_ITEMS).map((g) => [names[g.section], ...g.items.map((i) => names[i.key])])).toEqual([
       ["Games & Content", "Games", "Upload & Install", "Workshop", "Save Data", "Cheats", "Screenshots & Clips", "Share"],
       ["Files & Storage", "Files", "Shared Folders", "Volumes", "Clean Up"],
@@ -73,6 +73,11 @@ describe("a screen that moved", () => {
       "/accounts",
       "/tasks",
     ]);
+  });
+  it("shows a Play hidden by an older version, and keeps one hidden by this one", () => {
+    expect(cleanHidden(["/cheats", "/play", "/rooms", "/go-live"])).toEqual(["/cheats"]);
+    expect(storedHidden(["/cheats", "/play", "/rooms"])).toEqual(["/cheats", "/play#hidden", "/rooms#hidden"]);
+    expect(cleanHidden(storedHidden(["/cheats", "/play", "/rooms"]))).toEqual(["/cheats", "/play", "/rooms"]);
   });
   it("never hides the screen it became a part of", () => {
     expect(cleanHidden(["/search", "/disk-usage", "/processes"])).toEqual([]);

@@ -5,7 +5,7 @@ import { useBackDismiss } from "../lib/systemBack";
 import { useNavigate } from "react-router";
 import { ArrowRight, Search } from "lucide-react";
 import { listGames, type Game } from "../api/engine";
-import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS } from "../layout/navItems";
+import { ALL_NAV_ITEMS, HELP_ITEMS } from "../layout/navItems";
 import { isArrangeable, togglePin } from "../layout/navPrefs";
 import { SHARE_SCREEN_ROUTE } from "../lib/consoleRoutes";
 import { UPDATE_FROM_WORDS } from "../lib/updateSource";
@@ -214,7 +214,7 @@ function useCommands(close: () => void, playable: Game[]): PaletteCommand[] {
           },
         }),
       );
-    const pins = NAV_ITEMS.filter((i) => isArrangeable(i.to)).map(
+    const pins = ALL_NAV_ITEMS.filter((i) => isArrangeable(i.to)).map(
       (i): PaletteCommand => {
         const name = tr(i.key);
         const isPinned = pinned.includes(i.to);

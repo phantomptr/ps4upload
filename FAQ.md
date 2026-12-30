@@ -447,6 +447,14 @@ https://sourceforge.net/projects/phantomptr/files/PS4Upload/ (the same files as 
 On an iPhone the app can still tell you about a new version this way, but its download link goes to
 GitHub.
 
+## Can I arrange the sidebar?
+
+Yes. Hover a screen in the sidebar and press the pin to keep it in **Pinned**, near the top, or the
+crossed-out eye to hide it, **Play** and **Rooms** too. **More** has the same buttons for every
+screen, and brings a hidden one back. To change the order of the pins, press **Edit** beside
+**Pinned** (in the sidebar or in More) and use the arrows. **Settings › Sidebar** has it all in one
+list, with a button that puts everything back.
+
 ## Can I start a game from the app?
 
 Launching and closing games is turned off. It can crash the PS4; turn it on in **Settings ›
