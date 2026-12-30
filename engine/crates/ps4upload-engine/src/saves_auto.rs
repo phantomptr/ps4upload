@@ -666,11 +666,13 @@ impl AutoBackup {
             self.lock().consoles.entry(key.clone()).or_default().ps4_id = Some(id.clone());
         }
         let ps4 = ps4.as_deref();
-        let mut being_written = titles_being_written(&st.transfers.list(), addr);
-        being_written.extend(crate::save_pairs::titles_under_way(
-            st.data_dir.as_deref(),
-            addr,
-        ));
+        // Asked for each game: a restore can begin while the games before it are copied.
+        let being_restored = |tid: &str| {
+            titles_being_written(&st.transfers.list(), addr).contains(tid)
+                || crate::save_pairs::titles_under_way(st.data_dir.as_deref(), addr)
+                    .iter()
+                    .any(|t| t == tid)
+        };
         let dir = self.dir(st.data_dir.as_deref());
         let settings = self.settings();
         let keep = settings.keep.clamp(1, 50);
@@ -799,7 +801,7 @@ impl AutoBackup {
             let mut made: Option<PathBuf> = None;
             if !changed {
                 // Unchanged: nothing to copy here.
-            } else if being_written.contains(&tid) {
+            } else if being_restored(&tid) {
                 // A restore is half-way: one save's key is there and its image still on the way.
                 // A copy taken now would be of a save that never was, and would push out a
                 // version that was. The next pass takes it.
@@ -846,6 +848,13 @@ impl AutoBackup {
                     let _ = std::fs::remove_dir_all(&folder);
                     out.waiting.push(json!({ "title_id": tid, "why": why }));
                     self.item_step(&run_id, &row, step, Some(words));
+                    continue;
+                }
+                // Nor is one of a save that a restore began to write meanwhile.
+                if being_restored(&tid) {
+                    let _ = std::fs::remove_dir_all(&folder);
+                    let words = "its saves are being restored";
+                    self.item_step(&run_id, &row, step::SKIPPED, Some(words));
                     continue;
                 }
                 if let Some(id) = ps4 {
@@ -2526,6 +2535,47 @@ mod tests {
         assert_eq!(pass.waiting[0]["why"], "refused", "{pass:?}");
         let said = a.newly_failed("127.0.0.1", "interval", &pass);
         assert!(said.is_some_and(|s| s.contains("sdimg_A")), "{pass:?}");
+    }
+
+    /// Restores that begin while a pass runs: of the game it is on, and of one it comes to later.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_restore_that_begins_during_a_pass_is_seen() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        for (tid, size) in [
+            ("CUSA00001", 64 << 20),
+            ("CUSA00002", 50),
+            ("CUSA00003", 50),
+        ] {
+            let save = format!("/user/home/10c8cf6e/savedata/{tid}");
+            node.put(&format!("{save}/sdimg_A"), vec![1; size]);
+            node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        }
+        let mut st = crate::tests::state(Some(node.client.clone()));
+        st.data_dir = Some(node.scratch().join("engine"));
+        let a = AutoBackup::quick(None);
+        let dir = node.scratch().join("b");
+        a.lock().settings.dir = dir.display().to_string();
+        let restores = async {
+            while !dir.join("CUSA00001").is_dir() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            for tid in ["CUSA00001", "CUSA00002"] {
+                let half = json!({ "new": "x", "old": "y" });
+                let pair = json!({
+                    "id": tid, "addr": "127.0.0.1", "title_id": tid, "user": "10c8cf6e",
+                    "save": "A", "dest": format!("/user/home/10c8cf6e/savedata/{tid}"),
+                    "image": half, "key": half, "safety": "z",
+                });
+                let pair = serde_json::from_value(pair).unwrap();
+                crate::save_pairs::put(st.data_dir.as_deref(), &pair).unwrap();
+            }
+        };
+        let never = AtomicBool::new(false);
+        let pass = a.pass(&st, "127.0.0.1", "interval", None, &never);
+        let (pass, ()) = tokio::join!(pass, restores);
+        let done: Vec<_> = pass.backed_up.iter().map(|b| &b["title_id"]).collect();
+        assert_eq!(done, ["CUSA00003"], "{pass:?}");
+        assert_eq!(versions(&dir, None).len(), 1);
     }
 
     #[test]
