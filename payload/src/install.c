@@ -268,6 +268,8 @@ static int install_over(bgft_download_param_ex_t *p, int refused, int *task) {
 
 static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len);
 
+static int task_state(int task);
+
 static int start_local(const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
     char path[1024], url[1040], name[PKG_PARTS_NAME_MAX];
     pkg_info_t info;
@@ -338,6 +340,9 @@ static int start_local(const char *body, size_t len, int check, uint8_t *out, si
                      "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
                      (unsigned)rc, already_installed(rc) ? "true" : "false",
                      info.content_id);
+    /* The PS4 reads the file on its own from here on: Clean Up asks. */
+    pkg_serve_set_state(task_state);
+    pkg_serve_whole(path, task);
     return reply(out, cap, out_len,
                  "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\",\"title_id\":\"%s\",\"type\":\"%s\",\"size\":%llu,\"patch\":%s}",
                  task, info.content_id, info.title_id, info.bgft_type, (unsigned long long)info.size,
@@ -542,6 +547,16 @@ static int pkg_goes(const char *tid, int patch, int wait_ms) {
     return 0;
 }
 
+/* The wait for the installer's lock can be as long as another install's start: a game opened in that
+ * time is seen here, right before it is asked for. B.mu is held; 1: it was let go, and `out` answers. */
+static int runs_now(const char *tid, uint8_t *out, size_t cap, size_t *out_len, int *rc) {
+    if (proc_title_running(tid) != 1) return 0;
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] uninstall %s refused: it is running now\n", tid);
+    *rc = reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\"}");
+    return 1;
+}
+
 /* {"op":"uninstall","title_id":"CUSA12345","what":"game"|"patch"}: the game (with its patch and
  * add-ons, as the home screen's Delete does) or only its patch. "gone":"1" (Health): the caller
  * looked and its files are on no drive, only its entry is left; the installer says that there is no
@@ -570,6 +585,7 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
     }
+    if (runs_now(tid, out, cap, out_len, &rc)) return rc;
     start_tracef("SONY uninstall %s %s begin", patch ? "patch of" : "game", tid);
     rc = patch ? sceAppInstUtilAppUnInstallPat(tid) : sceAppInstUtilAppUnInstall(tid);
     start_tracef("SONY uninstall %s end rc=0x%x", tid, (unsigned)rc);
@@ -627,6 +643,7 @@ static int uninstall_addon(const char *body, size_t len, uint8_t *out, size_t ca
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
     }
+    if (runs_now(tid, out, cap, out_len, &rc)) return rc;
     start_tracef("SONY uninstall add-on %s %s begin", tid, label);
     rc = sceAppInstUtilAppUnInstallAddcont(tid, label);
     start_tracef("SONY uninstall add-on %s %s end rc=0x%x", tid, label, (unsigned)rc);

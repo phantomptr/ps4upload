@@ -456,6 +456,10 @@ int main(void) {
         ms_test_running = 1;
         CHECK(ms_restore(TID, 0, stamp, &r) == MS_RUNNING);
         CHECK(has(ua, "sdimg_SAVE0", "image-2"));
+        /* opened while the saves of now are copied: nothing written either */
+        ms_test_running = 2;
+        CHECK(ms_restore(TID, 0, stamp, &r) == MS_RUNNING && ms_test_running == 1);
+        CHECK(has(ua, "sdimg_SAVE0", "image-2"));
         ms_test_running = 0;
 
         CHECK(ms_restore(TID, 0, "20000101-000000", &r) == MS_ERR);

@@ -32,6 +32,11 @@ void pkg_serve_task(uint32_t session, int task);
 /* That install is over. */
 void pkg_serve_task_over(int task);
 void pkg_serve_stop(uint32_t session);
+/* A whole package file at `path` was handed to the installer as `task`: it reads the file itself. */
+void pkg_serve_whole(const char *path, int task);
+/* 1 while an install may still read the file at `path`: a part of a package served here, or a whole one
+ * whose task is not known to be over. Asks about the task (the set_state call), so never under a lock. */
+int pkg_serve_reads(const char *path);
 /* How many packages are served now. */
 int pkg_serve_open(void);
 /* The helper stops: every session ends; waits up to `wait_ms` for the thread. 1 when it is gone. */

@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "path_policy.h"
+#include "pkg_serve.h"
 
 #ifndef MC_HOST_TEST
 #include "apps.h"
@@ -79,10 +80,11 @@ static int same_folder(const char *a, const char *b) {
 }
 #endif
 
-/* Whether the install queue still has to install the package at path, or one it is a later part of. */
+/* Whether the package at path is being installed, or the install queue still has to install it or one it
+ * is a later part of. */
 static int queued_package(const char *path) {
+    if (pkg_serve_reads(path)) return 1; /* an install that was not Minion's: the app's */
 #ifdef MC_HOST_TEST
-    (void)path;
     return 0;
 #else
     mq_item_t *q = calloc(MQ_MAX, sizeof *q);
