@@ -315,7 +315,7 @@ function SigninDialog({
             {pickInBrowser && (
               <div className="flex flex-col gap-2">
                 <p className="text-[var(--color-muted)]">{tr("np_web_pick")}</p>
-                <BrowserPick accept=".elf,.ELF" onStaged={(s) => void (s.paths[0] && checkPicked(s.paths[0]))} />
+                <BrowserPick accept=".elf,.ELF" onStaged={(paths) => void (paths[0] && checkPicked(paths[0]))} />
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">

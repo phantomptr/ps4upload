@@ -42515,6 +42515,19 @@
                 "null"
               ]
             }
+          },
+          {
+            "description": "Bytes of everything about to be sent: refused at once when that does not fit, not after\nhours of copying. Without a file it only starts the upload.",
+            "in": "query",
+            "name": "total_bytes",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -42530,16 +42543,34 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "files": {},
-                    "root": {
-                      "type": "string"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "files": {
+                          "type": "array"
+                        },
+                        "root": {
+                          "type": "null"
+                        },
+                        "upload_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     },
-                    "upload_id": {
-                      "type": "string"
+                    {
+                      "properties": {
+                        "files": {},
+                        "root": {
+                          "type": "string"
+                        },
+                        "upload_id": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     }
-                  },
-                  "type": "object"
+                  ]
                 }
               }
             },
@@ -42557,6 +42588,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Not found"
           },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
@@ -42566,7 +42601,30 @@
             "description": "Unavailable"
           },
           "507": {
-            "$ref": "#/components/responses/Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        },
+                        "free": {},
+                        "need": {},
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
             "description": "Not enough space"
           },
           "default": {
@@ -42618,6 +42676,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "503": {
             "$ref": "#/components/responses/Error",

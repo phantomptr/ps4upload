@@ -32,11 +32,13 @@ export function choicesFor(path: string): SourceChoice[] {
 /** `path` is a later volume of an archive whose first one is in the list too: "g.part2.rar" with
  *  "g.part1.rar", "g.r00" with "g.rar". It is read along with that one. */
 export function comesWithFirstVolume(path: string, paths: readonly string[]): boolean {
-  const all = paths.map((p) => p.toLowerCase());
   const p = path.toLowerCase();
   const part = /^(.*\.part)(\d{1,5})(\.rar)$/.exec(p);
+  const old = part ? null : /^(.*)\.[r-z]\d\d$/.exec(p);
+  // Most names are neither: a list of thousands is not read through for each of them.
+  if (!part && !old) return false;
+  const all = paths.map((x) => x.toLowerCase());
   if (part) return Number(part[2]) > 1 && all.some((x) => x.startsWith(part[1]) && /^0*1\.rar$/.test(x.slice(part[1].length)));
-  const old = /^(.*)\.[r-z]\d\d$/.exec(p);
   return !!old && all.includes(`${old[1]}.rar`);
 }
 
@@ -45,8 +47,10 @@ export function comesWithFirstVolume(path: string, paths: readonly string[]): bo
 export function addRows(rows: readonly BatchRow[], paths: readonly string[]): BatchRow[] {
   const out = [...rows];
   const all = [...rows.map((r) => r.path), ...paths];
+  const there = new Set(rows.map((r) => r.path));
   for (const path of paths) {
-    if (out.some((r) => r.path === path)) continue;
+    if (there.has(path)) continue;
+    there.add(path);
     out.push({ path, include: !comesWithFirstPart(path, all) && !comesWithFirstVolume(path, all), choice: isPackageLink(path) ? "install" : (choicesFor(path)[0] ?? null) });
   }
   return out;
@@ -83,4 +87,14 @@ export function sameNames(upload: readonly string[]): ReadonlySet<string> {
 /** What the folder already has under this source's name. */
 export function alreadyThere(path: string, here: ReadonlyMap<string, FsEntry["kind"]> | null): boolean {
   return here?.has(localBaseName(path)) ?? false;
+}
+
+/** Rows drawn at first, and with each "Show more": thousands at once would freeze the page. */
+export const ROWS_STEP = 100;
+
+/** The rows of a long list that are drawn: the first `shown`, and those that hold it back until
+ *  they are changed (`stops`), up to a step of them at a time. */
+export function drawnRows(rows: readonly BatchRow[], shown: number, stops: ReadonlySet<string>): BatchRow[] {
+  const held = new Set([...stops].slice(0, ROWS_STEP));
+  return rows.filter((r, i) => i < shown || held.has(r.path));
 }

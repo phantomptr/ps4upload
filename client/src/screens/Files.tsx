@@ -97,7 +97,7 @@ import {
   canShowInFolder,
   showInFolder,
 } from "../lib/desktop";
-import { droppedEntries, groupDropped } from "../lib/droppedFiles";
+import { canPickFolder } from "../lib/droppedFiles";
 import { useEdgeFade } from "../lib/edgeFade";
 import { errorText, failedWith, needsConnection, withDetails } from "../lib/errorText";
 import { formatBytes, percent } from "../lib/format";
@@ -569,7 +569,7 @@ function Browser({
   }, [desktop, shown, upload]);
 
   // In a browser: picked with its own file window or dropped on the page, sent to the engine first.
-  const picker = useBrowserPick({ folder: true, onStaged: (st) => void upload(st.root ? [st.root] : st.paths) });
+  const picker = useBrowserPick({ folder: true, keepWhole: "on_failure", onStaged: (paths) => void upload(paths) });
   const pageDrop = desktop
     ? {}
     : {
@@ -586,9 +586,7 @@ function Browser({
           if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           setDragOver(false);
-          void groupDropped(droppedEntries(e.dataTransfer))
-            .then(picker.send)
-            .catch((err: unknown) => setNotice({ tone: "bad", text: errorText(tr, err) }));
+          picker.drop(e.dataTransfer);
         },
       };
   /** What there is to know about adding here, under the list. */
@@ -1166,7 +1164,7 @@ function Browser({
         adding={picker.busy}
         onSearch={(pattern) => onSearch(pattern, path)}
         onAddFiles={() => (desktop ? void pick(false) : picker.pickFiles())}
-        onAddFolder={!desktop ? picker.pickFolder : inPlace ? () => void pick(true) : undefined}
+        onAddFolder={!desktop ? (canPickFolder() ? picker.pickFolder : undefined) : inPlace ? () => void pick(true) : undefined}
         onAddArchive={desktop ? () => void chooseArchive() : undefined}
         onAddByPath={desktop ? undefined : () => setAsk({ kind: "by_path" })}
         onAddLink={() => setAsk({ kind: "link" })}

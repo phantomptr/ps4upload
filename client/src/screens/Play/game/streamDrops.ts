@@ -41,8 +41,7 @@ export async function installDropped(p: DroppedPackage): Promise<void> {
   if (!p.file) return;
   // The browser's file goes to the engine first (it cannot read the browser's disk).
   try {
-    const staged = await stageFiles([p.file], () => {});
-    for (const path of staged.paths) add(path);
+    for (const path of await stageFiles([p.file])) add(path);
   } catch (e) {
     pushNotice("critical", `${trStatic("rp_drop_failed", "The install didn't complete.")} ${p.name}: ${plainText(tr, explainError(e))}`);
   }

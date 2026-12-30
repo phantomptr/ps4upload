@@ -2,7 +2,7 @@
 // finished install cleared, a lost one tried again, an install stopped after asking, a file that
 // is not a package, and a queue that could not be read. No engine runs and no PS4 is contacted.
 import { expect, test } from "@playwright/test";
-import { FAILED_500, INTERNAL, INTERNAL_TEXT, TEST_PS4, bodyOf, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
+import { FAILED_500, INTERNAL, INTERNAL_TEXT, TEST_PS4, bodyOf, mockEngine, openScreen, seedConsole, stagedNames, watchErrors } from "./fixtures/engine";
 
 const item = (p: Record<string, unknown>) => ({
   console: TEST_PS4.addr,
@@ -230,7 +230,7 @@ test("several files are reviewed before anything starts", async ({ page }) => {
   const at = (name: string) => `/stage/u1/${name}`;
   await mockEngine(page, (path, req) => {
     if (path === "/api/upload/stage")
-      return { body: { upload_id: "u1", files: ["game.pkg", "mods.zip", "note.txt"].map((n) => ({ path: at(n) })), root: null } };
+      return { body: { upload_id: "u1", files: stagedNames(req).map((n) => ({ path: at(n) })), root: null } };
     if (path === "/api/local/list")
       return { body: { path: "/stage/u1", entries: [{ name: "note.txt", kind: "file", size: 2048, mtime: 1 }], truncated: false } };
     if (path === "/api/ps4/fs/list")
