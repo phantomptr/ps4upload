@@ -137,6 +137,19 @@ export interface ActivityEntry {
   /** The engine's queue item this entry follows (an install). Like `transfers`, it outlives a
    *  reload of the page. */
   queueItem?: string;
+  /** The job on the PS4 this entry follows (a copy, a move, an unzip). Like `transfers`, it
+   *  outlives a reload of the page. */
+  job?: Ps4JobRef;
+  /** The engine's copy of a whole PS4 this entry follows (it outlives a reload of the page too). */
+  backup?: string;
+}
+
+/** A job on a PS4. `move`: its two paths, which alone can say that a move the PS4 no longer lists
+ *  came to its end (each file leaves the first place once its copy is safe). */
+export interface Ps4JobRef {
+  addr: string;
+  id: string;
+  move?: { from: string; to: string };
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
@@ -223,8 +236,8 @@ const isOutcome = (v: unknown): v is ActivityOutcome =>
   v === "running" || v === "done" || v === "failed" || v === "stopped";
 
 /** The stored history as read back: bad entries dropped, newest first, at most MAX_ENTRIES.
- *  A running entry that follows engine uploads or a package build stays running (it is followed
- *  again); any other running entry ended when the app closed. */
+ *  A running entry that follows something the engine or the PS4 does (uploads, a package build, a
+ *  copy on the PS4) stays running (it is followed again); any other running entry ended when the app closed. */
 export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
   if (!raw) return [];
   let parsed: unknown;
@@ -248,7 +261,11 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
       endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
     };
     const followed =
-      (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string" || !!entry.queueItem;
+      (entry.transfers && entry.transfers.length > 0) ||
+      typeof entry.build === "string" ||
+      !!entry.queueItem ||
+      typeof entry.job?.id === "string" ||
+      typeof entry.backup === "string";
     if (entry.outcome === "running" && !followed) {
       entry.outcome = "stopped";
       entry.endedAt = now;

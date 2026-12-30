@@ -108,7 +108,7 @@ import { isInstallPath } from "../lib/pkgParts";
 import { usePayloadsStore } from "../lib/payloads";
 import { isHelperName, isPayloadName, runPayload, RunRefused } from "../lib/runPayload";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { errorWords, onActivityFinished, setStopper, track, useActivity } from "../state/activity";
+import { errorWords, followJob, onActivityFinished, setStopper, track, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useInstallQueue } from "../state/installQueue";
 import { consoleInstallOrder, withoutLaterParts } from "../lib/consoleInstallOrder";
@@ -896,6 +896,7 @@ function Browser({
         const r = op === "copy" ? await copyPath(addr, from, to, false) : await movePath(addr, from, to, false);
         logAction(`${op}: ${from} -> ${to}${r.job ? ` (job ${r.job})` : ""}`);
         if (r.job) {
+          void followJob(act, { addr, id: r.job, ...(op === "move" ? { move: { from, to } } : {}) });
           setFileJob({ id: r.job, op, name, act });
           return;
         }

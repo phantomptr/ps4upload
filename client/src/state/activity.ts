@@ -1,11 +1,23 @@
 /**
  * The Activity history every screen writes to (lib/activity.ts holds the pure parts): a screen
  * `start`s an entry when it begins a job and `finish`es it when the job ends, or wraps the job in
- * `track`. Engine uploads (Files, a save restore) are followed here by `followTransfers`, so their
- * entries end even when the screen that started them is closed. Kept in localStorage.
+ * `track`. Engine uploads (Files, a save restore) are followed here by `followTransfers`, jobs on the
+ * PS4 (a copy, a move, an unzip) by `followJob` and a copy of a whole PS4 by `followConsoleBackup`,
+ * so their entries end even when the screen that started them is closed: a hidden screen runs no
+ * effects, and an entry that never ends keeps this device and the PS4 awake. Kept in localStorage.
  */
 import { create } from "zustand";
-import { cancelTransfer, listTransfers } from "../api/engine";
+import {
+  cancelConsoleBackup,
+  cancelJob,
+  cancelTransfer,
+  consoleBackupStatus,
+  EngineError,
+  listTransfers,
+  pathGone,
+  waitForJob,
+  type ConsoleBackupStatus,
+} from "../api/engine";
 import {
   addEntry,
   loadEntries,
@@ -13,6 +25,7 @@ import {
   type ActivityEntry,
   type ActivityKind,
   type ActivityOutcome,
+  type Ps4JobRef,
 } from "../lib/activity";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 
@@ -232,7 +245,112 @@ async function pollLoop(): Promise<void> {
   }
 }
 
-// Entries still running from before a reload follow their uploads again.
+/** Keeps what a running entry follows with it, so a reload of the page follows it again. */
+function keepWith(id: string, patch: Pick<ActivityEntry, "job"> | Pick<ActivityEntry, "backup">): void {
+  const entries = useActivity
+    .getState()
+    .entries.map((e) => (e.id === id && e.outcome === "running" ? { ...e, ...patch } : e));
+  persist(entries);
+  useActivity.setState({ entries });
+}
+
+// ------------------------------------------------------------- jobs on the PS4
+
+const JOB_POLL_MS = 700;
+
+/** How far a followed job on the PS4 is and, once it is over, how it ended. */
+export interface Ps4JobLook {
+  done: number;
+  total: number;
+  end?: { outcome: "done" | "failed" | "stopped"; error?: string; errorKey?: string };
+}
+
+/** By entry id, for the screen that started the job (Files): it only shows this. */
+export const usePs4Jobs = create<{ byAct: Record<string, Ps4JobLook> }>(() => ({ byAct: {} }));
+
+/** What the PS4 no longer lists: only a move's own two paths can say that it was finished. */
+async function endUnlisted(job: Ps4JobRef): Promise<NonNullable<Ps4JobLook["end"]>> {
+  if (job.move) {
+    try {
+      if ((await pathGone(job.addr, job.move.from)) && !(await pathGone(job.addr, job.move.to))) return { outcome: "done" };
+    } catch {
+      // The PS4 doesn't say.
+    }
+  }
+  return { outcome: "failed", errorKey: "err_job_unknown" };
+}
+
+/** Follows a job on the PS4 to its end, with a Stop that cancels it there. */
+export async function followJob(id: string, job: Ps4JobRef): Promise<void> {
+  const put = (p: Partial<Ps4JobLook>) =>
+    usePs4Jobs.setState((s) => ({ byAct: { ...s.byAct, [id]: { ...(s.byAct[id] ?? { done: 0, total: 0 }), ...p } } }));
+  put({ done: 0, total: 0 });
+  keepWith(id, { job });
+  setStopper(id, () => void cancelJob(job.addr, job.id).catch(() => {}));
+  let end: NonNullable<Ps4JobLook["end"]>;
+  let bytes: EndExtras = {};
+  try {
+    const last = await waitForJob(job.addr, job.id, {
+      pollMs: JOB_POLL_MS,
+      onLook: (j) => {
+        bytes = { bytes: j.done, totalBytes: j.total };
+        put({ done: j.done, total: j.total });
+        useActivity.getState().update(id, bytes);
+      },
+    });
+    if (last === "gone") end = await endUnlisted(job);
+    else if (last.state === "done") end = { outcome: "done" };
+    else if (last.state === "cancelled" || last.error === "cancelled") end = { outcome: "stopped" };
+    else end = { outcome: "failed", error: last.error };
+  } catch (e) {
+    end = { outcome: "failed", error: errorWords(e) };
+  }
+  const { outcome, ...why } = end;
+  useActivity.getState().finish(id, outcome, { ...bytes, ...why });
+  put({ end });
+}
+
+// ------------------------------------------------------------- a copy of a whole PS4
+
+const BACKUP_POLL_MS = 1000;
+
+/** By entry id, for the screen that shows it. */
+export const useConsoleBackups = create<{ byAct: Record<string, ConsoleBackupStatus> }>(() => ({ byAct: {} }));
+
+/** Follows the engine's copy of a whole PS4 (`first`: what starting it answered) to its end. */
+export async function followConsoleBackup(id: string, backup: string, first?: ConsoleBackupStatus): Promise<void> {
+  keepWith(id, { backup });
+  setStopper(id, () => void cancelConsoleBackup(backup).catch(() => {}));
+  const put = (s: ConsoleBackupStatus) => useConsoleBackups.setState((x) => ({ byAct: { ...x.byAct, [id]: s } }));
+  const { finish } = useActivity.getState();
+  let s = first;
+  let failures = 0;
+  for (;;) {
+    if (s) {
+      put(s);
+      if (s.state === "done") return finish(id, "done", { bytes: s.bytes, totalBytes: s.bytes });
+      if (s.state === "cancelled") return finish(id, "stopped");
+      if (s.state === "failed") return finish(id, "failed", { error: s.error ?? "" });
+    }
+    await new Promise<void>((r) => setTimeout(r, BACKUP_POLL_MS));
+    try {
+      s = await consoleBackupStatus(backup, { quiet: true });
+      failures = 0;
+    } catch (e) {
+      // The engine started again meanwhile: the backup ended with the one that ran it. Any other
+      // missed answer is asked again.
+      const forgotten = e instanceof EngineError && e.status === 404;
+      if (!forgotten && ++failures < MAX_POLL_FAILURES) continue;
+      if (s) put({ ...s, state: "failed", error: errorWords(e) });
+      return finish(id, "failed", forgotten ? { error: errorWords(e) } : { errorKey: "activity_lost_engine" });
+    }
+  }
+}
+
+// Entries still running from before a reload follow their work again.
 for (const e of useActivity.getState().entries) {
-  if (e.outcome === "running" && e.transfers?.length) followTransfers(e.id, e.transfers);
+  if (e.outcome !== "running") continue;
+  if (e.transfers?.length) followTransfers(e.id, e.transfers);
+  else if (e.job) void followJob(e.id, e.job);
+  else if (e.backup) void followConsoleBackup(e.id, e.backup);
 }
