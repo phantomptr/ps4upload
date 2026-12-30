@@ -1438,6 +1438,7 @@ const zhTW: Translations = {
   cleanup_confirm: "要從 PS4 刪除 {n} 項（{size}）嗎？刪除後無法復原。",
   cleanup_activity_label: "清理：{n} 項",
   cleanup_refused: "有 {n} 項沒有刪除：應用程式只會刪除資料資料夾裡的內容。",
+  cleanup_refused_used: "有 {n} 項沒有刪除：它們仍在使用中，或者在尋找之後有了變化。請重新尋找。",
   cleanup_delete_failed_name: "無法刪除 {name}。",
   // Make package
   nav_make_package: "製作套件",

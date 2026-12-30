@@ -1438,6 +1438,7 @@ const tr: Translations = {
   cleanup_confirm: "{n} öğe ({size}) PS4'ten silinsin mi? Bu geri alınamaz.",
   cleanup_activity_label: "Temizlik: {n} öğe",
   cleanup_refused: "{n} öğe silinmedi: uygulama yalnızca veri klasörünün içinde siler.",
+  cleanup_refused_used: "{n} öğe silinmedi: hâlâ kullanılıyorlar ya da aramadan sonra değiştiler. Yeniden arayın.",
   cleanup_delete_failed_name: "{name} silinemedi.",
   // Make package
   nav_make_package: "Paket oluştur",

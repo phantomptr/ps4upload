@@ -1438,6 +1438,7 @@ const hi: Translations = {
   cleanup_confirm: "PS4 से {n} आइटम ({size}) मिटाएँ? इसे वापस नहीं किया जा सकता।",
   cleanup_activity_label: "सफ़ाई: {n} आइटम",
   cleanup_refused: "{n} आइटम नहीं मिटे: ऐप सिर्फ़ डेटा फ़ोल्डर के अंदर ही मिटाता है।",
+  cleanup_refused_used: "{n} आइटम नहीं मिटे: कोई काम अब भी इन्हें इस्तेमाल कर रहा है, या खोज के बाद ये बदल गए हैं। फिर से खोजें।",
   cleanup_delete_failed_name: "{name} नहीं मिट सका।",
   // Make package
   nav_make_package: "पैकेज बनाएँ",

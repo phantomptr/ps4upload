@@ -1438,6 +1438,7 @@ const hu: Translations = {
   cleanup_confirm: "Törölsz {n} elemet ({size}) a PS4-ről? Ez nem vonható vissza.",
   cleanup_activity_label: "Takarítás: {n} elem",
   cleanup_refused: "{n} elem nem lett törölve: az app csak az adatmappán belül töröl.",
+  cleanup_refused_used: "{n} elem nem lett törölve: valami még használja őket, vagy a keresés óta megváltoztak. Keress újra.",
   cleanup_delete_failed_name: "Nem sikerült törölni: {name}.",
   // Make package
   nav_make_package: "Csomag készítése",

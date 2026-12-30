@@ -71,6 +71,9 @@ export default function Cleanup() {
   );
 }
 
+/** How many leftovers one request deletes. */
+const DELETE_AT_ONCE = 20;
+
 function Leftovers({ addr }: { addr: string }) {
   const tr = useTr();
   const lang = useLangStore((s) => s.lang);
@@ -204,25 +207,39 @@ function Leftovers({ addr }: { addr: string }) {
     let freed = 0;
     let failure: string | undefined;
     try {
-      const r = await deleteLeftovers(
-        addr,
-        chosen.map((i) => i.path),
-      );
-      if (r.refused.length) {
-        failure = tr("cleanup_refused", { n: r.refused.length });
-      }
-      for (const j of r.jobs) {
-        const job = await waitForJob(addr, j.job);
-        const over = job === "gone" ? await pathGone(addr, j.path) : job.state === "done";
-        if (!over) {
-          const why = job === "gone" ? tr("err_job_unknown") : job.error;
-          failure = failedWith(tr, "cleanup_delete_failed_name", why, { name: leafName(j.path) });
+      // A few at a time: the PS4 keeps only so many jobs, and the engine looks again before each
+      // whether something needs the file.
+      let left = chosen.map((i) => i.path);
+      let notAllowed = 0;
+      let inUse = 0;
+      rounds: while (left.length) {
+        const now = left.slice(0, DELETE_AT_ONCE);
+        const r = await deleteLeftovers(addr, now);
+        const later = r.refused.filter((x) => x.reason === "later").map((x) => x.path);
+        // The PS4 took none of them: its other work fills it.
+        if (later.length === now.length) {
+          failure = tr("err_busy");
           break;
         }
-        deleted.push(j.path);
-        freed += size.get(j.path) ?? 0;
-        const progress = { done: deleted.length, bytes: freed };
-        setRemoval((x) => (x ? { ...x, ...progress } : x));
+        left = [...later, ...left.slice(DELETE_AT_ONCE)];
+        const refused = r.refused.filter((x) => x.reason !== "later");
+        notAllowed += refused.filter((x) => x.reason === "not_allowed").length;
+        inUse += refused.filter((x) => x.reason !== "not_allowed").length;
+        if (inUse) failure = tr("cleanup_refused_used", { n: inUse });
+        if (notAllowed) failure = tr("cleanup_refused", { n: notAllowed });
+        for (const j of r.jobs) {
+          const job = await waitForJob(addr, j.job);
+          const over = job === "gone" ? await pathGone(addr, j.path) : job.state === "done";
+          if (!over) {
+            const why = job === "gone" ? tr("err_job_unknown") : job.error;
+            failure = failedWith(tr, "cleanup_delete_failed_name", why, { name: leafName(j.path) });
+            break rounds;
+          }
+          deleted.push(j.path);
+          freed += size.get(j.path) ?? 0;
+          const progress = { done: deleted.length, bytes: freed };
+          setRemoval((x) => (x ? { ...x, ...progress } : x));
+        }
       }
     } catch (e) {
       failure = errorText(tr, e);

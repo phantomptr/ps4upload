@@ -1438,6 +1438,7 @@ const es: Translations = {
   cleanup_confirm: "¿Eliminar {n} elementos ({size}) de la PS4? No se puede deshacer.",
   cleanup_activity_label: "Limpieza: {n} elementos",
   cleanup_refused: "No se eliminaron {n} elementos: la app solo elimina dentro de la carpeta de datos.",
+  cleanup_refused_used: "No se eliminaron {n} elementos: algo los usa todavía o cambiaron desde la búsqueda. Busca de nuevo.",
   cleanup_delete_failed_name: "No se pudo eliminar {name}.",
   // Make package
   nav_make_package: "Crear paquete",

@@ -1438,6 +1438,7 @@ const fa: Translations = {
   cleanup_confirm: "{n} مورد ({size}) از PS4 حذف شود؟ این کار برگشت‌پذیر نیست.",
   cleanup_activity_label: "پاکسازی: {n} مورد",
   cleanup_refused: "{n} مورد حذف نشد: برنامه فقط داخل پوشه داده حذف می‌کند.",
+  cleanup_refused_used: "{n} مورد حذف نشد: هنوز چیزی از آن‌ها استفاده می‌کند یا از زمان جست‌وجو تغییر کرده‌اند. دوباره جست‌وجو کنید.",
   cleanup_delete_failed_name: "{name} حذف نشد.",
   // Make package
   nav_make_package: "ساخت بسته",

@@ -1438,6 +1438,7 @@ const ko: Translations = {
   cleanup_confirm: "PS4에서 {n}개 항목({size})을 삭제할까요? 되돌릴 수 없습니다.",
   cleanup_activity_label: "정리: {n}개 항목",
   cleanup_refused: "{n}개 항목은 삭제되지 않았습니다. 앱은 데이터 폴더 안에서만 삭제합니다.",
+  cleanup_refused_used: "{n}개 항목은 삭제되지 않았습니다. 아직 사용 중이거나 검색한 뒤에 바뀌었습니다. 다시 찾아보세요.",
   cleanup_delete_failed_name: "{name}을(를) 삭제하지 못했습니다.",
   // Make package
   nav_make_package: "패키지 만들기",

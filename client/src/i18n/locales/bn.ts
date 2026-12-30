@@ -1438,6 +1438,7 @@ const bn: Translations = {
   cleanup_confirm: "PS4 থেকে {n}টি আইটেম ({size}) মুছবেন? এটি আর ফেরানো যাবে না।",
   cleanup_activity_label: "পরিষ্কার: {n}টি আইটেম",
   cleanup_refused: "{n}টি আইটেম মোছা হয়নি: অ্যাপ শুধু ডেটা ফোল্ডারের ভেতরেই মোছে।",
+  cleanup_refused_used: "{n}টি আইটেম মোছা হয়নি: কিছু এখনও এগুলো ব্যবহার করছে, অথবা খোঁজার পর এগুলো বদলেছে। আবার খুঁজুন।",
   cleanup_delete_failed_name: "{name} মোছা যায়নি।",
   // Make package
   nav_make_package: "প্যাকেজ তৈরি",

@@ -278,8 +278,25 @@ pub(crate) fn in_progress(path: &str, dests: &[String]) -> bool {
         .any(|d| d == "/" || under(base, d, false) || under(d, base, false))
 }
 
-/// Whether something last written at `mtime` (the PS4's clock) was written within `age` seconds of
-/// `now` (this computer's). Clocks further apart than that say nothing.
+/// The time on the PS4's clock, which its files are stamped by: the two clocks can be hours apart.
+/// This computer's when the PS4 doesn't say.
+pub(crate) async fn ps4_now(c: &ps4upload_ava1::Client, addr: &str) -> u64 {
+    c.call(
+        addr,
+        gen::METHOD_TIME_GET,
+        b"{}",
+        std::time::Duration::from_secs(5),
+    )
+    .await
+    .ok()
+    .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+    .and_then(|v| v.get("unix")?.as_u64())
+    .filter(|t| *t > 0)
+    .unwrap_or_else(|| crate::logs::now_ms() / 1000)
+}
+
+/// Whether something last written at `mtime` was written within `age` seconds of `now`, both on
+/// the PS4's clock ([`ps4_now`]).
 pub(crate) fn written_lately(mtime: u64, now: u64, age: u64) -> bool {
     mtime > 0 && mtime.abs_diff(now) < age
 }
@@ -336,14 +353,24 @@ fn without_what_is_in_use(items: Vec<Item>, dests: &[String], installing: &[Stri
         .collect()
 }
 
-/// Whether an install needs the package `path`; `/user/data` is `/data` under another name.
+/// Whether an install needs the package `path`, as its first file or a later part of it;
+/// `/user/data` is `/data` under another name.
 fn is_installing(path: &str, installing: &[String]) -> bool {
     fn plain(p: &str) -> &str {
         p.strip_prefix("/user")
             .filter(|r| r.starts_with("/data/"))
             .unwrap_or(p)
     }
-    installing.iter().any(|p| plain(p) == plain(path))
+    let path = plain(path);
+    installing.iter().map(|p| plain(p)).any(|p| {
+        p == path
+            || match (p.rsplit_once('/'), path.rsplit_once('/')) {
+                (Some((dir, first)), Some((same, other))) => {
+                    dir == same && crate::split_pkg::named_with(first, other)
+                }
+                _ => false,
+            }
+    })
 }
 
 /// The packages on the PS4 that an install reads now, or that one waiting in the queue will
@@ -422,7 +449,7 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
                 dests.extend(crate::file_tools::extract_dests(&client, &job.addr).await);
                 let installing = packages_in_use(&st, &job.addr);
                 let mut items = without_what_is_in_use(finder.finish(), &dests, &installing);
-                let now = crate::logs::now_ms() / 1000;
+                let now = ps4_now(&client, &job.addr).await;
                 items.retain(|i| {
                     i.kind != Kind::Partial || !written_lately(i.mtime, now, PART_AGE_S)
                 });
@@ -482,6 +509,46 @@ pub struct CleanupDeleteBody {
     paths: Option<Vec<String>>,
 }
 
+/// How many of the deletes run on the PS4 at a time.
+const AT_ONCE: usize = 6;
+/// The answer comes after this at the latest (and one more request to the PS4).
+const ANSWER_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The PS4 can take no more jobs now.
+fn is_full(e: &ava1::Ava1Error) -> bool {
+    matches!(e, ava1::Ava1Error::Refused { code, .. } if *code == gen::ERR_BUSY)
+}
+
+/// Waits until one of the jobs in `running` has ended and takes it out; false when none had by
+/// `due`, or there is none. Reading how a job ended is what frees its place on the PS4.
+async fn one_ended(
+    c: &ps4upload_ava1::Client,
+    addr: &str,
+    running: &mut std::collections::VecDeque<[u8; 16]>,
+    due: std::time::Instant,
+) -> bool {
+    while !running.is_empty() {
+        for at in 0..running.len() {
+            let over = match c.job_status(addr, running[at]).await {
+                Ok(s) => s.state != Some(0),
+                // The PS4 no longer knows it.
+                Err(ava1::Ava1Error::Refused { .. }) => true,
+                Err(_) => false,
+            };
+            if over {
+                running.remove(at);
+                return true;
+            }
+            if std::time::Instant::now() >= due {
+                return false;
+            }
+        }
+        tokio::time::sleep(LOOK_AGAIN).await;
+    }
+    false
+}
+
 /// Whether `path` is a folder with something in it that is not an unfinished upload. One that is
 /// gone is not.
 async fn holds_files(
@@ -503,7 +570,11 @@ async fn holds_files(
 
 /// `POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the
 /// cleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`
-/// (`changed`: a folder that is not empty any more).
+/// (`changed`: a folder that is not empty any more; `later`: the PS4 was still busy with the ones
+/// before it when this answer was due, ask for it again).
+///
+/// The PS4 keeps 32 jobs at most and runs 8: a few are started at a time, and each one's end is
+/// read, which makes room for the next.
 pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -521,16 +592,23 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
     };
     let mut jobs = Vec::new();
     let mut refused = Vec::new();
-    let mut dests = upload_dests(&st, &addr);
-    dests.extend(crate::file_tools::extract_dests(&c, &addr).await);
-    let installing = packages_in_use(&st, &addr);
-    let now = crate::logs::now_ms() / 1000;
+    let now = ps4_now(&c, &addr).await;
+    let due = std::time::Instant::now() + ANSWER_WITHIN;
+    let mut running = std::collections::VecDeque::new();
     for path in paths {
         let path = path.trim().to_string();
         if !cleanup_may_delete(&path) {
             refused.push(json!({ "path": path, "reason": "not_allowed" }));
             continue;
         }
+        if running.len() >= AT_ONCE && !one_ended(&c, &addr, &mut running, due).await {
+            refused.push(json!({ "path": path, "reason": "later" }));
+            continue;
+        }
+        // Asked for each one: with many to delete, an upload or an install can start meanwhile.
+        let mut dests = upload_dests(&st, &addr);
+        dests.extend(crate::file_tools::extract_dests(&c, &addr).await);
+        let installing = packages_in_use(&st, &addr);
         // An unfinished upload this engine is still writing (or will resume) since the scan, or
         // the folder one goes into; or one written to just now, which another engine may be.
         if (ends_with_ci(&path, PART_SUFFIX) && in_progress(&path, &dests))
@@ -549,11 +627,24 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
                 refused.push(json!({ "path": path, "reason": "changed" }));
                 continue;
             }
-            Ok(false) => c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await,
+            Ok(false) => loop {
+                let r = c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await;
+                // Other work fills the PS4's list: room comes as it ends.
+                match &r {
+                    Err(e) if is_full(e) && std::time::Instant::now() < due => {
+                        if !one_ended(&c, &addr, &mut running, due).await {
+                            tokio::time::sleep(LOOK_AGAIN).await;
+                        }
+                    }
+                    _ => break r,
+                }
+            },
             Err(e) => Err(e),
         };
         match started {
+            Err(e) if is_full(&e) => refused.push(json!({ "path": path, "reason": "later" })),
             Ok(id) => {
+                running.push_back(id);
                 let id = ava1::hex::encode(&id);
                 crate::api::started_jobs()
                     .lock()
@@ -610,6 +701,26 @@ mod tests {
             path,
             depth: 0,
             listing,
+        }
+    }
+
+    #[test]
+    fn an_install_needs_every_part_of_its_package() {
+        let on = ["/data/pkg/Game_0.pkg".to_string()];
+        for part in [
+            "/data/pkg/Game_0.pkg",
+            "/data/pkg/Game_1.pkg",
+            "/user/data/pkg/Game_12.PKG",
+        ] {
+            assert!(is_installing(part, &on), "{part}");
+        }
+        for other in [
+            "/data/pkg/Other_1.pkg",
+            "/data/old/Game_1.pkg",
+            "/data/pkg/Game.pkg",
+            "/data/pkg/Game_1.pkg.txt",
+        ] {
+            assert!(!is_installing(other, &on), "{other}");
         }
     }
 

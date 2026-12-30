@@ -1438,6 +1438,7 @@ const id: Translations = {
   cleanup_confirm: "Hapus {n} item ({size}) dari PS4? Ini tidak bisa dibatalkan.",
   cleanup_activity_label: "Pembersihan: {n} item",
   cleanup_refused: "{n} item tidak dihapus: aplikasi hanya menghapus di dalam folder data.",
+  cleanup_refused_used: "{n} item tidak dihapus: masih dipakai, atau berubah sejak pencarian. Cari lagi.",
   cleanup_delete_failed_name: "Tidak bisa menghapus {name}.",
   // Make package
   nav_make_package: "Buat paket",

@@ -646,6 +646,27 @@ pub struct AddrQuery {
     pub limit: Option<usize>,
 }
 
+/// An error answer when this PS4 cannot reach the package server; a check that could not be made
+/// is none. Asked before something on the PS4 is removed to make place for a package from here.
+pub async fn must_reach(st: &AppState, addr: &str) -> Result<(), Box<Response>> {
+    let Ok(ip) = crate::pkg_host::lan_ip_for(addr) else {
+        return Ok(());
+    };
+    let Ok(port) = st.pkg_host.ensure_listening().await else {
+        return Ok(());
+    };
+    let r = find_reach(st, addr, ip, port).await;
+    if r.passable() {
+        return Ok(());
+    }
+    Err(Box::new(api_err(
+        StatusCode::BAD_GATEWAY,
+        "console_cannot_reach",
+        r.error
+            .unwrap_or_else(|| "the PS4 cannot reach this computer".into()),
+    )))
+}
+
 /// `GET /api/ps4/install/reach?addr=` — can this PS4 reach the package server?
 /// `{"ok", "host", "port", "engine_ok", "console": "ok"|"failed"|"not_checked", "error"?}`.
 pub async fn reach_route(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
