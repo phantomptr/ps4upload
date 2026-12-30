@@ -17,7 +17,9 @@
 #define PS4UPLOAD_SMB_DIR PS4UPLOAD_ROOT "/smb"             /* saved network shares, their sealed passwords and the key (minion_smb.c) */
 #define PS4UPLOAD_PLAY_DIR "/data/ps4upload-play"           /* PS4Upload Play's settings and room key */
 #define PS4UPLOAD_EVENTS_LOG PS4UPLOAD_ROOT "/ava1_events.log"
+#ifndef PS4UPLOAD_STARTUP_LOG /* (a host test has its own) */
 #define PS4UPLOAD_STARTUP_LOG PS4UPLOAD_ROOT "/startup.log"
+#endif
 #define PS4UPLOAD_STDERR_LOG PS4UPLOAD_ROOT "/stderr.log" /* stdout + stderr: AVA1's own messages */
 #ifndef PS4UPLOAD_TAKEOVER_DIR
 #define PS4UPLOAD_TAKEOVER_DIR PS4UPLOAD_ROOT /* (a host test has its own) */

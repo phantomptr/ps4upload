@@ -440,7 +440,7 @@ int mp_check(mpg_t *pg) {
     }
     if (!ok) {
         mb_t b;
-        fprintf(stderr, "[minion] a form without its page's token was refused (%s)\n", pg->req->path);
+        minion_log_refused(pg->req->path, "a form without its page's token");
         mb_init(&b);
         mb_put(&b, "<div class=\"note bad\">");
         mp_t(&b, pg, "minion_stale", "This page is out of date. Go back, reload the page and try again.");

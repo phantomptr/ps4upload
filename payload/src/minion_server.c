@@ -1,6 +1,7 @@
 /* Minion on the PS4: the pages' listener (minion_server.h), after the helper's app API listener
  * (app_api_server.c) and PS5Upload's console page server. */
 #include "minion_server.h"
+#include "log_files.h"
 #include "wake.h"
 
 #include <arpa/inet.h>
@@ -134,6 +135,14 @@ int minion_own_addrs(char out[][16], int max) {
     return n;
 }
 
+void minion_log_refused(const char *path, const char *why) {
+    static log_gate_t gate;
+    int missed;
+    if (!log_gate(&gate, 10, &missed)) return;
+    if (missed) fprintf(stderr, "[minion] refused %d more request(s) in the minutes before\n", missed);
+    fprintf(stderr, "[minion] refused %.120s: %s\n", path, why);
+}
+
 static int peer_is_own(uint32_t peer) {
     int i, ok = 0;
     char a[16];
@@ -260,13 +269,13 @@ static void serve(worker_t *w, int fd, uint32_t peer, uint64_t accepted) {
         int i, n = minion_own_addrs(own, OWN_MAX);
         for (i = 0; i < n; i++) ownp[i] = own[i];
         if (!mh_host_ok(req->host, PS4UPLOAD_MINION_PORT, ownp, (size_t)n)) {
-            fprintf(stderr, "[minion] refused %s: the page's name (Host) is not this PS4's\n", req->path);
+            minion_log_refused(req->path, "the page's name (Host) is not this PS4's");
             plain(fd, 403, "PS4Upload Minion: open this page at this PS4's own address.");
             goto out;
         }
     }
     if (!mh_origin_ok(req->has_origin, req->origin, req->host)) {
-        fprintf(stderr, "[minion] refused %s: a page on another site\n", req->path);
+        minion_log_refused(req->path, "a page on another site");
         plain(fd, 403, "A page on another site may not use PS4Upload Minion.");
         goto out;
     }

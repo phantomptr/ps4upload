@@ -36,6 +36,8 @@ int minion_server_stopping(void);
 
 /* This PS4's IPv4 addresses (not 127.x), refreshed every few seconds: how many, into out. */
 int minion_own_addrs(char out[][16], int max);
+/* A request that was refused, in the log: at most ten a minute, whoever sends them. */
+void minion_log_refused(const char *path, const char *why);
 
 /* Writes all of p within the request's deadline (the worker's): 1 all went, else 0. */
 int minion_send_all(int fd, const void *p, size_t n);

@@ -7,6 +7,8 @@
  * one thread only, so calls on different threads run side by side. */
 #include "minion_smb.h"
 
+#include "log_files.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -696,7 +698,10 @@ static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
             r->pw[pl] = '\0';
             if (strlen(r->pw) != pl) wipe(r->pw, sizeof r->pw); /* a NUL inside: not text we wrote */
         } else {
-            LOG("share %s: its saved password does not open (another console's key?); signs in without one", r->s.id);
+            static log_gate_t gate; /* every page that lists the shares comes here */
+            int missed;
+            if (log_gate(&gate, 1, &missed))
+                LOG("share %s: its saved password does not open (another console's key?); signs in without one", r->s.id);
         }
         wipe(ct, sizeof ct);
     }

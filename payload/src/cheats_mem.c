@@ -333,16 +333,19 @@ static int c_supported(const char **why) {
 static int c_game(cm_game_t *g) { return proc_game_in_front(&g->pid, g->title, sizeof g->title); }
 
 /* The look-up walks kernel lists: kept for the last game, module 0 (what nearly every cheat uses). */
+static int g_looks; /* under g_mu: looked up since this toggle began (up to 1,024 locations) */
 static uint64_t c_base(int pid, uint32_t handle) {
     static int known_pid;
     static uint64_t known;
     uint64_t b;
+    int first;
     if (handle == 0 && pid == known_pid) return known;
-    start_tracef("CHEATS look for module %u of pid %d", (unsigned)handle, pid);
+    first = g_looks++ == 0;
+    if (first) start_tracef("CHEATS look for module %u of pid %d", (unsigned)handle, pid);
     cred_lock();
     b = (uint64_t)kernel_dynlib_mapbase_addr(pid, handle);
     cred_unlock();
-    start_tracef("CHEATS module %u at 0x%llx", (unsigned)handle, (unsigned long long)b);
+    if (first) start_tracef("CHEATS module %u at 0x%llx", (unsigned)handle, (unsigned long long)b);
     if (handle != 0) return b;
     /* A location must still hold the cheat's original bytes there. */
     if (!addr_ok(b, 1)) return CM_PS4_EXE_BASE;
@@ -403,6 +406,7 @@ int cheats_toggle_rpc(const char *body, size_t len, uint8_t *out, size_t cap, si
     int rc;
     if (len > CM_BODY_MAX) return refuse((char *)out, cap, out_len, "bad_request", 0);
     pthread_mutex_lock(&g_mu);
+    g_looks = 0;
     rc = cheats_mem_toggle(&OPS, body, len, (char *)out, cap, out_len);
     pthread_mutex_unlock(&g_mu);
     return rc;

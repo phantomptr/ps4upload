@@ -56,7 +56,7 @@ SMB2_DIR := third_party/libsmb2
 SMB2_OBJS := $(patsubst $(SMB2_DIR)/lib/%.c,$(B)/smb2/%.o,$(wildcard $(SMB2_DIR)/lib/*.c))
 SMB2_CFLAGS = $(THIRD_CFLAGS) $(HEAP_RENAMES) -Os -DHAVE_CONFIG_H -I$(SMB2_DIR) -I$(SMB2_DIR)/include -I$(SMB2_DIR)/include/smb2
 
-SRCS := src/main.c src/start_trace.c src/data_root.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
+SRCS := src/main.c src/start_trace.c src/log_files.c src/data_root.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
         src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/pkg_parts.c src/pkg_serve.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/mounts.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/text_name.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
         $(MINION_SRCS)
 
@@ -205,6 +205,8 @@ host-test:
 	./$(B)/host/path_policy_test
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/plog_selftest tests/plog_selftest.c src/plog.c
 	./$(B)/host/plog_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DPS4UPLOAD_STARTUP_LOG='"$(B)/host/log_files_startup.log"' -DSTART_TRACE_MAX=4096 -o $(B)/host/log_files_selftest tests/log_files_selftest.c src/log_files.c src/start_trace.c -lpthread
+	./$(B)/host/log_files_selftest $(B)/host
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/rpc_fail_log_selftest tests/rpc_fail_log_selftest.c -lpthread
 	./$(B)/host/rpc_fail_log_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/apps_selftest tests/apps_selftest.c src/apps_json.c
@@ -298,7 +300,7 @@ endif
 	./$(B)/host/minion_saves_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
 	./$(B)/host/minion_cleanup_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c $(MONO_DIR)/monocypher.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c src/log_files.c $(MONO_DIR)/monocypher.c -lpthread
 	./$(B)/host/minion_smb_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DPATH_POLICY_HOST_TEST -o $(B)/host/minion_pkg_selftest tests/minion_pkg_selftest.c src/minion_pkg.c src/pkg_header.c src/path_policy.c
 	./$(B)/host/minion_pkg_selftest
@@ -307,7 +309,7 @@ endif
 
 # Minion's pages on this computer (harness/minion_harness.c: a program to look at, not a test): every screen with the PS4's own calls
 # stood in for, network shares and HTTPS left out, at http://127.0.0.1:9133/ for a desktop browser.
-MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c src/wake.c
+MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/log_files.c src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c src/wake.c
 minion-harness:
 	@mkdir -p $(B)/harness
 	$(HOST_CC) -Wall -Wextra -Werror -g -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE -DMINION_SMB_HOST_TEST -DNET_FETCH_HOST_TEST -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(MONO_DIR) -o $(B)/harness/minion_harness harness/minion_harness.c $(MINION_HARNESS_SRCS) src/minion_smb.c src/plog.c $(MINION_GEN) $(MONO_DIR)/monocypher.c -lpthread

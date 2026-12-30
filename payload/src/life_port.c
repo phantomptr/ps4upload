@@ -14,6 +14,8 @@
 
 #include "ava1_glue.h"
 #include "ava1_server.h"
+#include "config.h"
+#include "log_files.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
 #include "wake.h"
@@ -109,6 +111,8 @@ static void *life_port_main(void *arg) {
             (void)wake_look();
             tailnet_node_tick();
             looked = now_ms();
+            if (log_stderr_guard(PS4UPLOAD_STDERR_LOG, LOG_STDERR_MAX))
+                fprintf(stderr, "stderr.log reached %d KiB: the earlier part is stderr.log.old\n", LOG_STDERR_MAX / 1024);
             /* A timed "still running" line in startup.log (fsynced, kept over a restart of the
              * PS4) every LIFE_PORT_LOG_EVERY_MS: when the PS4 stops answering mid-upload, the next
              * Bug Report shows when the helper last ran and what it was busy with. */

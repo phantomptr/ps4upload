@@ -36,6 +36,7 @@
 #include "data_root.h"
 #include "klog_relay.h"
 #include "life_port.h"
+#include "log_files.h"
 #include "notify.h"
 #include "pkg_serve.h"
 #include "proc_self.h"
@@ -133,12 +134,12 @@ static void release_signals(int clean) {
 }
 
 /* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
- * to), rolled to .old past 512 KB at each start; stdin from /dev/null. Unbuffered (stderr's
+ * to), rolled to .old past LOG_STDERR_MAX at a start and while it runs (life_port.c); stdin from /dev/null. Unbuffered (stderr's
  * default), so the last lines before a hang are on disk. The bug report collects both files. */
 static void redirect_stdio_to_file(void) {
     struct stat st;
     int fd;
-    if (stat(PS4UPLOAD_STDERR_LOG, &st) == 0 && st.st_size > 512 * 1024)
+    if (stat(PS4UPLOAD_STDERR_LOG, &st) == 0 && st.st_size > LOG_STDERR_MAX)
         (void)rename(PS4UPLOAD_STDERR_LOG, PS4UPLOAD_STDERR_LOG ".old");
     fd = open("/dev/null", O_RDONLY);
     if (fd >= 0) {
