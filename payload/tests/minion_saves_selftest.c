@@ -94,6 +94,7 @@ static void test_rules(void) {
     CHECK(ms_save_file_ok("SAVEDATA00.bin"));
     CHECK(ms_save_file_ok("sdimg_my save"));
     CHECK(!ms_save_file_ok("sdimg_"));
+    CHECK(!ms_save_file_ok("sdimg_SAVEDATA00.ava-part"));
     CHECK(!ms_save_file_ok(".bin"));
     CHECK(!ms_save_file_ok("sdimg_a/b"));
     CHECK(!ms_save_file_ok("sdimg_a."));

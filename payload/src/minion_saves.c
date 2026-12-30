@@ -126,6 +126,8 @@ static int save_name_ok(const char *n, size_t len) {
     size_t i;
     if (len == 0 || len > 200) return 0;
     if (n[len - 1] == '.' || n[len - 1] == ' ') return 0;
+    /* what an upload that was cut off left: part of an image, no save */
+    if (len >= 9 && memcmp(n + len - 9, ".ava-part", 9) == 0) return 0;
     for (i = 0; i < len; i++) {
         unsigned char c = (unsigned char)n[i];
         if (c < 0x20 || c == 0x7f || c == '/' || c == '\\') return 0;

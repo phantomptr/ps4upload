@@ -62,11 +62,11 @@ int fan_threshold_rpc(const char *body, size_t len, uint8_t *out, size_t cap, si
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"errno\":%d}", e);
     }
     if (read_profile(fd, p) == 0) before = p[FAN_THRESHOLD_BYTE];
-    if (before < 0 || strcmp(op, "get") == 0) {
+    else memset(p, 0, sizeof p);
+    if (strcmp(op, "get") == 0) {
         e = errno;
         close(fd);
         pthread_mutex_unlock(&g_fan);
-        if (before < 0) start_tracef("FAN profile not read, errno %d%s", e, strcmp(op, "get") ? ": nothing set" : "");
         if (before < 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"errno\":%d}", e);
         return reply(out, cap, out_len, "{\"ok\":true,\"celsius\":%d}", before);
     }

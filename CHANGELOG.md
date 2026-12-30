@@ -35,6 +35,13 @@ What's new in PS4Upload, written for humans.
   An upload that changed while it was sent says so in the queue.
 - **Automations:** "Rest mode" waits until the whole queue is done, and only says "resting" when the PS4 really
   went quiet. A package whose install has an unknown end is not installed a second time.
+- **Helper on the PS4, security:** the pairing code is shown on the TV only and can no longer be read from the
+  notification list. Saved network share passwords moved to a protected folder that file access can't reach. A
+  download can't be redirected into your home network.
+- **Helper on the PS4:** if an old helper hangs, the TV now says to restart the PS4 instead of "already running".
+  Minion: an install that got lost is no longer shown as installed, and one slow cheat list no longer blocks every
+  page. When the PS4 doesn't say whether a game runs, saves are left alone. Logs no longer grow without limit.
+  Not tested on a PS4 yet.
 - **Docker, on a NAS above all:** when the engine can't write to its data folder, the app says so on every screen:
   whose folder it is, who the engine runs as, and the command that repairs it. Before, every PS4 just failed with
   "the engine has no data folder".
