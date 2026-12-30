@@ -91,6 +91,7 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static struct {
     char dir[256];
     int persist;
+    int said_unsaved;
     mesh_hooks_t h;
     uint8_t in_use[MESH_IN_USE][32]; /* devices connected as of the last device let in (new_dev) */
     int n_in_use;
@@ -643,6 +644,8 @@ static int save_devices(void) {
     }
     path_of(path, sizeof path, "devices");
     if (!b.err) rc = write_atomic(path, b.p, b.len);
+    if (rc != 0 && !M.said_unsaved) fprintf(stderr, "[devices] the list could not be kept (%s): %s\n", path, strerror(errno));
+    M.said_unsaved = rc != 0; /* once, until it works again: every look at the devices may save */
     /* How each was let in, beside it. */
     b.len = 0;
     b.err = 0;

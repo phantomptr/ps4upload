@@ -721,7 +721,11 @@ static int load_locked(rec_t *out, int max, const uint8_t key[32]) {
     size_t len = 0;
     if (file_path(path, sizeof path, "shares.json") != 0) return -1;
     fd = open(path, O_RDONLY);
-    if (fd < 0) return errno == ENOENT ? 0 : -1;
+    if (fd < 0 && errno == ENOENT) return 0;
+    if (fd < 0) {
+        LOG("the saved shares could not be opened (errno %d)", errno);
+        return -1;
+    }
     buf = malloc(FILE_MAX_BYTES + 1);
     if (!buf) {
         close(fd);
@@ -733,6 +737,7 @@ static int load_locked(rec_t *out, int max, const uint8_t key[32]) {
         ssize_t got = read(fd, buf + len, FILE_MAX_BYTES - len);
         if (got < 0 && errno == EINTR) continue;
         if (got < 0) {
+            LOG("the saved shares could not be read (errno %d)", errno);
             close(fd);
             wipe(buf, len);
             free(buf);

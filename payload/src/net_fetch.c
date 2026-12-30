@@ -1017,6 +1017,7 @@ typedef struct {
     char path[URL_CAP];
     char line[LINE_CAP + 1];
     char req[REQ_CAP];
+    const char *step; /* what it was doing: 30 places end in "failed" */
 } job_t;
 
 /* The caller's request headers: "Name: value\r\n" lines of printable bytes. */
@@ -1074,10 +1075,13 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
                      "Accept-Encoding: identity\r\nConnection: close\r\n%s\r\n",
                      j->path, j->host, port_s, PS4UPLOAD_VERSION, extra);
         if (n < 0 || (size_t)n >= sizeof j->req) return E_BAD_URL;
+        j->step = "connecting";
         rc = conn_open(&j->c, j->host, port, tls);
         if (rc) return rc;
+        j->step = "asking";
         rc = conn_write(&j->c, j->req, (size_t)n);
         j->r.pos = j->r.end = j->r.head_used = 0;
+        if (!rc) j->step = "reading the answer's head";
         if (!rc) rc = -read_head(&j->r, &j->h, j->line);
         if (rc) {
             conn_close(&j->c);
@@ -1086,6 +1090,7 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
         *status = j->h.status;
         if (is_redirect(j->h.status) && j->h.has_location) {
             conn_close(&j->c);
+            j->step = "following a redirect";
             if (i >= REDIRECTS) return E_FAILED;
             if (net_fetch_resolve(cur, j->h.location, next, URL_CAP) != 0) return E_FAILED;
             /* Never from https to plain http. */
@@ -1099,6 +1104,7 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
         }
 
         /* The body. */
+        j->step = "reading the file";
         if (j->h.has_len && j->h.len > max && !first_bytes) {
             conn_close(&j->c);
             return E_TOO_BIG;
@@ -1147,7 +1153,8 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
 static void log_fail(const char *what, job_t *j, int e, int status) {
     char tok[24];
     set_err(tok, sizeof tok, e, status);
-    PLOG(PLOG_INFO, PLOG_GENERAL, "fetch: %s from %.80s: %s", what, j->host[0] ? j->host : "(no host)", tok);
+    PLOG(PLOG_INFO, PLOG_GENERAL, "fetch: %s from %.80s: %s (%s)", what, j->host[0] ? j->host : "(no host)", tok,
+         j->step ? j->step : "before it began");
 }
 
 int net_fetch_mem(const char *url, size_t max, char **body, size_t *len, const net_fetch_opts_t *o, char *err,

@@ -191,6 +191,10 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         rc = AVA1_ERR_IO;
     }
 out:
+    if (rc != AVA1_STATUS_OK && rc != AVA1_ERR_CANCELLED)
+        fprintf(stderr, "[files] delete %.300s: status %d, %llu left%s%s%s%s\n", d->path, rc, (unsigned long long)d->failed,
+                d->failed ? ", first " : "", d->failed ? d->first : "", d->failed ? ": " : "",
+                d->failed ? strerror(d->first_err) : "");
     free(d);
     return rc;
 }

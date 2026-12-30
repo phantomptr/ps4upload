@@ -458,7 +458,7 @@ static void ask_tasks(void) {
 }
 
 static void *serve_main(void *arg) {
-    int lfd = (int)(intptr_t)arg, i, over = 0;
+    int lfd = (int)(intptr_t)arg, i, over = 0, deaf = 0;
     uint64_t asked = mono_ms(), m0 = asked, quiet_until = 0;
     int64_t r0 = real_ms();
     while (!over) {
@@ -483,14 +483,19 @@ static void *serve_main(void *arg) {
         m = mono_ms();
         r = real_ms();
         if ((r - r0) - (int64_t)(m - m0) > RESUMED_MS && lfd >= 0) {
-            LOG("back from rest mode: port %d is bound again", g_port);
+            LOG("back from rest mode: binding port %d again", g_port);
             close(lfd);
             lfd = -1;
             quiet_until = m + AFTER_REST_MS;
         }
         m0 = m;
         r0 = r;
-        if (lfd < 0) lfd = listen_on(g_port);
+        if (lfd < 0) {
+            lfd = listen_on(g_port);
+            if (lfd < 0 && !deaf) LOG("port %d could not be bound (errno %d): trying on", g_port, errno);
+            if (lfd >= 0 && deaf) LOG("port %d is bound", g_port);
+            deaf = lfd < 0;
+        }
         if (m - asked >= ASK_MS && m >= quiet_until) {
             asked = m;
             ask_tasks();

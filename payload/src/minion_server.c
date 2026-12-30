@@ -143,6 +143,19 @@ void minion_log_refused(const char *path, const char *why) {
     fprintf(stderr, "[minion] refused %.120s: %s\n", path, why);
 }
 
+void minion_log_failed(const char *path, const char *text) {
+    static log_gate_t gate;
+    char line[240];
+    size_t i;
+    int missed;
+    if (!log_gate(&gate, 20, &missed)) return;
+    snprintf(line, sizeof line, "%s", text);
+    for (i = 0; line[i]; i++)
+        if ((unsigned char)line[i] < 0x20) line[i] = ' ';
+    if (missed) fprintf(stderr, "[minion] %d more page(s) said that something failed\n", missed);
+    fprintf(stderr, "[minion] %.120s: %s\n", path, line);
+}
+
 static int peer_is_own(uint32_t peer) {
     int i, ok = 0;
     char a[16];
