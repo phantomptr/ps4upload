@@ -658,3 +658,67 @@ async fn the_play_time_is_what_the_engine_saw() {
     assert_eq!(code, 200);
     assert_eq!(req(a, "GET", history, b"").await.1["since"], json!(null));
 }
+
+/// A backup that was cut short is the newest folder of its game: a restore takes the whole one
+/// before it, and says which it took.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_never_takes_a_backup_that_was_cut_short() {
+    let node = TestNode::start().await;
+    node.put(&format!("{SAVE}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{SAVE}/SAVE0.bin"), data(96));
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let dest = node.scratch().join("backups");
+    let ask = json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "dest": dest});
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &body(ask)).await;
+    assert_eq!(code, 200, "{v}");
+    let whole = v["folder"].clone();
+    let game = dest.join("CUSA00001");
+    let cut = game.join(format!(
+        "{}x",
+        whole.as_str().unwrap().rsplit(['/', '\\']).next().unwrap()
+    ));
+    std::fs::create_dir_all(cut.join("10c8cf6e")).unwrap();
+    std::fs::write(cut.join("10c8cf6e/sdimg_SAVE0"), data(10)).unwrap();
+    node.put(&format!("{SAVE}/sdimg_SAVE0"), data(4000));
+
+    let restore = |folder: &std::path::Path| {
+        body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001", "folder": folder}))
+    };
+    let (code, v) = req(a, "POST", "/api/ps4/saves/restore", &restore(&cut)).await;
+    assert_eq!((code, v["reason"].as_str()), (400, Some("wrong_title")));
+    let (code, v) = req(a, "POST", "/api/ps4/saves/restore", &restore(&game)).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["folder"], whole, "{v}");
+    for id in v["transfers"].as_array().unwrap() {
+        wait_for(a, id.as_str().unwrap(), |t| t["state"] == "done").await;
+    }
+    assert_eq!(node.file(&format!("{SAVE}/sdimg_SAVE0")), Some(data(3000)));
+}
+
+/// A backup whose task ends in the middle of a file (Cancel) leaves no folder that looks like one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_that_is_dropped_leaves_nothing() {
+    let node = TestNode::start().await;
+    node.put(&format!("{SAVE}/sdimg_SAVE0"), data(64 << 20));
+    node.put(&format!("{SAVE}/SAVE0.bin"), data(96));
+    let titles = crate::saves::collect_all(&node.client, "127.0.0.1")
+        .await
+        .unwrap();
+    let folder = node.scratch().join("b/CUSA00001/20261208-000000");
+    let p = crate::saves::Progress::default();
+    let begun = async {
+        while p.bytes_done.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        assert!(folder.is_dir());
+    };
+    tokio::select! {
+        _ = crate::saves::backup_titles_counted(
+            &node.client, "127.0.0.1", "CUSA00001", &titles, &folder, "20261208-000000", Some(&p),
+        ) => panic!("it was not cut"),
+        () = begun => {}
+    }
+    assert!(!folder.exists());
+}

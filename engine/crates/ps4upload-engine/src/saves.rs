@@ -523,11 +523,25 @@ pub(crate) async fn backup_titles_counted(
     // Claim this backup before writing anything. An existing backup or link belongs to someone
     // else, including when two requests choose the same timestamp.
     std::fs::create_dir(folder).map_err(|e| backup_io(folder, e))?;
+    let mut unfinished = Unfinished(Some(folder));
     let result = write_backup(c, addr, tid, titles, folder, stamp, progress).await;
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(folder);
+    if result.is_ok() {
+        unfinished.0 = None;
     }
     result
+}
+
+/// A backup's folder while it is written: removed again unless the backup got whole. Also when
+/// its task is dropped in the middle of a file (a PS4's backup that was cancelled, a request
+/// nobody waits for any more): half a save in a dated folder looks like the newest backup.
+struct Unfinished<'a>(Option<&'a Path>);
+
+impl Drop for Unfinished<'_> {
+    fn drop(&mut self) {
+        if let Some(folder) = self.0 {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
 }
 
 fn backup_io(path: &Path, error: std::io::Error) -> Fail {
@@ -639,8 +653,11 @@ pub fn backup_title(folder: &Path) -> Option<String> {
 const BEFORE_RESTORE: &str = "-before-restore";
 
 /// The backup in the folder that was picked: itself, or the newest one in it when it is a game's
-/// folder of a PS4 backup (`saves/<title>/`, with a folder for each date).
-fn backup_in(folder: PathBuf) -> PathBuf {
+/// folder of a PS4 backup (`saves/<title>/`, with a folder for each date). Only a whole one: its
+/// `backup.json` is written last, so a backup that was cut short (a Cancel, the app closed, a power
+/// cut) has none, and what it holds is half a save that must never go over a good one. None: no
+/// whole backup there.
+fn backup_in(folder: PathBuf) -> Option<PathBuf> {
     let folders = |dir: &Path| -> Vec<PathBuf> {
         std::fs::read_dir(dir)
             .into_iter()
@@ -656,16 +673,21 @@ fn backup_in(folder: PathBuf) -> PathBuf {
                 .is_some_and(|n| is_user_dir(&n.to_string_lossy()))
         })
     };
+    let whole = |dir: &Path| {
+        std::fs::read(dir.join("backup.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|m| m.is_object())
+    };
     if has_users(&folder) {
-        return folder;
+        return whole(&folder).then_some(folder);
     }
     // Named by their date and time: the last name is the newest. The copies a restore makes of what
     // it replaces are taken only when they are named themselves.
-    let newest = folders(&folder)
+    folders(&folder)
         .into_iter()
-        .filter(|p| !p.to_string_lossy().ends_with(BEFORE_RESTORE) && has_users(p))
-        .max();
-    newest.unwrap_or(folder)
+        .filter(|p| !p.to_string_lossy().ends_with(BEFORE_RESTORE) && has_users(p) && whole(p))
+        .max()
 }
 
 /// The account ID of each user of a PS4 backup (`users.json` beside its `saves/`), by the name of
@@ -752,8 +774,9 @@ pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
-/// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
+/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, folder,
+/// safety_backup, transfers:[ids], users:[..], skipped:[{user, why}]}` (`folder`: the backup used,
+/// the newest whole one when a game's folder was named): puts a backup's saves back over the
 /// PS4's own saves of that title (each user folder that already has saves for it; a user of a PS4
 /// backup who has another folder since a reset is found by the account ID). First a
 /// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while
@@ -779,7 +802,13 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             "folder is a backup folder on this computer",
         );
     };
-    let folder = backup_in(folder);
+    let Some(folder) = backup_in(folder) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "wrong_title",
+            format!("there is no whole save backup of {tid} in this folder"),
+        );
+    };
     // Another game's saves would go into this game's save folder.
     match backup_title(&folder) {
         Some(t) if t.eq_ignore_ascii_case(&tid) => {}
@@ -978,6 +1007,7 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     Json(json!({
         "ok": true,
         "title_id": tid,
+        "folder": folder.display().to_string(),
         "safety_backup": safety.display().to_string(),
         "transfers": ids,
         "users": users,
@@ -1228,11 +1258,18 @@ mod tests {
             "20261203-100000-before-restore",
         ] {
             std::fs::create_dir_all(game.join(d).join("10000001")).unwrap();
+            std::fs::write(game.join(d).join("backup.json"), "{}").unwrap();
         }
-        let picked = |p: PathBuf| backup_in(p).file_name().unwrap().to_owned();
+        // Later ones that were cut short: before its backup.json, and in the middle of it.
+        for d in ["20261204-100000", "20261205-100000"] {
+            std::fs::create_dir_all(game.join(d).join("10000001")).unwrap();
+        }
+        std::fs::write(game.join("20261205-100000/backup.json"), "{\"tit").unwrap();
+        let picked = |p: PathBuf| backup_in(p).unwrap().file_name().unwrap().to_owned();
         assert_eq!(picked(game.clone()), "20261202-100000");
         let kept = "20261203-100000-before-restore";
         assert_eq!(picked(game.join(kept)), kept, "named itself");
+        assert_eq!(backup_in(game.join("20261204-100000")), None, "half a one");
         let _ = std::fs::remove_dir_all(&game);
     }
 

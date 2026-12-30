@@ -34877,6 +34877,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -34965,6 +34968,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35232,7 +35238,7 @@
     },
     "/api/ps4/saves/restore": {
       "post": {
-        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,\ntransfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
+        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, folder,\nsafety_backup, transfers:[ids], users:[..], skipped:[{user, why}]}` (`folder`: the backup used,\nthe newest whole one when a game's folder was named): puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35255,6 +35261,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35674,6 +35683,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -39633,6 +39645,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
