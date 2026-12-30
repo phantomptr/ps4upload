@@ -26,6 +26,10 @@ pub fn global() -> Result<Arc<Remote>, RemoteError> {
     if let Some(r) = GLOBAL.get() {
         return Ok(Arc::clone(r));
     }
+    // In a test the in-memory server, whoever asks first: a test that only looked at the sources
+    // left the next one a store without it.
+    #[cfg(test)]
+    testing::install_global(&[]);
     // One at a time: two first calls must not both make a key.
     let _opening = OPENING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(r) = GLOBAL.get() {
@@ -504,7 +508,7 @@ pub(crate) mod testing {
             fs
         });
         mem.add(files);
-        global().unwrap()
+        Arc::clone(GLOBAL.get().unwrap())
     }
     use crate::sources::MemFs;
 
