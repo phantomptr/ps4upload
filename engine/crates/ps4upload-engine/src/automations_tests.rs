@@ -334,12 +334,14 @@ async fn nothing_is_asked_of_a_ps4_that_falls_asleep() {
         ..Pretend::default()
     });
     assert_eq!(go(&f, &[Step::CleanupScan]).await.codes(), ["no_answer"]);
-    // One that never settles does not hold the run for ever.
+    // One that never settles does not hold the run for ever, and is not said to rest.
     let f = fake(Pretend {
         settles_after: 10_000,
         ..on()
     });
-    assert_eq!(go(&f, &[Step::Rest]).await.codes(), ["resting"]);
+    let r = go(&f, &[Step::Rest]).await;
+    assert_eq!((r.codes(), r.ok()), (vec!["no_rest"], false));
+    assert!(r.steps[0].words().contains("still answers after 2 minutes"));
     assert!(f.p().clock <= FALLS_ASLEEP + Duration::from_secs(10));
 }
 

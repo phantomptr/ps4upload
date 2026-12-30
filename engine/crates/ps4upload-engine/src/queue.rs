@@ -644,6 +644,13 @@ impl Queue {
         self.book().running_on(&key).is_some()
     }
 
+    /// Whether an item waits its turn in this PS4's line, and starts by itself. (A paused one
+    /// does not.)
+    pub(crate) fn queued_on(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().next_on(&key).is_some()
+    }
+
     /// Whether an upload runs or waits its turn in this PS4's line.
     pub fn uploads_on(&self, addr: &str) -> bool {
         let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();

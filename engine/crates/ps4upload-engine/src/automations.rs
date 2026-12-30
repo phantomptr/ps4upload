@@ -406,19 +406,19 @@ impl Job<'_> {
         r.unwrap_or_else(|e| *e)
     }
 
-    /// Until the PS4 has settled in rest mode, or [`FALLS_ASLEEP`] is over.
-    async fn asleep(&mut self) -> Result<(), Ended> {
+    /// Until the PS4 has settled in rest mode (true), or [`FALLS_ASLEEP`] is over.
+    async fn asleep(&mut self) -> Result<bool, Ended> {
         let t0 = self.w.now();
         while !self.w.settled().await {
             if self.stopped() {
                 return Err(bad("stopped", "").into());
             }
             if self.w.now().duration_since(t0) >= FALLS_ASLEEP {
-                break;
+                return Ok(false);
             }
             self.w.sleep(Duration::from_secs(5)).await;
         }
-        Ok(())
+        Ok(true)
     }
 
     async fn wake(&mut self) -> Result<StepResult, Ended> {
@@ -626,8 +626,16 @@ impl Job<'_> {
         match self.w.rest().await {
             Ok(()) => {
                 // The run ends when the PS4 rests, so that nothing else starts on it before.
-                self.asleep().await?;
-                Ok(good("resting", ""))
+                if self.asleep().await? {
+                    return Ok(good("resting", ""));
+                }
+                // It took the order and stayed on: it still answers.
+                let mins = FALLS_ASLEEP.as_secs() / 60;
+                Err(bad(
+                    "no_rest",
+                    format!("its helper still answers after {mins} minutes"),
+                )
+                .into())
             }
             Err(no) => Err(bad("no_rest", no.text.clone()).because(&no).into()),
         }
@@ -833,6 +841,11 @@ impl Live<'_> {
 /// What this engine does on the PS4 now, as words for the log.
 fn own_work(st: &AppState, addr: &str) -> Vec<&'static str> {
     let mut out = crate::helper_send::running_on(st, addr);
+    // Between two items of its line nothing runs for a moment, and the next one starts right after.
+    // An upload that waits for its PS4 to answer goes on there too.
+    if out.is_empty() && (st.queue.queued_on(addr) || st.transfers.stuck_on(addr)) {
+        out.push("queue");
+    }
     if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
         out.push("backup");
     }
