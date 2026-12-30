@@ -284,6 +284,9 @@ struct Kept {
     /// It failed, and why in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     failed: Option<String>,
+    /// Why it failed, as a token (`View::reason`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reason: Option<String>,
     /// `[bytes done, bytes, files done, files]` when it was last written.
     #[serde(default)]
     figures: [u64; 4],
@@ -465,6 +468,9 @@ impl Transfers {
                 Some(why) => {
                     i.view.state = State::Failed;
                     i.view.error = Some(why);
+                    // Every other reason is one of the code's own words. These few are read once,
+                    // when the engine starts, and stay for as long as it runs.
+                    i.view.reason = k.reason.map(|r| &*r.leak());
                 }
                 None => {
                     i.view.state = State::Paused;
@@ -519,6 +525,9 @@ impl Transfers {
                 needs: i.needs.clone().filter(|n| !done(n)),
                 failed: (i.view.state == State::Failed)
                     .then(|| i.view.error.clone().unwrap_or_default()),
+                reason: (i.view.state == State::Failed)
+                    .then(|| i.view.reason.map(String::from))
+                    .flatten(),
                 figures: [
                     i.view.bytes_done,
                     i.view.bytes_total,
@@ -2180,6 +2189,26 @@ mod tests {
         let (c, to) = (node.client.clone(), node.console());
         t.add_job(c, to, src, usb, None, true).unwrap();
         assert_eq!(t.to_keep().transfers.len(), 1);
+    }
+
+    /// One that failed says why after a restart too: the token, which the app has words for.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn why_an_upload_failed_is_kept_over_a_restart() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let file = node.scratch().join("transfers.json");
+        let engine = || Arc::new(Transfers::default().with_kept_file(file.clone(), &node.client));
+        let first = engine();
+        let (c, to) = (node.client.clone(), node.console());
+        let gone = node.scratch().join("gone.bin");
+        let id = first.add(c, to, gone, "/data".into()).unwrap();
+        let v = until(&first, &id, |v| v.state.ended()).await;
+        assert!(v.reason.is_some(), "{v:?}");
+        first.save_kept();
+        let back = engine().get(&id).unwrap();
+        assert_eq!(
+            (back.state, back.reason, back.error),
+            (State::Failed, v.reason, v.error)
+        );
     }
 
     #[test]
