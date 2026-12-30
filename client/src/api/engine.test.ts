@@ -749,6 +749,7 @@ describe("games", () => {
       [404, "", true],
       [501, '{"error":"not implemented"}', true],
       [502, '{"error":"no","reason":"unsupported"}', true],
+      [404, '{"error":"no such route: /api/x","reason":"no_route"}', true],
       [404, '{"error":"gone","reason":"not_found"}', false],
       [500, '{"error":"boom"}', false],
     ] as const) {

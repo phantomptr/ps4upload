@@ -17,7 +17,8 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 "reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
 read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
-`unreachable`. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
+`unreachable`. A route this engine does not have: 404 with an empty body, or `no_route` from an engine
+that serves the app too. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
 the one PS4 on the saved list (`GET /api/consoles/shared`) when exactly one is saved; with none or
 several saved it is refused, 400 `missing addr`. Where `addr` is optional with its own meaning (a
 filter, every PS4, the other PS4 of a copy) it stays as given.

@@ -1,10 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { driveApi } from "./meshDrive";
+import { driveApi, fetchDrives } from "./meshDrive";
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("an engine from before drives", () => {
+  it("is told from a drive that is gone, also when it serves the app itself", async () => {
+    const answer = (body: unknown) => vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => reply(404, body)));
+    for (const body of [null, { error: "no such route: /api/drive", reason: "no_route" }]) {
+      answer(body);
+      expect(await fetchDrives("10.0.0.2")).toEqual({ supported: false });
+    }
+    answer({ error: "no such drive", reason: "not_found" });
+    await expect(fetchDrives("10.0.0.2")).rejects.toThrow("no such drive");
+  });
+});
 
 describe("leaving a drive, or deleting it", () => {
   it("says when the console did not answer: done here, and there once it is back", async () => {
