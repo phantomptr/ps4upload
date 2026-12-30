@@ -211,7 +211,7 @@ endif
 	./$(B)/host/elfldr_binstart_selftest ../third_party/elfldr/binstart-ps4.bin $(B)/host/elfldr_binstart_prog.elf
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
 	./$(B)/host/proc_rules_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c src/notify.c -lpthread
 	./$(B)/host/notify_ring_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DUSB_EJECT_HOST_TEST -o $(B)/host/usb_eject_selftest tests/usb_eject_selftest.c src/usb_eject.c
 	./$(B)/host/usb_eject_selftest

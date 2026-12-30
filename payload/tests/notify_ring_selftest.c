@@ -1,8 +1,24 @@
-/* Host self-test for notify_ring.c: the helper's own notification list and the toast text. */
+/* Host self-test for notify_ring.c and notify.c: the helper's own notification list, the toast
+ * text, and which toasts are kept in the list. */
 #include "notify_ring.h"
 
 #include <stdio.h>
 #include <string.h>
+
+#include "notify.h"
+
+/* The PS4's own call, stood in for: the last text it was asked to show (the message starts 45
+ * bytes into the request, as notify.c lays it out). */
+static char g_shown[512];
+static int g_shows;
+int sceKernelSendNotificationRequest(int device, void *req, size_t len, int blocking);
+int sceKernelSendNotificationRequest(int device, void *req, size_t len, int blocking) {
+    (void)device;
+    (void)blocking;
+    if (len > 45) snprintf(g_shown, sizeof g_shown, "%s", (const char *)req + 45);
+    g_shows++;
+    return 0;
+}
 
 static int failures;
 #define CHECK(c)                                                         \
@@ -60,6 +76,19 @@ int main(void) {
         big[9 + NOTIFY_RING_TEXT + 2] = 0;
         CHECK(text(big, t, sizeof t) == 0 && strlen(t) == NOTIFY_RING_TEXT);
     }
+
+    /* A toast is shown and kept; the pairing code is shown and NOT kept: the list is read by other
+     * devices, and the code must be readable only at the TV. */
+    (void)notify_ring_clear();
+    g_shows = 0;
+    CHECK(notify("PS4Upload helper ready") == 0 && g_shows == 1);
+    CHECK(strcmp(g_shown, "PS4Upload helper ready") == 0);
+    CHECK(notify_ring_list(0, out, sizeof out, &n) == 0 && strstr(out, "PS4Upload helper ready") != NULL);
+    CHECK(notify_pair_code("Phone", 4711) == 0 && g_shows == 2);
+    CHECK(strcmp(g_shown, "PS4Upload pairing: enter 004711 in the app (Phone)") == 0);
+    CHECK(notify_ring_list(0, out, sizeof out, &n) == 0);
+    CHECK(strstr(out, "004711") == NULL && strstr(out, "pairing") == NULL);
+    CHECK(strstr(out, "PS4Upload helper ready") != NULL); /* the list itself is as it was */
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

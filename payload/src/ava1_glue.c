@@ -96,8 +96,9 @@ static int same_device(const char *from, const char *to_dir) {
 }
 
 static void on_pair_request(const char *peer_name, uint32_t code) {
-    /* The code exists only on this screen: the user types it into the app. */
-    notifyf("PS4Upload pairing: enter %06u in the app (%s)", (unsigned)code, peer_name);
+    /* The code exists only on this screen: the user types it into the app. Never in the helper's
+     * notification list, which other devices can read (notify.h). */
+    (void)notify_pair_code(peer_name, code);
 }
 
 static void on_log(const char *msg) { PLOG(PLOG_INFO, PLOG_TRANSFER, "%s", msg); }
