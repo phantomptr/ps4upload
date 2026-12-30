@@ -57,9 +57,11 @@ pub fn is_user_dir(name: &str) -> bool {
     name.len() == 8 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// A save name becomes part of two file names on the computer running the engine.
+/// A save name becomes part of two file names on the computer running the engine. What an upload
+/// that was cut off left (`sdimg_X.ava-part`, a part of an image) is no save.
 pub(crate) fn save_name_ok(name: &str) -> bool {
     if name.is_empty()
+        || name.ends_with(crate::cleanup::PART_SUFFIX)
         || name.ends_with(['.', ' '])
         || name
             .chars()
@@ -1419,6 +1421,7 @@ mod tests {
     fn groups_image_and_key() {
         let files = vec![
             ("sdimg_Settings".to_string(), 3_145_728),
+            ("sdimg_Settings.ava-part".to_string(), 1000),
             ("Settings.bin".to_string(), 96),
             ("sdimg_SAVE0".to_string(), 10),
             ("ORPHAN.bin".to_string(), 96),
@@ -1460,6 +1463,7 @@ mod tests {
             "CON",
             "LPT².txt",
             "trim.",
+            "SAVE0.ava-part",
         ] {
             assert!(!save_name_ok(name), "{name}");
         }
