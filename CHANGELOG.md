@@ -30,6 +30,11 @@ What's new in PS4Upload, written for humans.
   backups end in Activity even after you leave their page.
 - **Remote Play on Windows:** no more "play in full screen" card after leaving full screen, and the menu bar stays
   away while the mouse comes back.
+- **Uploads and the queue:** "Send now" no longer brings a cancelled or paused upload back. Resuming a mostly sent
+  archive is no longer refused for space it already used. After a restart the queue never follows an old install.
+  An upload that changed while it was sent says so in the queue.
+- **Automations:** "Rest mode" waits until the whole queue is done, and only says "resting" when the PS4 really
+  went quiet. A package whose install has an unknown end is not installed a second time.
 - **Docker, on a NAS above all:** when the engine can't write to its data folder, the app says so on every screen:
   whose folder it is, who the engine runs as, and the command that repairs it. Before, every PS4 just failed with
   "the engine has no data folder".
