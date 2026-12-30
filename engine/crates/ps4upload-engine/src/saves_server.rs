@@ -264,7 +264,14 @@ pub async fn test(Json(b): Json<TestBody>) -> Response {
 /// The server's own failure: `io` is the PS4's, and said so.
 fn test_failed(e: &RemoteError) -> Response {
     let (code, reason) = sources::api::status_of(e);
-    api_err(code, reason, sources::api::error_with_hint(e))
+    let said = sources::api::error_with_hint(e);
+    // Spelled out, so that the API's description lists them.
+    match code {
+        StatusCode::NOT_FOUND => api_err(StatusCode::NOT_FOUND, reason, said),
+        StatusCode::BAD_REQUEST => api_err(StatusCode::BAD_REQUEST, reason, said),
+        StatusCode::CONFLICT => api_err(StatusCode::CONFLICT, reason, said),
+        _ => api_err(StatusCode::BAD_GATEWAY, reason, said),
+    }
 }
 
 /// A backup on the server.

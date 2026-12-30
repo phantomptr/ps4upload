@@ -708,15 +708,13 @@ impl Failure {
             message: format!("{what}: {e}"),
         }
     }
+}
 
-    fn answer(self) -> Response {
-        let code = if self.reason == "not_found" {
-            StatusCode::NOT_FOUND
-        } else {
-            StatusCode::BAD_GATEWAY
-        };
-        api_err(code, self.reason, self.message)
+fn failed(e: Failure) -> Response {
+    if e.reason == "not_found" {
+        return api_err(StatusCode::NOT_FOUND, e.reason, e.message);
     }
+    api_err(StatusCode::BAD_GATEWAY, e.reason, e.message)
 }
 
 /// GET `url`, following redirects while `allowed` takes each address, the first one too.
@@ -864,19 +862,19 @@ fn releases_key(s: &Source) -> String {
 /// A source's releases, newest first (as the host lists them).
 fn releases_of(s: &Source) -> Result<Vec<Release>, Failure> {
     let url = releases_api(&s.host, &s.owner, &s.repo);
-    let failed = |e: FetchError| Failure::new(s, &url, &e);
+    let why = |e: FetchError| Failure::new(s, &url, &e);
     // It answered, with something else than a list of releases.
     let odd = |why: String| Failure {
         reason: "source_error",
         message: format!("{url}: {why}"),
     };
-    let resp = fetch(&|to| hop_allowed(s, to), &url, Kind::List, None).map_err(failed)?;
+    let resp = fetch(&|to| hop_allowed(s, to), &url, Kind::List, None).map_err(why)?;
     let bytes = resp
         .into_body()
         .with_config()
         .limit(16 << 20)
         .read_to_vec()
-        .map_err(|e| failed(FetchError::Request(e)))?;
+        .map_err(|e| why(FetchError::Request(e)))?;
     let v: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| odd(e.to_string()))?;
     let list = v
         .as_array()
@@ -948,7 +946,7 @@ pub async fn releases(State(st): State<AppState>, UrlPath(id): UrlPath<String>) 
     };
     match tokio::task::spawn_blocking(move || releases_kept_or_read(&s)).await {
         Ok(Ok(r)) => Json(json!({ "releases": r })).into_response(),
-        Ok(Err(e)) => e.answer(),
+        Ok(Err(e)) => failed(e),
         Err(_) => internal("reading the releases stopped"),
     }
 }
@@ -1146,7 +1144,7 @@ fn download_inner(
     tag: Option<String>,
     file: Option<String>,
 ) -> Result<Version, Response> {
-    let list = releases_of(s).map_err(Failure::answer)?;
+    let list = releases_of(s).map_err(failed)?;
     let r = match &tag {
         Some(t) => list.iter().find(|r| &r.tag == t).ok_or_else(|| {
             api_err(
@@ -1198,9 +1196,9 @@ fn download_inner(
             ),
             e @ FetchError::Refused(_) => {
                 ps4upload_core::clog!(Warn, "payloads", "{}: {}: {e}", s.id, f.name);
-                Failure::new(s, &f.name, &e).answer()
+                failed(Failure::new(s, &f.name, &e))
             }
-            e => Failure::new(s, shown(&f.url), &e).answer(),
+            e => failed(Failure::new(s, shown(&f.url), &e)),
         }
     })?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
