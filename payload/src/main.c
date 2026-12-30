@@ -225,8 +225,13 @@ int main(void) {
     gc.request_stop = stop_by_shutdown;
     gc.startup_reason = takeover_port_answers((int)PS4UPLOAD_AVA1_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
     if (takeover_claim(id, (int)PS4UPLOAD_AVA1_PORT) != 0) {
-        notify("PS4Upload helper is already running");
-        start_trace("EXIT another helper keeps port 9130");
+        if (takeover_holder_silent((int)PS4UPLOAD_LIFE_PORT)) {
+            notify("The PS4Upload helper that was running has stopped answering. Restart the PS4, then send it again");
+            start_trace("EXIT a helper that no longer runs keeps port 9130: restart the PS4");
+        } else {
+            notify("PS4Upload helper is already running");
+            start_trace("EXIT another helper keeps port 9130");
+        }
         release_signals(1);
         return 0;
     }

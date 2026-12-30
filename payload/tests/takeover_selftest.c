@@ -58,6 +58,48 @@ static void *newer(void *p) {
     return NULL;
 }
 static int g_old;
+/* A stop that takes longer than a new helper waits for one that says nothing. */
+static void *old_ends(void *p) {
+    (void)p;
+    usleep(5000 * 1000);
+    close(g_old);
+    return NULL;
+}
+static void old_stops_slowly(void) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, old_ends, NULL) == 0) pthread_detach(t);
+}
+
+/* A helper's "still running" port: 0 hangs up at once, 1 says its line first. */
+static void *life(void *p) {
+    int fd = *(int *)p, line = *((int *)p + 1), c = accept(fd, NULL, NULL);
+    if (line) (void)!write(c, "PS4Upload 1\n", 12);
+    close(c);
+    return NULL;
+}
+
+/* A helper that the PS4 stopped where it stood: its port takes connections, nobody serves them. */
+static void silent_holder(void) {
+    int keep = g_port, i, a[2];
+    pthread_t t;
+    g_port = 0;
+    a[0] = serve();
+    CHECK(a[0] >= 0 && takeover_port_answers(g_port)); /* what made it look like a running one */
+    CHECK(takeover_holder_silent(g_port) == 1);
+    close(a[0]);
+    CHECK(takeover_holder_silent(g_port) == 0); /* closed: nothing is known */
+    for (i = 0; i < 2; i++) {
+        g_port = 0;
+        a[0] = serve();
+        a[1] = i;
+        pthread_create(&t, NULL, life, a);
+        CHECK(takeover_holder_silent(g_port) == 0);
+        pthread_join(t, NULL);
+        close(a[0]);
+    }
+    g_port = keep;
+}
+
 static void old_stops(void) { usleep(300 * 1000); close(g_old); }
 
 int main(void) {
@@ -84,6 +126,20 @@ int main(void) {
     g_old = serve();
     takeover_watch_start(44, old_stops);
     CHECK(takeover_claim(55, g_port) == 0);
+    /* Two sent during a long stop: the first one's request is what the old helper stops for, the second
+     * one's stays unread. One of them takes over; never both giving up. */
+    a = (newer_t){ .id = 66 };
+    b = (newer_t){ .id = 77 };
+    (void)unlink(PS4UPLOAD_TAKEOVER_FLAG);
+    g_old = serve();
+    takeover_watch_start(55, old_stops_slowly);
+    pthread_create(&ta, NULL, newer, &a);
+    usleep(1700 * 1000);
+    pthread_create(&tb, NULL, newer, &b);
+    pthread_join(ta, NULL);
+    pthread_join(tb, NULL);
+    CHECK((a.fd >= 0) + (b.fd >= 0) == 1);
+    silent_holder();
     if (fails) { printf("takeover selftest: %d failure(s)\n", fails); return 1; }
     printf("takeover selftest: ok\n");
     return 0;

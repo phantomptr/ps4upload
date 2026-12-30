@@ -225,7 +225,7 @@ endif
 	./$(B)/host/wake_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/data_root_selftest tests/data_root_selftest.c src/data_root.c
 	./$(B)/host/data_root_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -DTAKEOVER_WAIT_MS=3000 -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
 	./$(B)/host/takeover_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
 	./$(B)/host/power_tick_selftest
