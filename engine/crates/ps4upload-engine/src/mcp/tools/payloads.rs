@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::route::{route, text};
+use super::route::{flag, route, text};
 use super::{console, object, Args, Kind, ToolCtx, ToolDef, ToolOutput, ToolResult};
 
 fn port_argument() -> Value {
@@ -104,6 +104,12 @@ pub(super) fn tools() -> Vec<ToolDef> {
                     "console": console(),
                     "path": text("The .elf or .bin on the engine's computer: its full path."),
                     "port": port_argument(),
+                    "raw": flag(
+                        "Send the ELF loader as raw code, for GoldHEN's port 9090 where an ELF \
+                         sent there never opens port 9021 (older GoldHEN versions start raw code \
+                         only). Only for the ELF loader's file: the engine's own, or one \
+                         downloaded in Payloads. Not for port 9021.",
+                    ),
                 }),
                 &["console", "path"],
             ),

@@ -204,6 +204,11 @@ host-test:
 	./$(B)/host/pkg_parts_selftest ../tests/pkg-parts-cases.txt
 	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_read_selftest tests/elfldr_read_selftest.c ../third_party/elfldr/elfread.c -lpthread
 	./$(B)/host/elfldr_read_selftest ../third_party/elfldr/elfldr-ps4.elf
+ifeq ($(shell uname -sm),Linux x86_64)
+	$(HOST_CC) -O1 -fPIC -shared -nostdlib -fno-stack-protector -Wl,-e,entry -Wl,-z,nopack-relative-relocs -o $(B)/host/elfldr_binstart_prog.elf tests/elfldr_binstart_prog.c
+endif
+	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_binstart_selftest tests/elfldr_binstart_selftest.c
+	./$(B)/host/elfldr_binstart_selftest ../third_party/elfldr/binstart-ps4.bin $(B)/host/elfldr_binstart_prog.elf
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
 	./$(B)/host/proc_rules_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread

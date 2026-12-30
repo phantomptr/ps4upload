@@ -552,19 +552,21 @@ export interface SentPayload {
 }
 
 /** Send a payload file on this computer (.elf or .bin) to the PS4's loader on `port`. One send
- *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. */
+ *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. `raw`: the ELF
+ *  loader as raw code, for a loader that knows no ELF files (only the engine's ELF loader files). */
 export async function sendPayloadFile(
   addr: string,
   path: string,
   port: number,
-  opts?: RequestOptions,
+  opts?: RequestOptions & { raw?: boolean },
 ): Promise<SentPayload> {
+  const { raw, ...rest } = opts ?? {};
   const json = obj(
     await request("/api/ps4/payloads/send", {
       method: "POST",
-      json: { addr, path, port },
+      json: { addr, path, port, ...(raw ? { raw: true } : {}) },
       timeoutMs: 60000,
-      ...opts,
+      ...rest,
     }),
   );
   return {

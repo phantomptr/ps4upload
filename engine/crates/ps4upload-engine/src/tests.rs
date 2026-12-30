@@ -683,6 +683,106 @@ async fn a_payload_file_goes_to_the_loader() {
     assert_eq!(loader.join().unwrap(), raw_bin);
 }
 
+/// GoldHEN's loader before it knew ELF files runs raw code only: the ELF loader then goes there
+/// with start code in front of it, and nothing else does.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_elf_loader_goes_as_raw_code_when_asked() {
+    let dir = TempDir::new("payload-raw");
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, own) = req(a, "POST", "/api/payloads/elf-loader", b"").await;
+    assert_eq!(code, 200, "{own}");
+    let path = own["path"].as_str().unwrap().to_string();
+    let elf = std::fs::read(&path).unwrap();
+    assert!(ps4upload_core::payload::is_elf(&elf));
+    let send = |v: serde_json::Value| async move {
+        req(a, "POST", "/api/ps4/payloads/send", &body(v)).await
+    };
+
+    let (port, loader) = fake_loader();
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": path, "port": port, "raw": true })).await;
+    assert_eq!(code, 200, "{v}");
+    let got = loader.join().unwrap();
+    assert_eq!(v["bytes"], got.len());
+    assert_eq!(v["helper"], false);
+    // Start code, the very file, its length: what the ELF loader's own elfldr.bin is made of.
+    assert!(!ps4upload_core::payload::is_elf(&got));
+    let start = got.len() - elf.len() - 4;
+    assert!(start > 0);
+    assert_eq!(&got[start..got.len() - 4], &elf[..]);
+    assert_eq!(got[got.len() - 4..], (elf.len() as u32).to_le_bytes());
+    assert_eq!(got, crate::own_loader::raw_form(&elf));
+
+    // Without `raw` the same file goes as the ELF it is.
+    let (port, loader) = fake_loader();
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": path, "port": port })).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(loader.join().unwrap(), elf);
+
+    // A release of it kept in Payloads counts as well.
+    let kept = dir.0.join("payloads").join("elfldr");
+    std::fs::create_dir_all(kept.join("v0.7")).unwrap();
+    let release = kept.join("v0.7").join("elfldr.elf");
+    std::fs::write(&release, b"\x7FELF a release of the loader").unwrap();
+    std::fs::write(
+        kept.join("versions.json"),
+        json!({ "current": "v0.7", "versions": [{ "tag": "v0.7", "file": "elfldr.elf",
+            "path": release.to_string_lossy(), "size": 28, "downloaded_at": 1 }] })
+        .to_string(),
+    )
+    .unwrap();
+    let (port, loader) = fake_loader();
+    let (code, v) = send(
+        json!({ "addr": "127.0.0.1", "path": release.to_string_lossy(), "port": port, "raw": true }),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        loader.join().unwrap(),
+        crate::own_loader::raw_form(b"\x7FELF a release of the loader")
+    );
+
+    // Nothing listens on `closed`: a guard that let a send through would fail differently (502).
+    let closed = closed_port();
+    // Any other ELF is not made raw code: the start code is the ELF loader's.
+    let other = dir.file("tool.elf", b"\x7FELF a user's payload");
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": other, "port": closed, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    assert!(v["error"].as_str().unwrap().contains("ELF loader"), "{v}");
+    // Port 9021 is an ELF loader's: raw code is not for it.
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": path, "port": 9021, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    assert!(v["error"].as_str().unwrap().contains("9021"), "{v}");
+    // A .elf that is no ELF stays refused.
+    let not_elf = dir.file("broken.elf", b"not an ELF");
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": not_elf, "port": closed, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    // A .bin that is raw code already goes as it is.
+    let bin = dir.file("elfldr.bin", b"raw code already");
+    let (port, loader) = fake_loader();
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": bin, "port": port, "raw": true })).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(loader.join().unwrap(), b"raw code already");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_payload_send_checks_the_file_and_port_first() {
     let dir = TempDir::new("payload-guards");

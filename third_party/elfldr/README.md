@@ -22,6 +22,21 @@ some firmwares below 6.50. There the app sends this build; everywhere else it st
   is in `elfread.c`, tested by `payload/tests/elfldr_read_selftest.c`.
 - The start line in its log names this build instead of the time it was compiled.
 
+## As raw code, for GoldHEN's loader
+
+GoldHEN's loader on port 9090 was made for raw code (`.bin` files). Users report that theirs takes
+`elfldr.elf` and never starts it, on firmware the loader knows (one on 9.00; issue 227 on 14.02):
+most likely a GoldHEN that starts no ELF files. We have none like that to check. Upstream publishes `elfldr.bin`
+for loaders of raw code: `bootstrap-bin.c` in front of the ELF, which maps memory, copies the
+ELF's parts, fills in its addresses and runs it.
+
+`bootstrap-bin.c` and `bin_x86_64.x` here are upstream's, unchanged. Only the start code is kept,
+as `binstart-ps4.bin` (2384 bytes): the engine puts it in front of the ELF loader it sends, this
+build or a release, and the ELF's length behind it (`engine/crates/ps4upload-engine/src/own_loader.rs`).
+For this build that is byte for byte what the SDK links as `elfldr-ps4.bin`, which the Makefile
+checks. `payload/tests/elfldr_binstart_selftest.c` runs the start code for real on Linux, in front
+of a small program. It has not been tried on a PS4 yet.
+
 ## Rebuilding
 
 With the PS4 Payload SDK installed, and `xxd`:
@@ -30,5 +45,5 @@ With the PS4 Payload SDK installed, and `xxd`:
 make elfldr        # from the repo root
 ```
 
-`elfldr-ps4.elf` is checked in, so building the engine needs no SDK. After changing a source, build it
-again and refresh `ps4upload.patch`.
+`elfldr-ps4.elf` and `binstart-ps4.bin` are checked in, so building the engine needs no SDK. After
+changing a source, build them again and refresh `ps4upload.patch`.

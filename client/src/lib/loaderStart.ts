@@ -8,7 +8,7 @@
  * runs there is the failed send itself (the engine's 502 `loader_closed`).
  */
 import { EngineError, type PayloadSource } from "../api/engine";
-import { ELF_LOADER_PORT, GOLDHEN_PORT } from "./payloads";
+import { ELF_LOADER_PORT, GOLDHEN_PORT, type LoaderForm } from "./payloads";
 import { compareVersions } from "./version";
 
 /** The payload catalog's ELF loader (engine payload_catalog.rs). */
@@ -93,12 +93,12 @@ export interface LoaderStartDeps {
   download: (id: string, tag?: string) => Promise<PayloadSource>;
   /** PS4Upload's own build of the loader: its file on the engine's computer. */
   own: () => Promise<string>;
-  /** Sends a file on the engine's computer to the PS4's loader on `port`. */
-  send: (addr: string, path: string, port: number) => Promise<unknown>;
+  /** Sends a file on the engine's computer to the PS4's loader on `port`; `raw`: as raw code. */
+  send: (addr: string, path: string, port: number, raw: boolean) => Promise<unknown>;
   wait: (ms: number) => Promise<void>;
 }
 
-export type LoaderStep = "download" | "send" | "wait";
+export type LoaderStep = "download" | "send" | "send_raw" | "wait";
 
 function fits(tag: string, choice: LoaderChoice): boolean {
   if (choice.kind === "tag") return tag === choice.tag;
@@ -128,17 +128,18 @@ export async function elfLoaderFile(
   return got.path;
 }
 
-/** Starts the ELF loader through GoldHEN: its file to port 9090, then a few seconds for the PS4 to
- *  start it. Throws as the download or the send does. */
+/** Starts the ELF loader through GoldHEN: its file to port 9090, as an ELF or as raw code (`form`),
+ *  then a few seconds for the PS4 to start it. Throws as the download or the send does. */
 export async function startElfLoader(
   addr: string,
   choice: LoaderChoice,
   deps: LoaderStartDeps,
   onStep?: (s: LoaderStep) => void,
+  form: LoaderForm = "elf",
 ): Promise<void> {
   const path = await elfLoaderFile(choice, deps, onStep);
-  onStep?.("send");
-  await deps.send(addr, path, GOLDHEN_PORT);
+  onStep?.(form === "raw" ? "send_raw" : "send");
+  await deps.send(addr, path, GOLDHEN_PORT, form === "raw");
   onStep?.("wait");
   await deps.wait(LOADER_START_WAIT_MS);
 }

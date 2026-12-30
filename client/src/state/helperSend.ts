@@ -7,7 +7,10 @@
  * place with a button for it says the same (components/HelperSendStatus), and none stays silent.
  *
  * Where the person said GoldHEN runs, a press that finds nothing on port 9021 goes on: the ELF
- * loader through GoldHEN's port 9090, then the helper (lib/loaderStart).
+ * loader through GoldHEN's port 9090, then the helper (lib/loaderStart). When port 9021 is still
+ * closed after that, the ELF loader goes once more in its other form (an ELF, or raw code: GoldHEN's
+ * loader was made for that, and may start nothing else), and the form that opened the port goes
+ * first from then on.
  */
 import { create } from "zustand";
 import {
@@ -27,7 +30,7 @@ import { logAction } from "../lib/appLog";
 import { errorText, helperSendError } from "../lib/errorText";
 import { busyText, replaceCheck, workText } from "../lib/helperGuard";
 import { isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderChoice, type LoaderStep } from "../lib/loaderStart";
-import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
+import { ELF_LOADER_PORT, loaderForms, usePayloadsStore, type LoaderForm } from "../lib/payloads";
 import { track, useActivity } from "./activity";
 import { recheckSoon } from "./consoleStatus";
 import { silenceNoticeFor, useHelperSilenceStore } from "./helperSilence";
@@ -198,10 +201,21 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
   return agreed ? "confirmed" : "yes";
 }
 
+const FORM_WORDS: Record<LoaderForm, string> = { elf: "as an ELF", raw: "as raw code" };
+
 /** One send of the helper, with the ELF loader started through GoldHEN before it (`first`), or when
  *  nothing took it on port 9021 and the person said GoldHEN runs there. `why` gets what to say when
- *  that did not work. */
-async function deliver(addr: string, port: number, confirmed: boolean, first: LoaderChoice | undefined, away: boolean, why: (text: string) => void): Promise<void> {
+ *  that did not work. `forms`: the forms of the ELF loader still to try, the next one first. */
+async function deliver(
+  addr: string,
+  port: number,
+  confirmed: boolean,
+  first: LoaderChoice | undefined,
+  away: boolean,
+  why: (text: string) => void,
+  forms: readonly LoaderForm[] = loaderForms(usePayloadsStore.getState().said[addr]?.form),
+): Promise<void> {
+  const [form = "elf", other] = forms;
   if (first) {
     try {
       await startElfLoader(
@@ -211,13 +225,21 @@ async function deliver(addr: string, port: number, confirmed: boolean, first: Lo
           sources: () => listPayloadSources(),
           download: (id, tag) => downloadPayload(id, tag),
           own: () => ownElfLoader(),
-          send: (a, path, p) => track("payload", "elfldr", { addr: a, detail: String(p) }, () => sendPayloadFile(a, path, p)),
+          send: (a, path, p, raw) => track("payload", "elfldr", { addr: a, detail: String(p) }, () => sendPayloadFile(a, path, p, { raw })),
           wait: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
         },
         (step) => show(addr, { kind: "busy", step: `loader_${step}` }),
+        form,
       );
     } catch (e) {
-      why(isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e));
+      if (isLoaderClosed(e) && !other) {
+        // Port 9090 took the other form moments ago and is gone now: that form stopped it. After a
+        // restart of the PS4 this one goes first.
+        usePayloadsStore.getState().say(addr, { form });
+        why(tr("loader_closed_9090_gone"));
+      } else {
+        why(isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e));
+      }
       throw e;
     }
   }
@@ -226,15 +248,19 @@ async function deliver(addr: string, port: number, confirmed: boolean, first: Lo
     await sendHelper(addr, undefined, port, confirmed);
   } catch (e) {
     if (!showLoaderHelp(e, port)) throw e;
+    if (first && other) {
+      logAction(`send helper: port 9021 is still closed after the ELF loader went ${FORM_WORDS[form]}, sending it ${FORM_WORDS[other]}`);
+      return deliver(addr, port, confirmed, first, away, why, [other]);
+    }
     if (first) why(tr("loader_closed_still"));
     if (first || away || usePayloadsStore.getState().said[addr]?.runs !== "goldhen") throw e;
     const choice = await loaderChoiceNow(addr);
     if (choice.kind === "none" || choice.kind === "ask") throw e;
     logAction("send helper: nothing on port 9021, starting the ELF loader through port 9090");
-    return deliver(addr, port, confirmed, choice, away, why);
+    return deliver(addr, port, confirmed, choice, away, why, forms);
   }
-  // It worked through GoldHEN: from now on one press does both.
-  if (first) usePayloadsStore.getState().say(addr, { runs: "goldhen" });
+  // It worked through GoldHEN: from now on one press does both, with the form that opened the port.
+  if (first) usePayloadsStore.getState().say(addr, { runs: "goldhen", form });
 }
 
 /** What a failed send leaves on show. */

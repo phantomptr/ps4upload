@@ -6,6 +6,12 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **GoldHEN: "The ELF loader was sent, but port 9021 stays closed".** Two people reported this on firmware the
+  ELF loader knows: GoldHEN took the file and never started it. GoldHEN's loader was made for `.bin` files, and
+  an older GoldHEN may not start an `.elf`. When port 9021 is still closed after the `.elf`, the app now sends the
+  same ELF loader once more as a `.bin` file by itself, and uses the way that worked first from then on. Not tested
+  on a PS4 yet.
+
 ## 14.0.20
 
 - **Web page: drop files and whole folders anywhere on Upload & Install.** Drop files, folders or a mix, or choose

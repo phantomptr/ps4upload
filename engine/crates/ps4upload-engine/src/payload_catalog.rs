@@ -278,6 +278,15 @@ fn kept_of(root: &Path, id: &str) -> Kept {
     read_json(&root.join(id).join("versions.json"))
 }
 
+/// Where the kept copies of source `id` are, on this computer (`data`: the engine's data folder).
+pub(crate) fn kept_paths(data: &Path, id: &str) -> Vec<String> {
+    kept_of(&data.join("payloads"), id)
+        .versions
+        .into_iter()
+        .map(|v| v.path)
+        .collect()
+}
+
 fn internal(e: impl Into<String>) -> Response {
     api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e)
 }

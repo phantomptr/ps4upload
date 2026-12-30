@@ -162,7 +162,7 @@ AI agents never see `login_url`. Not tested on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `loader_closed`; a send that broke after the connect: 502 `unreachable` |
+| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021,"raw"?: false}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `loader_closed`; a send that broke after the connect: 502 `unreachable`. `"raw":true` sends the ELF loader as raw code (start code in front of it that loads and runs it), for a loader that knows no ELF files, such as a GoldHEN whose BinLoader on 9090 starts none. Only an ELF loader the engine keeps goes that way (its own build, or a release of the catalog's `elfldr` downloaded here), and never to port 9021: 400 `bad_request` otherwise |
 
 The same send as the helper's: the file is read only when it is a `.elf` or `.bin`, at most
 64 MiB. A `.elf` must start with the ELF header. A `.bin` that is not an ELF is sent as it is,
@@ -216,7 +216,7 @@ answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
 | `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size","files":[{"name","size"}]}]}`, as read in the last hour. `id`: a source's, or a catalog entry's. `files`: the payload files a download may take, the usual one first |
 | `POST /api/payloads/sources/{id}/download` `{"tag"?,"file"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send`. A catalog entry's `id` works too: it is a source once it is downloaded. Not the size the release lists: 502 `download_cut_short`; not its SHA-256, when it lists one: 502 `checksum_mismatch`; a .elf that is not one: 502 `not_payload`; a site that answers 403 to programs and gives the file to web browsers only: 502 `browser_only` (nothing kept) |
 | `POST /api/payloads/sources/{id}/rollback` `{"tag"?}` | The source, the kept copy before the current one (or `tag`) current again; none kept: 409 `none` |
-| `POST /api/payloads/elf-loader` | `{"path","size","sha256"}`: PS4Upload's own build of the ELF loader (built into the engine) as a file on this computer, for the firmwares its releases don't start on; send its `path` with `POST /api/ps4/payloads/send` |
+| `POST /api/payloads/elf-loader` | `{"path","size","sha256"}`: PS4Upload's own build of the ELF loader (built into the engine) as a file on this computer, for the firmwares its releases don't start on; send its `path` with `POST /api/ps4/payloads/send` (with `"raw":true` where the PS4's loader runs raw code only) |
 | `POST /api/payloads/updates/check?kept=` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}`. `kept=true` takes what was read in the last hour instead of asking every project again |
 | `GET /api/payloads/updates` | The last check (`checked_at` null before the first) |
 

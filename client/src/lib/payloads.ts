@@ -30,11 +30,23 @@ export interface RecentPayload {
  *  nexHEN brings its own. */
 export type LoaderHost = "goldhen" | "nexhen";
 
+/** How the ELF loader goes to GoldHEN's port 9090: as the ELF it is, or as raw code with start code
+ *  in front of it. GoldHEN's loader was made for raw code, and users report one that takes the ELF
+ *  and never starts it (engine own_loader.rs). */
+export type LoaderForm = "elf" | "raw";
+
+/** The forms to try, in order: the one that opened port 9021 on this PS4 before comes first. */
+export function loaderForms(first?: LoaderForm): readonly [LoaderForm, LoaderForm] {
+  return first === "raw" ? ["raw", "elf"] : ["elf", "raw"];
+}
+
 /** What the person said of a PS4: what runs on it, and its firmware where it doesn't say it
- *  itself. */
+ *  itself. And what the app learned there: the form of the ELF loader that GoldHEN starts. */
 export interface LoaderSaid {
   runs?: LoaderHost;
   firmware?: string;
+  /** Only "raw" is kept: an ELF is what goes first anyway. */
+  form?: LoaderForm;
 }
 
 export interface PayloadsStored {
@@ -80,8 +92,9 @@ function parseSaid(v: unknown): Record<string, LoaderSaid> {
     const one: LoaderSaid = {
       ...(o.runs === "goldhen" || o.runs === "nexhen" ? { runs: o.runs } : {}),
       ...(typeof o.firmware === "string" && o.firmware ? { firmware: o.firmware } : {}),
+      ...(o.form === "raw" ? { form: "raw" as const } : {}),
     };
-    if (one.runs || one.firmware) out[addr] = one;
+    if (one.runs || one.firmware || one.form) out[addr] = one;
   }
   return out;
 }
@@ -140,8 +153,8 @@ interface PayloadsState extends PayloadsStored {
   /** Where the helper goes: the ELF loader, unless another port was typed for it. */
   helperPortFor: (addr: string) => number;
   setHelperPort: (addr: string, port: number) => void;
-  /** What runs on a PS4 (null: not sure), or its firmware. */
-  say: (addr: string, what: { runs?: LoaderHost | null; firmware?: string }) => void;
+  /** What runs on a PS4 (null: not sure), its firmware, or the form of the ELF loader to send first. */
+  say: (addr: string, what: { runs?: LoaderHost | null; firmware?: string; form?: LoaderForm }) => void;
   /** A PS4 that answers at a new address keeps its ports. */
   movePorts: (from: string, to: string) => void;
   /** Back to the defaults (the PS4 is taken off the list). */
@@ -177,9 +190,9 @@ export const usePayloadsStore = create<PayloadsState>((set, get) => ({
     set({ helperPorts });
   },
   say: (addr, what) => {
-    const { runs, firmware, ...rest } = { ...get().said[addr], ...what };
-    const one: LoaderSaid = { ...rest, ...(runs ? { runs } : {}), ...(firmware ? { firmware } : {}) };
-    const said = { ...without(get().said, addr), ...(one.runs || one.firmware ? { [addr]: one } : {}) };
+    const { runs, firmware, form, ...rest } = { ...get().said[addr], ...what };
+    const one: LoaderSaid = { ...rest, ...(runs ? { runs } : {}), ...(firmware ? { firmware } : {}), ...(form === "raw" ? { form } : {}) };
+    const said = { ...without(get().said, addr), ...(one.runs || one.firmware || one.form ? { [addr]: one } : {}) };
     save({ ...get(), said });
     set({ said });
   },
