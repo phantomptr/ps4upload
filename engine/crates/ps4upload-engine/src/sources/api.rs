@@ -501,7 +501,23 @@ pub(crate) async fn test_form(r: &Remote, body: ConnectionBody) -> Response {
         Err(resp) => return *resp,
     };
     let secret = form_secret(r, id.as_deref(), &conn, secret);
+    let conn = with_saved_host_key(r, id.as_deref(), conn);
     try_connection(r, &conn, &secret).await
+}
+
+/// The form of a saved source is tried with the server key that was accepted for it, while it
+/// still points at that server (the rule of [`form_secret`]). Without it every try of an SFTP
+/// source being edited asked to accept its key again, and accepting could not end that.
+fn with_saved_host_key(r: &Remote, id: Option<&str>, mut conn: Connection) -> Connection {
+    if conn.host_key.is_none() {
+        conn.host_key = id
+            .and_then(|id| r.store.get(id))
+            .filter(|(saved, _)| {
+                super::store::same_machine(saved, &conn) && saved.port == conn.port
+            })
+            .and_then(|(saved, _)| saved.host_key);
+    }
+    conn
 }
 
 /// Saved sources for a bug report: protocol, server and share names, whether a user and a
@@ -1176,6 +1192,52 @@ mod tests {
             .to_string();
         let listed = body(list_dir(&r, &format!("remote://{id}/"), None).await).await;
         assert_eq!(listed["host_key"], "SHA256:abc");
+    }
+
+    /// Lets in whoever knows the server's key already.
+    struct KeyedConnector;
+
+    #[async_trait::async_trait]
+    impl crate::sources::pool::Connector for KeyedConnector {
+        async fn connect(
+            &self,
+            conn: &Connection,
+            _secret: &Secret,
+        ) -> Result<Arc<dyn crate::sources::RemoteFs>, RemoteError> {
+            crate::sources::host_key::check_host_key(conn.host_key.as_deref(), "SHA256:abc")?;
+            Ok(Arc::new(MemFs::new(&[("/a", b"x")])))
+        }
+    }
+
+    #[tokio::test]
+    async fn trying_an_edit_knows_the_key_that_was_accepted() {
+        let store = crate::sources::store::Store::open(&crate::sources::store::test_dir()).unwrap();
+        let r = Remote {
+            store: Arc::new(store),
+            pool: Arc::new(crate::sources::pool::Pool::new(Box::new(KeyedConnector))),
+        };
+        let id = body(add_connection(&r, nas_form()).await).await["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let try_edit = |host: &str, port: Option<u16>| {
+            let mut f = nas_form();
+            f.id = Some(id.clone());
+            f.source.host = host.into();
+            f.source.port = port;
+            test_form(&r, f)
+        };
+        assert_eq!(
+            body(try_edit("10.0.0.5", None).await).await["host_key"],
+            "SHA256:abc"
+        );
+        accept_host_key(&r, &id, "SHA256:abc").await;
+        assert_eq!(body(try_edit("10.0.0.5", None).await).await["ok"], true);
+        // Another server, or another port of it, is one nobody accepted yet.
+        for (host, port) in [("10.0.0.6", None), ("10.0.0.5", Some(4450))] {
+            let out = body(try_edit(host, port).await).await;
+            assert_eq!(out["host_key"], "SHA256:abc", "{host} {port:?}");
+        }
     }
 
     #[tokio::test]
