@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "text_name.h"
+
 static uint16_t u16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 static uint64_t u64(const uint8_t *p) { return (uint64_t)u32(p) | ((uint64_t)u32(p + 4) << 32); }
@@ -135,6 +137,9 @@ int zip_name_ok(const char *name) {
         unsigned char c = (unsigned char)*p;
         if (c < 0x20 || c == 0x7f || c == '\\' || c == ':') return 0;
     }
+    /* A name that is no UTF-8 would be listed with '?' and could not be named again: not opened, not
+     * renamed, not deleted. */
+    if (!text_utf8_ok(name, len)) return 0;
     seg = name;
     for (;;) {
         const char *slash = strchr(seg, '/');

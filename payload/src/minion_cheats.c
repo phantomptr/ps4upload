@@ -542,7 +542,12 @@ static void cheats_add(mpg_t *pg) {
         return;
     }
     /* nexHEN reads the same files from its own folder: a copy there too when it is set up */
-    if (is_dir(MCHEAT_NEXHEN_ROOT)) (void)save_into(MCHEAT_NEXHEN_DIR, file, body, len);
+    if (is_dir(MCHEAT_NEXHEN_ROOT) && save_into(MCHEAT_NEXHEN_DIR, file, body, len) != 0) {
+        free(body);
+        mp_fail(pg, NAV_CHEATS, "the file is in " MCHEAT_GOLDHEN_ROOT "/cheats, but its copy in " MCHEAT_NEXHEN_DIR " could not be saved",
+                back);
+        return;
+    }
     free(body);
     {
         mb_t t;

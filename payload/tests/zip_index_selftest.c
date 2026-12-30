@@ -125,6 +125,8 @@ int main(void) {
         CHECK(!zip_out_fits(0, 1, 0) && zip_out_fits(0, 0, 0) && !zip_out_fits(6, 0, 5));
         CHECK(!zip_out_fits(1, UINT64_MAX, UINT64_MAX));
     }
+    /* a name no app could send back */
+    CHECK(zip_name_ok("caf\xc3\xa9/\xe3\x82\xb2.txt") && !zip_name_ok("caf\xe9.txt") && !zip_name_ok("\x83Q/a.txt"));
     /* the temporary name: beside the entry, short whatever the entry is called, an upload's suffix */
     {
         char part[1024], longname[1100];

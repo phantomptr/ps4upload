@@ -620,15 +620,15 @@ static int just_removed(const uint8_t key[32]) {
     return i >= 0 && M.removed_at[i] && mono_ms() - M.removed_at[i] < JUST_REMOVED_MS;
 }
 
-/* Under g_mu. */
-static void save_devices(void) {
+/* Under g_mu. 0, or -1 when the list is not on the drive: after a restart it is the old one. */
+static int save_devices(void) {
     size_t cap = (size_t)MESH_MAX_DEVICES * 512u;
     char *p, path[512], hex[65];
     buf_t b;
-    int i;
-    if (!M.persist) return;
+    int i, rc = -1;
+    if (!M.persist) return -1;
     p = malloc(cap);
-    if (!p) return;
+    if (!p) return -1;
     b.p = p;
     b.len = 0;
     b.cap = cap;
@@ -642,7 +642,7 @@ static void save_devices(void) {
              (unsigned long long)d->last, (unsigned)d->ip, d->blocked, d->kind, d->os, d->app, d->name, d->nick);
     }
     path_of(path, sizeof path, "devices");
-    if (!b.err) (void)write_atomic(path, b.p, b.len);
+    if (!b.err) rc = write_atomic(path, b.p, b.len);
     /* How each was let in, beside it. */
     b.len = 0;
     b.err = 0;
@@ -656,6 +656,7 @@ static void save_devices(void) {
     path_of(path, sizeof path, "via");
     if (!b.err) (void)write_atomic(path, b.p, b.len);
     free(p);
+    return rc;
 }
 
 /* One of the words a device's `via` may hold, or "". */
@@ -988,7 +989,7 @@ static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailn
         d->ip = ip;
         snprintf(d->via, sizeof d->via, "%s", via);
         let_in(key);
-        save_devices();
+        (void)save_devices();
     }
     tell_fn = M.h.asked;
     pthread_mutex_unlock(&g_mu);
@@ -1060,7 +1061,7 @@ static int do_hello(const uint8_t caller[32], const char *body, size_t n, char *
         o->used = 0;
     }
     let_in(caller); /* by a code, or it sent the helper */
-    save_devices();
+    (void)save_devices();
     M.rev++;
     to_hex(caller, hex);
     puts_(&b, "{\"ok\":true,\"you\":");
@@ -1091,7 +1092,7 @@ static int prune_locked(uint64_t t, const mesh_online_t *on, int non, uint8_t ou
         d->used = 0;
     }
     if (n) {
-        save_devices();
+        (void)save_devices();
         M.rev++;
     }
     return n;
@@ -1130,7 +1131,7 @@ static int do_state(const uint8_t caller[32], const char *body, size_t n, char *
         d->ip = on[i].ip;
         clean_field(d->name, sizeof d->name, on[i].name);
         M.rev++;
-        save_devices();
+        (void)save_devices();
     }
     sig = sig_of(on, non);
     if (sig != M.online_sig) {
@@ -1342,7 +1343,7 @@ static int do_lock(const uint8_t caller[32], const char *body, size_t n, char *o
 static int do_device(const uint8_t caller[32], const char *body, size_t n, char *out, size_t cap) {
     char op[16], id[80];
     uint8_t key[32];
-    int forget = 0, r;
+    int forget = 0, r, saved;
     device_t *d, *me;
     if (j_str(body, n, "op", op, sizeof op) != 1 || j_str(body, n, "id", id, sizeof id) != 1 ||
         from_hex(id, key) != 0)
@@ -1415,12 +1416,14 @@ static int do_device(const uint8_t caller[32], const char *body, size_t n, char 
         pthread_mutex_unlock(&g_mu);
         return fail(out, cap, "bad_op");
     }
-    save_devices();
+    saved = save_devices();
     M.rev++;
     r = snprintf(out, cap, "{\"ok\":true,\"rev\":%llu}", (unsigned long long)M.rev);
     pthread_mutex_unlock(&g_mu);
     /* The trust store could not be written: the device would come back. */
     if (forget && M.h.forget && M.h.forget(key) != 0) return fail(out, cap, "not_saved");
+    /* Nor the list: it holds now, and is forgotten when the helper starts again. */
+    if (saved != 0) return fail(out, cap, "not_saved");
     return r < 0 || (size_t)r >= cap ? -1 : r;
 }
 

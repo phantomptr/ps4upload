@@ -20,6 +20,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "path_policy.h"
+#include "text_name.h"
 
 #define DEL_PATH_MAX 1024
 #define DEL_MAX_DEPTH 96
@@ -156,6 +157,11 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         if (errno != ENOENT) {
             ava1_op_message(c, "fs_delete_stat_errno_%d", errno);
             rc = AVA1_ERR_IO;
+        } else if (text_name_only_shown(d->path)) {
+            /* fs.list shows such a file with '?' in its name: it is there, under a name no app can
+             * send. Its folder can be deleted, and it goes with that. */
+            ava1_op_message(c, "fs_delete_name_not_text: %s: delete the folder it is in", d->path);
+            rc = AVA1_ERR_PATH;
         }
         goto out; /* already gone: done */
     }
