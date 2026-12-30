@@ -935,6 +935,9 @@ what is not a whole PS4 package (400 `not_a_package`; a missing link 404 `not_fo
 computer cannot reach 502 `link_unreachable`), then hands the link itself to the PS4's installer
 (`start_url`): the PS4 downloads it straight from there, so the link must work from the PS4's
 network. The answer adds `"ranges"` (the server answers byte ranges). Not tried on a PS4 yet.
+While other devices may use the engine (`PS4UPLOAD_ALLOW_IP` names some, or Minion is on), it opens
+no link that leads to its own computer or a link-local address (502 `link_unreachable`);
+`PS4UPLOAD_ALLOW_LOCAL_LINKS=1` allows them.
 
 `install/preflight` reads the PS4's status (firmware), the free space of its internal storage
 (`/user`, what the installer can use) and its games list once, then checks each package in the

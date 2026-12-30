@@ -62,15 +62,119 @@ fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
         .unwrap_or(0)
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
-            .http_status_as_error(false)
-            .build(),
+/// Whether links are kept away from this computer itself and its link-local neighbours: only when
+/// other devices may make the engine open one (PS4UPLOAD_ALLOW_IP names some, or Minion is on).
+/// It then fetches what they name and says what it found, which must not reach what only this
+/// computer can see. Otherwise the one asking sits at this computer, and a link to a server on it
+/// is a real use. A server at home (a NAS) stays allowed either way, and
+/// PS4UPLOAD_ALLOW_LOCAL_LINKS=1 turns this off.
+fn links_are_guarded() -> bool {
+    let var = |name: &str| std::env::var(name).unwrap_or_default();
+    // A test never reads the user's own settings.
+    let dir = if cfg!(test) {
+        None
+    } else {
+        ps4upload_core::state_dir::state_dir()
+    };
+    guarded(
+        &var(crate::net::ALLOW_IP_ENV),
+        dir.as_deref(),
+        &var("PS4UPLOAD_ALLOW_LOCAL_LINKS"),
     )
+}
+
+/// [`links_are_guarded`] from its three settings.
+fn guarded(allow_ip: &str, data_dir: Option<&std::path::Path>, local_links: &str) -> bool {
+    let minion_on = || {
+        data_dir
+            .and_then(|d| std::fs::read(d.join("minion.json")).ok())
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|v| v["enabled"].as_bool() == Some(true))
+    };
+    local_links.trim() != "1" && (!crate::net::parse_allow_ips(allow_ip).is_empty() || minion_on())
+}
+
+/// The addresses a guarded link does not lead to: this computer, the unspecified address,
+/// link-local (169.254.169.254 is where clouds answer with credentials) and multicast.
+fn link_target_refused(addr: std::net::SocketAddr) -> bool {
+    use std::net::IpAddr;
+    match addr.ip().to_canonical() {
+        IpAddr::V4(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_link_local()
+                || ip.is_multicast()
+                || ip.is_broadcast()
+        }
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_multicast()
+                || (ip.segments()[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+type Refused = fn(std::net::SocketAddr) -> bool;
+
+/// Name resolution that drops refused addresses: at this level it covers every hop of a redirect,
+/// and a name that leads elsewhere the second time, which a look at the link up front cannot.
+/// Asked for direct connections only: a proxy looks names up itself.
+#[derive(Debug)]
+struct GuardedResolver {
+    inner: ureq::unversioned::resolver::DefaultResolver,
+    refused: Option<Refused>,
+}
+
+impl ureq::unversioned::resolver::Resolver for GuardedResolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let found = self.inner.resolve(uri, config, timeout)?;
+        let Some(refused) = self.refused else {
+            return Ok(found);
+        };
+        let mut kept = self.empty();
+        for addr in found.iter().filter(|a| !refused(**a)) {
+            kept.push(*addr);
+        }
+        if kept.is_empty() {
+            return Err(ureq::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "other devices may use this app, so it opens no link to its own computer. Use \
+                 the server's address on your network, or set PS4UPLOAD_ALLOW_LOCAL_LINKS=1",
+            )));
+        }
+        Ok(kept)
+    }
+}
+
+/// Reads links over up to `connections` at once, kept open between reads.
+fn agent(connections: usize, refused: Option<Refused>) -> ureq::Agent {
+    let config = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .timeout_per_read(Some(Duration::from_secs(60)))
+        .max_idle_connections(connections.max(10))
+        .max_idle_connections_per_host(connections)
+        .http_status_as_error(false)
+        .build();
+    ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::default(),
+        GuardedResolver {
+            inner: Default::default(),
+            refused,
+        },
+    )
+}
+
+/// What links are held to now ([`links_are_guarded`]).
+fn refused_now() -> Option<Refused> {
+    links_are_guarded().then_some(link_target_refused as Refused)
 }
 
 /// A link as an error or the log may show it: its server, and its file's name when its last part
@@ -118,7 +222,7 @@ fn io(url: &str, e: &ureq::Error) -> RemoteError {
 /// The link's size and whether it takes ranges.
 pub fn probe(url: &str) -> Result<Probe, RemoteError> {
     let started = std::time::Instant::now();
-    let found = look(url);
+    let found = look(&agent(3, refused_now()), url);
     let took = started.elapsed().as_millis();
     match &found {
         Ok((p, from)) => ps4upload_core::clog!(
@@ -150,8 +254,7 @@ fn answered_by(r: &ureq::http::Response<ureq::Body>) -> Option<String> {
 }
 
 /// [`probe`], and the server that answered.
-fn look(url: &str) -> Result<(Probe, Option<String>), RemoteError> {
-    let a = agent();
+fn look(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteError> {
     if let Ok(r) = a.head(url).header("User-Agent", "ps4upload").call() {
         let s = r.status().as_u16();
         if s == 404 || s == 410 {
@@ -181,12 +284,12 @@ fn look(url: &str) -> Result<(Probe, Option<String>), RemoteError> {
                 if ranges {
                     return Ok(said);
                 }
-                return Ok(one_byte(&a, url).unwrap_or(said));
+                return Ok(one_byte(a, url).unwrap_or(said));
             }
         }
     }
     // No HEAD (or no length).
-    one_byte(&a, url)
+    one_byte(a, url)
 }
 
 /// [`look`] by asking for one byte, whose Content-Range says the whole size.
@@ -448,21 +551,11 @@ impl Fetch {
         tune: Tune,
         cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     ) -> Arc<Self> {
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_connect(Some(Duration::from_secs(15)))
-                .timeout_recv_response(Some(Duration::from_secs(30)))
-                .timeout_per_read(Some(Duration::from_secs(60)))
-                .max_idle_connections(tune.connections.max(10))
-                .max_idle_connections_per_host(tune.connections)
-                .http_status_as_error(false)
-                .build(),
-        );
         Arc::new(Fetch {
             url: url.to_string(),
             size,
+            agent: agent(tune.connections, refused_now()),
             tune,
-            agent,
             state: std::sync::Mutex::default(),
             done: std::sync::Condvar::new(),
             slots: std::sync::Mutex::default(),
@@ -1686,6 +1779,78 @@ mod tests {
             }
         }
         assert!(said.len() > errors, "the log says what a link answered");
+    }
+
+    #[test]
+    fn links_are_guarded_only_when_others_can_have_one_opened() {
+        let dir = crate::sources::test_dir("link-guard");
+        let on = |allow: &str, local: &str| guarded(allow, Some(&dir), local);
+        assert!(!on("", ""), "only this computer asks");
+        assert!(on("192.168.1.0/24", ""));
+        assert!(!on("192.168.1.0/24", "1"), "opted out");
+        std::fs::write(dir.join("minion.json"), br#"{"enabled":false}"#).unwrap();
+        assert!(!on("", ""));
+        std::fs::write(dir.join("minion.json"), br#"{"enabled":true}"#).unwrap();
+        assert!(on("", ""));
+        assert!(!on("", "1"));
+
+        let refused =
+            |ip: &str| link_target_refused((ip.parse::<std::net::IpAddr>().unwrap(), 80).into());
+        for ip in [
+            "127.0.0.1",
+            "127.8.8.8",
+            "0.0.0.0",
+            "169.254.169.254",
+            "::1",
+            "::",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(refused(ip), "{ip}");
+        }
+        // A NAS at home, or through a home VPN, and the internet.
+        for ip in [
+            "192.168.1.20",
+            "10.0.0.2",
+            "100.64.0.7",
+            "fd00::2",
+            "93.184.216.34",
+        ] {
+            assert!(!refused(ip), "{ip}");
+        }
+    }
+
+    /// A link, and where its server sends it on to, never reaches this computer while guarded:
+    /// the listener there sees no connection.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_guarded_link_never_connects_to_this_computer() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let l = std::net::TcpListener::bind("127.0.0.2:0").unwrap();
+        let there = format!("http://{}/x.pkg", l.local_addr().unwrap());
+        let hits = Arc::new(AtomicUsize::new(0));
+        let count = hits.clone();
+        std::thread::spawn(move || {
+            for c in l.incoming().flatten() {
+                count.fetch_add(1, Ordering::SeqCst);
+                drop(c);
+            }
+        });
+        let e = look(&agent(1, Some(link_target_refused)), &there).unwrap_err();
+        assert!(e.to_string().contains("its own computer"), "{e}");
+        // Sent on: the server itself may be asked (here it stands in for one elsewhere).
+        let only_second: Refused = |a| a.ip().to_string() == "127.0.0.2";
+        let reply: &'static str = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {there}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+        .leak();
+        let url = format!("http://{}/x.pkg", scripted(reply));
+        let e = look(&agent(1, Some(only_second)), &url).unwrap_err();
+        assert!(e.to_string().contains("its own computer"), "{e}");
+        assert_eq!(hits.load(Ordering::SeqCst), 0);
+        // Not guarded, it gets there.
+        assert!(look(&agent(1, None), &there).is_err());
+        assert!(hits.load(Ordering::SeqCst) > 0);
     }
 
     #[test]
