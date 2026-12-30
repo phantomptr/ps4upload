@@ -588,7 +588,7 @@ pub(crate) fn scheme_and_host(url: &str) -> Option<(&str, String)> {
 /// Whether `host` (lower case, no brackets) is a name on the internet: not this computer, not a
 /// home-network name or address. A read may be sent to such a host by a server that keeps its
 /// files elsewhere; it may never be sent to something only this computer's network can reach.
-fn public_host(host: &str) -> bool {
+pub(crate) fn public_host(host: &str) -> bool {
     if let Ok(ip) = host.parse::<std::net::IpAddr>() {
         return match ip {
             std::net::IpAddr::V4(a) => {

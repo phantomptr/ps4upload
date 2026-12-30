@@ -532,8 +532,158 @@ fn agent() -> ureq::Agent {
     ureq::Agent::new_with_config(
         ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(60)))
+            .http_status_as_error(false)
+            // Followed by [`fetch`], which looks at each address first.
+            .max_redirects(0)
             .build(),
     )
+}
+
+/// Where GitHub serves release files from: `github.com/.../releases/download/...` answers 302 to
+/// one of these.
+const GITHUB_FILE_HOSTS: &[&str] = &[
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "github-releases.githubusercontent.com",
+];
+const MAX_REDIRECTS: usize = 5;
+
+/// The scheme, host (lower case, no brackets) and port of a whole address. None for one with a
+/// user in it.
+fn origin_of(url: &str) -> Option<(String, String, u16)> {
+    let uri: ureq::http::Uri = url.parse().ok()?;
+    if uri.authority()?.as_str().contains('@') {
+        return None;
+    }
+    let scheme = uri.scheme_str()?.to_ascii_lowercase();
+    let port = uri.port_u16().unwrap_or(match scheme.as_str() {
+        "https" => 443,
+        "http" => 80,
+        _ => return None,
+    });
+    let host = uri.host()?.trim_matches(['[', ']']).to_ascii_lowercase();
+    Some((scheme, host, port))
+}
+
+/// Whether a request of source `s` may go to `url`. The address the source was added with, always:
+/// the person typed it, and it may well be a server at home without TLS. Everything else is that
+/// server's choice, not theirs (the file's address in its list, a redirect), so only https to a
+/// name on the internet: for a GitHub project GitHub's own hosts, for another server any (it may
+/// keep its files elsewhere). Without this a list could make the app fetch from this computer or
+/// the home network, and keep what answered as the payload to send.
+fn hop_allowed(s: &Source, url: &str) -> bool {
+    let (Some(own), Some(to)) = (origin_of(&web_base(&s.host)), origin_of(url)) else {
+        return false;
+    };
+    if to == own {
+        return true;
+    }
+    let ((_, own_host, _), (scheme, host, port)) = (own, to);
+    if scheme != "https" || port != 443 {
+        return false;
+    }
+    if host == own_host {
+        return true;
+    }
+    // A last part that is a number makes it an address, however few parts it has (127.1).
+    let last = host.rsplit('.').next().unwrap_or_default();
+    let short_address = host.parse::<std::net::IpAddr>().is_err()
+        && (last.bytes().all(|b| b.is_ascii_digit()) || last.starts_with("0x"));
+    if short_address || !crate::sources::webdav_fs::public_host(&host) {
+        return false;
+    }
+    if s.host == "github.com" {
+        return host.ends_with(".github.com") || GITHUB_FILE_HOSTS.contains(&host.as_str());
+    }
+    true
+}
+
+/// Where a redirect points, as a whole address. None for a form that is not followed.
+fn redirected(current: &str, location: &str) -> Option<String> {
+    let location = location.trim();
+    if location.starts_with("https://") || location.starts_with("http://") {
+        return Some(location.to_string());
+    }
+    let (scheme, rest) = current.split_once("://")?;
+    let server = rest.split(['/', '?', '#']).next()?;
+    if let Some(net_path) = location.strip_prefix("//") {
+        return Some(format!("{scheme}://{net_path}"));
+    }
+    location
+        .starts_with('/')
+        .then(|| format!("{scheme}://{server}{location}"))
+}
+
+/// Why [`fetch`] has no answer to give.
+#[derive(Debug)]
+enum FetchError {
+    /// Its last answer, which is none of 200 to 299.
+    Status(u16),
+    /// Sent on to an address [`hop_allowed`] refuses: that server alone, as the rest of an
+    /// address can be a signed token.
+    Refused(String),
+    Redirects,
+    Request(ureq::Error),
+}
+
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Status(s) => write!(f, "HTTP {s}"),
+            Self::Refused(to) => write!(
+                f,
+                "it leads to {to}, where this source's files are not fetched from. If that is the \
+                 server's own address, add the source with it"
+            ),
+            Self::Redirects => write!(f, "sent on too many times"),
+            Self::Request(e) => f.write_str(&request_error(e)),
+        }
+    }
+}
+
+/// GET `url`, following redirects while `allowed` takes each address, the first one too.
+fn fetch(
+    allowed: &dyn Fn(&str) -> bool,
+    url: &str,
+    accept: &str,
+    patience: Option<Duration>,
+) -> Result<ureq::http::Response<ureq::Body>, FetchError> {
+    let agent = agent();
+    let mut current = url.to_string();
+    for _ in 0..=MAX_REDIRECTS {
+        if !allowed(&current) {
+            let to = origin_of(&current).map_or_else(
+                || "an address that can't be read".to_string(),
+                |(scheme, host, port)| format!("{scheme}://{host}:{port}"),
+            );
+            return Err(FetchError::Refused(to));
+        }
+        let resp = agent
+            .get(&current)
+            .config()
+            .timeout_connect(patience)
+            .timeout_recv_response(patience)
+            .build()
+            .header("User-Agent", "ps4upload")
+            .header("Accept", accept)
+            .call()
+            .map_err(FetchError::Request)?;
+        let status = resp.status().as_u16();
+        if resp.status().is_success() {
+            return Ok(resp);
+        }
+        let next = resp
+            .headers()
+            .get("location")
+            .filter(|_| matches!(status, 301 | 302 | 303 | 307 | 308))
+            .and_then(|v| v.to_str().ok())
+            .and_then(|to| redirected(&current, to));
+        match next {
+            Some(next) => current = next,
+            None => return Err(FetchError::Status(status)),
+        }
+    }
+    Err(FetchError::Redirects)
 }
 
 /// A link as an error or the log may show it: without what follows `?` or `#`. A host's file link
@@ -627,15 +777,8 @@ fn releases_key(s: &Source) -> String {
 /// A source's releases, newest first (as the host lists them).
 fn releases_of(s: &Source) -> Result<Vec<Release>, String> {
     let url = releases_api(&s.host, &s.owner, &s.repo);
-    let resp = agent()
-        .get(&url)
-        .header("User-Agent", "ps4upload")
-        .header("Accept", "application/json")
-        .call()
-        .map_err(|e| format!("{url}: {}", request_error(&e)))?;
-    if !resp.status().is_success() {
-        return Err(format!("{url}: HTTP {}", resp.status().as_u16()));
-    }
+    let resp = fetch(&|to| hop_allowed(s, to), &url, "application/json", None)
+        .map_err(|e| format!("{url}: {e}"))?;
     let bytes = resp
         .into_body()
         .with_config()
@@ -871,29 +1014,27 @@ fn other_address(s: &Source, f: &ReleaseFile) -> Option<String> {
 
 /// The bytes at `usual`; at `other` when `usual` gives no answer within `patience` or breaks off.
 /// An answer is final, also a refusal, and when neither has the file the reason is `usual`'s.
-fn read_file(usual: &str, other: Option<&str>, patience: Duration) -> Result<Vec<u8>, ureq::Error> {
+fn read_file(
+    allowed: &dyn Fn(&str) -> bool,
+    usual: &str,
+    other: Option<&str>,
+    patience: Duration,
+) -> Result<Vec<u8>, FetchError> {
     let read = |url: &str, patience: Option<Duration>| {
-        agent()
-            .get(url)
-            .config()
-            .timeout_connect(patience)
-            .timeout_recv_response(patience)
-            .build()
-            .header("User-Agent", "ps4upload")
-            // What makes api.github.com give the file and not its description.
-            .header("Accept", "application/octet-stream")
-            .call()?
+        // What makes api.github.com give the file and not its description.
+        fetch(allowed, url, "application/octet-stream", patience)?
             .into_body()
             .with_config()
             .limit(MAX_BYTES + 1)
             .read_to_vec()
+            .map_err(FetchError::Request)
     };
     let why = match read(usual, other.map(|_| patience)) {
-        Err(e) if !matches!(e, ureq::Error::StatusCode(_)) => e,
+        Err(FetchError::Request(e)) => e,
         done => return done,
     };
     let Some(other) = other else {
-        return Err(why);
+        return Err(FetchError::Request(why));
     };
     ps4upload_core::clog!(
         Info,
@@ -905,7 +1046,7 @@ fn read_file(usual: &str, other: Option<&str>, patience: Duration) -> Result<Vec
     // Slow, not silent: its usual time, when the other has nothing either.
     read(other, None).or_else(|_| match why {
         ureq::Error::Timeout(_) => read(usual, None),
-        why => Err(why),
+        why => Err(FetchError::Request(why)),
     })
 }
 
@@ -957,15 +1098,22 @@ fn download_inner(
         ));
     }
     let other = other_address(s, f);
-    let bytes = read_file(&f.url, other.as_deref(), GITHUB_PATIENCE).map_err(|e| match e {
-        // Some sites put a browser check in front of their files: a program is turned away
-        // while a person in a browser gets the file. Said as it is, and not got around.
-        ureq::Error::StatusCode(403) => api_err(
-            StatusCode::BAD_GATEWAY,
-            "browser_only",
-            format!("{}: HTTP 403, for a web browser only", shown(&f.url)),
-        ),
-        e => unreachable(format!("{}: {}", shown(&f.url), request_error(&e))),
+    let allowed = |to: &str| hop_allowed(s, to);
+    let bytes = read_file(&allowed, &f.url, other.as_deref(), GITHUB_PATIENCE).map_err(|e| {
+        match e {
+            // Some sites put a browser check in front of their files: a program is turned away
+            // while a person in a browser gets the file. Said as it is, and not got around.
+            FetchError::Status(403) => api_err(
+                StatusCode::BAD_GATEWAY,
+                "browser_only",
+                format!("{}: HTTP 403, for a web browser only", shown(&f.url)),
+            ),
+            e @ FetchError::Refused(_) => {
+                ps4upload_core::clog!(Warn, "payloads", "{}: {}: {e}", s.id, f.name);
+                unreachable(format!("{}: {e}", f.name))
+            }
+            e => unreachable(format!("{}: {e}", shown(&f.url))),
+        }
     })?;
     if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
         return Err(api_err(
@@ -1268,7 +1416,10 @@ mod tests {
         // It answers: nobody else is asked, whatever the answer is.
         for (reply, good) in [(FILE, true), (GONE, false)] {
             let (other, n) = host(FILE);
-            assert_eq!(read_file(&host(reply).0, Some(&other), long).is_ok(), good);
+            assert_eq!(
+                read_file(&|_| true, &host(reply).0, Some(&other), long).is_ok(),
+                good
+            );
             assert_eq!(asked(&n), 0);
         }
         // Silent, not there, or broken off.
@@ -1282,25 +1433,142 @@ mod tests {
             (host(CUT).0, long),
         ] {
             let (other, n) = host(FILE);
-            assert_eq!(read_file(&usual, Some(&other), patience).unwrap(), b"file");
+            assert_eq!(
+                read_file(&|_| true, &usual, Some(&other), patience).unwrap(),
+                b"file"
+            );
             assert_eq!(asked(&n), 1);
         }
         // Neither has it: the reason is the usual address's.
-        let e = read_file(&nobody, Some(&host(GONE).0), long).unwrap_err();
-        assert!(!matches!(e, ureq::Error::StatusCode(_)), "{e}");
-        assert!(read_file(&nobody, None, long).is_err());
+        let e = read_file(&|_| true, &nobody, Some(&host(GONE).0), long).unwrap_err();
+        assert!(matches!(e, FetchError::Request(_)), "{e}");
+        assert!(read_file(&|_| true, &nobody, None, long).is_err());
     }
 
-    #[test]
-    fn only_github_has_another_address() {
-        let entry = |host: &str| Source {
+    fn source(host: &str) -> Source {
+        Source {
             id: "x".into(),
             name: "x".into(),
             host: host.into(),
             owner: "o".into(),
             repo: "r".into(),
             asset_hint: String::new(),
+        }
+    }
+
+    /// Answers a request for the releases with `list`, and any other with a redirect to `to`.
+    fn release_server(list: impl Fn(&str) -> String, to: &str) -> String {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", l.local_addr().unwrap());
+        let (list, to) = (list(&base), to.to_string());
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let mut buf = [0; 4096];
+                let n = c.read(&mut buf).unwrap_or(0);
+                let answer = if String::from_utf8_lossy(&buf[..n]).contains("/api/v1/") {
+                    let n = list.len();
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n{list}"
+                    )
+                } else {
+                    format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                };
+                let _ = c.write_all(answer.as_bytes());
+            }
+        });
+        base
+    }
+
+    /// The host of a source names the file's address, and can send the download on: never to
+    /// something else on this computer, whose answer would be kept as the payload to send.
+    #[test]
+    fn a_release_cannot_point_the_download_at_this_computer() {
+        const FILE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nfile";
+        let (other, asked) = host(FILE);
+        let release = |url: &str| {
+            json!([{"tag_name": "v1", "assets": [
+                {"name": "x.bin", "size": 4, "browser_download_url": url}]}])
+            .to_string()
         };
+        let named = release_server(|_| release(&other), "/");
+        let sent_on = release_server(|base| release(&format!("{base}/o/r/x.bin")), &other);
+        let dir = crate::sources::test_dir("payload-hops");
+        for base in [named, sent_on] {
+            let s = source(&base);
+            assert_eq!(releases_of(&s).unwrap()[0].asset, "x.bin");
+            let kept = download_blocking(&dir, &s, None, None);
+            assert!(kept.is_err(), "{base}");
+        }
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert!(kept_of(&dir, "x").versions.is_empty());
+        // The same file on the source's own address is taken: a server at home.
+        let own = source(other.trim_end_matches("/file.elf"));
+        let got = read_file(&|to| hop_allowed(&own, to), &other, None, GITHUB_PATIENCE);
+        assert_eq!(got.unwrap(), b"file");
+    }
+
+    #[test]
+    fn a_source_fetches_from_its_own_server_and_the_internet_only() {
+        let allowed = |host: &str, url: &str| hop_allowed(&source(host), url);
+        for url in [
+            "https://api.github.com/repos/o/r/releases",
+            "https://github.com/o/r/releases/download/1/a.elf",
+            "https://release-assets.githubusercontent.com/x?sig=1",
+        ] {
+            assert!(allowed("github.com", url), "{url}");
+        }
+        for url in [
+            "http://github.com/o/r",
+            "https://github.com:8443/o/r",
+            "https://github.com.evil.example/x",
+            "https://notgithub.com/x",
+            "https://files.example/x",
+        ] {
+            assert!(!allowed("github.com", url), "{url}");
+        }
+        // Another server may keep its files elsewhere on the internet.
+        assert!(allowed("git.example.org", "https://files.example/x?sig=1"));
+        for own in [
+            "http://192.168.1.5:3000",
+            "gitea.lan:3000",
+            "git.example.org",
+        ] {
+            assert!(
+                allowed(own, &format!("{}/o/r/x.elf", web_base(own))),
+                "{own}"
+            );
+            for url in [
+                "http://127.0.0.1:19310/api/x",
+                "https://127.0.0.1/x",
+                "https://127.1/x",
+                "https://0x7f.1/x",
+                "https://[::1]/x",
+                "https://localhost/x",
+                "https://192.168.1.6/x",
+                "https://169.254.169.254/x",
+                "https://nas.local/x",
+                "https://git.example.org@127.0.0.1/x",
+                "http://files.example/x",
+                "file:///etc/passwd",
+            ] {
+                assert!(!allowed(own, url), "{own} to {url}");
+            }
+        }
+        assert_eq!(
+            redirected("https://a:1/x?y", "/z").as_deref(),
+            Some("https://a:1/z")
+        );
+        assert_eq!(
+            redirected("https://a/x", "//b/z").as_deref(),
+            Some("https://b/z")
+        );
+        assert_eq!(redirected("https://a/x", "z"), None);
+    }
+
+    #[test]
+    fn only_github_has_another_address() {
+        let entry = source;
         let list = [serde_json::json!({"name": "a.elf", "id": 77, "size": 1,
             "browser_download_url": "https://github.com/o/r/releases/download/1/a.elf"})];
         let f = &payload_files(&list, "")[0];
