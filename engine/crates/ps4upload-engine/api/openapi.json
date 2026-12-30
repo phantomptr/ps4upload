@@ -20027,6 +20027,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
           "503": {
             "$ref": "#/components/responses/Error",
             "description": "Unavailable"
@@ -20272,6 +20276,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
@@ -20432,6 +20440,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "503": {
             "$ref": "#/components/responses/Error",

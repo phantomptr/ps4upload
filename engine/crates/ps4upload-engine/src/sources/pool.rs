@@ -26,6 +26,10 @@ pub fn global() -> Result<Arc<Remote>, RemoteError> {
     if let Some(r) = GLOBAL.get() {
         return Ok(Arc::clone(r));
     }
+    // In a test the in-memory server, whoever asks first: a test that only looked at the sources
+    // left the next one a store without it.
+    #[cfg(test)]
+    testing::install_global(&[]);
     // One at a time: two first calls must not both make a key.
     let _opening = OPENING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(r) = GLOBAL.get() {
@@ -159,6 +163,7 @@ impl Pool {
             Ok(fs) => fs,
             Err(e) => {
                 let e = scrub(e, &secret);
+                ps4upload_core::clog!(Warn, "sources", "source {id}: no sign-in: {e}");
                 // Not for a connection that was edited meanwhile: the next one tries the new one.
                 *failed = (self.generation.load(Ordering::SeqCst) == started)
                     .then(|| (Instant::now(), e.clone()));
@@ -192,8 +197,14 @@ impl Pool {
     }
 
     /// The session `which` of `id` broke: forgotten, unless a new one has taken its place already
-    /// (another reader saw it break first).
-    async fn broke(&self, id: &str, which: Option<&Weak<dyn RemoteFs>>) {
+    /// (another reader saw it break first). `why` goes into the log, once for all who lost it.
+    async fn broke(
+        &self,
+        store: &Store,
+        id: &str,
+        which: Option<&Weak<dyn RemoteFs>>,
+        why: &RemoteError,
+    ) {
         let broken = {
             let mut entries = self.lock();
             // Nothing kept: another reader was here first, and may be signing in right now.
@@ -207,6 +218,15 @@ impl Pool {
             entries.remove(id)
         };
         if let Some((fs, _)) = broken {
+            let why = match store.get(id) {
+                Some((_, secret)) => scrub(why.clone(), &secret),
+                None => why.clone(),
+            };
+            ps4upload_core::clog!(
+                Info,
+                "sources",
+                "source {id}: the connection was lost ({why}), signing in again"
+            );
             fs.let_go().await;
         }
     }
@@ -221,8 +241,9 @@ impl Pool {
 
     /// What a read does that finds the connection broken.
     #[cfg(test)]
-    pub async fn lost(&self, id: &str) {
-        self.broke(id, None).await;
+    pub async fn lost(&self, store: &Store, id: &str) {
+        let why = RemoteError::Io("lost".into());
+        self.broke(store, id, None, &why).await;
     }
 
     /// Whether a newer session than `which` has taken its place.
@@ -246,7 +267,7 @@ impl Pool {
         match f(fs).await {
             // A stop the user asked for reads like a lost connection; it is neither.
             Err(e) if is_transient(&e) && e.to_string() != "cancelled" => {
-                self.broke(id, Some(&which)).await;
+                self.broke(store, id, Some(&which), &e).await;
                 let fs = self.fs(store, id).await?;
                 f(fs).await
             }
@@ -346,7 +367,9 @@ impl RemoteFile for Retrying {
             // Closed before the new sign-in, not when the last file on them is: a server that
             // takes few connections has no room for it until then.
             file.let_go().await;
-            self.pool.broke(&self.id, which.as_ref()).await;
+            self.pool
+                .broke(&self.store, &self.id, which.as_ref(), &last)
+                .await;
             // Another file lost this session first and has a new one already: nothing to wait for.
             if n > 0 || !self.pool.replaced(&self.id, which.as_ref()) {
                 tokio::time::sleep(*delay).await;
@@ -485,7 +508,7 @@ pub(crate) mod testing {
             fs
         });
         mem.add(files);
-        global().unwrap()
+        Arc::clone(GLOBAL.get().unwrap())
     }
     use crate::sources::MemFs;
 
@@ -815,10 +838,18 @@ mod tests {
             ));
         }
         assert_eq!(r.pool.connects(), 1);
+        crate::logs::init(None);
         mem.fail_next_reads(8);
         let all = futures_util::future::join_all(files.iter().map(|f| f.read_at(0, 5))).await;
         assert!(all.iter().all(|b| b.as_deref().unwrap() == b"hello"));
         assert_eq!(r.pool.connects(), 2, "one new sign-in for all of them");
+        let lines = crate::logs::recent(crate::logs::RING_MAX);
+        let lost = format!("source {id}: the connection was lost");
+        assert_eq!(
+            lines.iter().filter(|l| l.message.contains(&lost)).count(),
+            1,
+            "and one line of the log"
+        );
     }
 
     /// A file replaced while the connection was away is not carried on with.

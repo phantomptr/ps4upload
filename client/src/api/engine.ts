@@ -1661,12 +1661,12 @@ export async function powerTick(addr: string): Promise<boolean> {
 }
 
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
- *  reason), 501, or the helper's `unsupported`. */
+ *  reason, or `no_route` from one that serves the app too), 501, or the helper's `unsupported`. */
 export function needsNewerHelper(err: unknown): boolean {
   if (!(err instanceof EngineError) || err.kind !== "http") return false;
   if (err.reason === "unsupported") return true;
   if (err.status === 501) return true;
-  return err.status === 404 && !err.reason;
+  return err.status === 404 && (!err.reason || err.reason === "no_route");
 }
 
 // ---------------------------------------------------------------- Installing packages

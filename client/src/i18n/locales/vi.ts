@@ -1787,6 +1787,7 @@ const vi: Translations = {
   err_source_auth: "Máy chủ không chấp nhận đăng nhập. Hãy kiểm tra tên người dùng và mật khẩu ở Thư mục chia sẻ.",
   err_source_host_key: "Khóa của máy chủ này cần bạn đồng ý trước: hãy thử nguồn ở Thư mục chia sẻ.",
   err_source_unreachable: "Không kết nối được tới nguồn. Hãy kiểm tra nó đã bật và ở cùng mạng.",
+  err_source_failed: "Máy chủ có trả lời, nhưng thao tác này không thực hiện được ở đó. Dòng bên dưới cho biết lý do.",
   err_too_many: "Quá nhiều tệp cùng lúc.",
   // Install from a link
   install_link_title: "Cài từ liên kết",
@@ -1795,6 +1796,7 @@ const vi: Translations = {
   install_link_hint: "Máy tính này tải gói từ liên kết qua nhiều kết nối rồi chuyển sang PS4, nên liên kết phải mở được từ máy tính này. Bước kiểm tra trước khi cài chỉ đọc kích thước và vài byte đầu.",
   activity_kind_install_link: "Cài từ liên kết",
   err_link_unreachable: "Máy tính này không truy cập được liên kết. Hãy kiểm tra địa chỉ và kết nối internet.",
+  err_link_refused: "Máy chủ của liên kết không đưa tệp này. Liên kết có thể đã hết hạn hoặc cần đăng nhập: hãy mở nó trong trình duyệt web để kiểm tra, rồi thử một liên kết mới.",
   // Cheat repositories
   cheat_repo_title: "Tìm cheat trực tuyến",
   cheat_repo_intro: "Tệp cheat từ các kho của cộng đồng, cho các trò chơi trên PS4 của bạn. Mỗi tệp cheat chỉ dành cho một phiên bản trò chơi: những tệp hợp với phiên bản của bạn được đánh dấu.",

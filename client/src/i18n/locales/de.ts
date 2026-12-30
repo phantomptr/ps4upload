@@ -1787,6 +1787,7 @@ const de: Translations = {
   err_source_auth: "Der Server hat die Anmeldung nicht akzeptiert. Prüfe Benutzername und Passwort unter Freigegebene Ordner.",
   err_source_host_key: "Der Schlüssel dieses Servers braucht zuerst dein OK: teste die Quelle unter Freigegebene Ordner.",
   err_source_unreachable: "Die Quelle ist nicht erreichbar. Prüfe, ob sie eingeschaltet und im selben Netzwerk ist.",
+  err_source_failed: "Der Server hat geantwortet, aber das hat dort nicht geklappt. Die Zeile darunter sagt, warum.",
   err_too_many: "Das sind zu viele Dateien auf einmal.",
   // Install from a link
   install_link_title: "Über einen Link installieren",
@@ -1795,6 +1796,7 @@ const de: Translations = {
   install_link_hint: "Dieser Computer lädt das Paket über mehrere Verbindungen vom Link herunter und gibt es an die PS4 weiter, der Link muss also auf diesem Computer funktionieren. Die Prüfungen vor der Installation lesen nur seine Größe und die ersten Bytes.",
   activity_kind_install_link: "Über einen Link installieren",
   err_link_unreachable: "Der Link ist von diesem Computer aus nicht erreichbar. Prüfe die Adresse und die Internetverbindung.",
+  err_link_refused: "Der Server des Links hat diese Datei nicht herausgegeben. Der Link ist vielleicht abgelaufen oder braucht eine Anmeldung: Öffne ihn zur Prüfung in einem Webbrowser und versuche es dann mit einem neuen Link.",
   // Cheat repositories
   cheat_repo_title: "Cheats online finden",
   cheat_repo_intro: "Cheat-Dateien aus den Community-Sammlungen, für die Spiele auf deiner PS4. Eine Cheat-Datei passt zu genau einer Spielversion: Die für deine Version sind markiert.",

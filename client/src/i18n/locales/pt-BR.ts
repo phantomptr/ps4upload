@@ -1787,6 +1787,7 @@ const ptBR: Translations = {
   err_source_auth: "O servidor não aceitou o login. Verifique o nome de usuário e a senha em Pastas compartilhadas.",
   err_source_host_key: "A chave deste servidor precisa do seu OK primeiro: teste a fonte em Pastas compartilhadas.",
   err_source_unreachable: "Não foi possível alcançar a fonte. Verifique se ela está ligada e na mesma rede.",
+  err_source_failed: "O servidor respondeu, mas a operação não funcionou lá. A linha abaixo diz por quê.",
   err_too_many: "São arquivos demais de uma vez.",
   // Install from a link
   install_link_title: "Instalar por um link",
@@ -1795,6 +1796,7 @@ const ptBR: Translations = {
   install_link_hint: "Este computador baixa o pacote pelo link com várias conexões e o repassa ao PS4, então o link precisa funcionar neste computador. As verificações antes da instalação leem só o tamanho e os primeiros bytes.",
   activity_kind_install_link: "Instalar por um link",
   err_link_unreachable: "Não foi possível acessar o link a partir deste computador. Confira o endereço e a conexão com a internet.",
+  err_link_refused: "O servidor do link não entregou este arquivo. O link pode ter expirado ou exigir login: abra-o em um navegador para conferir e depois tente um link novo.",
   // Cheat repositories
   cheat_repo_title: "Encontrar cheats online",
   cheat_repo_intro: "Arquivos de cheat dos repositórios da comunidade, para os jogos do seu PS4. Cada arquivo de cheat é feito para uma versão do jogo: os da sua versão estão marcados.",

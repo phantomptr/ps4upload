@@ -1722,6 +1722,7 @@ const en: Translations = {
   err_source_auth: "The server did not accept the sign-in. Check the user name and password on Shared Folders.",
   err_source_host_key: "This server's key needs your OK first: test the source on Shared Folders.",
   err_source_unreachable: "The source can't be reached. Check that it is on and on the same network.",
+  err_source_failed: "The server answered, but this did not work there. The line below says why.",
   err_too_many: "That is too many files at once.",
   // Install from a link
   install_link_title: "Install from a link",
@@ -1730,6 +1731,7 @@ const en: Translations = {
   install_link_hint: "This computer downloads the package from the link over several connections and passes it on to the PS4, so the link must work from this computer. The checks before the install read only its size and first bytes.",
   activity_kind_install_link: "Install from a link",
   err_link_unreachable: "The link can't be reached from this computer. Check the address and the internet connection.",
+  err_link_refused: "The link's server did not give this file. The link may have run out or need a sign-in: open it in a web browser to check, then try a new link.",
   // Cheat repositories
   cheat_repo_title: "Find cheats online",
   cheat_repo_intro: "Cheat files from the community repositories, for the games on your PS4. A cheat file is made for one game version: the ones for the version you have are marked.",

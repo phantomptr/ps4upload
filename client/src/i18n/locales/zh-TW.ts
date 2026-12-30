@@ -1787,6 +1787,7 @@ const zhTW: Translations = {
   err_source_auth: "伺服器不接受登入。請在「共用資料夾」中檢查使用者名稱和密碼。",
   err_source_host_key: "這台伺服器的金鑰需要你先確認：請在「共用資料夾」中測試該來源。",
   err_source_unreachable: "無法連到來源。請檢查它是否已開啟並在同一網路中。",
+  err_source_failed: "伺服器有回應，但這項操作在那邊沒有成功。原因請見下面一行。",
   err_too_many: "一次的檔案太多了。",
   // Install from a link
   install_link_title: "透過連結安裝",
@@ -1795,6 +1796,7 @@ const zhTW: Translations = {
   install_link_hint: "這台電腦會透過多個連線從連結下載套件，再轉給 PS4，所以連結必須能在這台電腦上開啟。安裝前的檢查只讀取它的大小和開頭幾個位元組。",
   activity_kind_install_link: "透過連結安裝",
   err_link_unreachable: "這台電腦無法連到該連結。請檢查位址和網路連線。",
+  err_link_refused: "連結的伺服器沒有提供這個檔案。連結可能已過期或需要登入：請在網頁瀏覽器中開啟它確認，然後換一個新連結再試。",
   // Cheat repositories
   cheat_repo_title: "線上尋找金手指",
   cheat_repo_intro: "來自社群儲存庫的金手指檔，適用於你 PS4 上的遊戲。每個金手指檔只適用於遊戲的一個版本：適合你版本的檔案會有標記。",

@@ -1787,6 +1787,7 @@ const tr: Translations = {
   err_source_auth: "Sunucu oturum açmayı kabul etmedi. Paylaşılan Klasörler'de kullanıcı adını ve parolayı kontrol edin.",
   err_source_host_key: "Bu sunucunun anahtarı önce sizin onayınızı bekliyor: kaynağı Paylaşılan Klasörler'de deneyin.",
   err_source_unreachable: "Kaynağa ulaşılamıyor. Açık ve aynı ağda olduğunu kontrol edin.",
+  err_source_failed: "Sunucu yanıt verdi, ancak işlem orada başarısız oldu. Nedeni aşağıdaki satırda yazıyor.",
   err_too_many: "Bu, aynı anda çok fazla dosya.",
   // Install from a link
   install_link_title: "Bağlantıdan yükle",
@@ -1795,6 +1796,7 @@ const tr: Translations = {
   install_link_hint: "Bu bilgisayar paketi bağlantıdan birkaç bağlantı üzerinden indirip PS4'e aktarır, bu yüzden bağlantı bu bilgisayardan açılabilmeli. Yükleme öncesi kontroller yalnızca boyutunu ve ilk baytlarını okur.",
   activity_kind_install_link: "Bağlantıdan kur",
   err_link_unreachable: "Bu bilgisayardan bağlantıya ulaşılamıyor. Adresi ve internet bağlantısını kontrol edin.",
+  err_link_refused: "Bağlantının sunucusu bu dosyayı vermedi. Bağlantının süresi dolmuş veya oturum açmak gerekiyor olabilir: kontrol etmek için bir web tarayıcısında açın, ardından yeni bir bağlantı deneyin.",
   // Cheat repositories
   cheat_repo_title: "Hileleri internette bul",
   cheat_repo_intro: "Topluluk depolarından, PS4'ünüzdeki oyunlar için hile dosyaları. Bir hile dosyası oyunun tek bir sürümü için yapılır: sizin sürümünüze uygun olanlar işaretlidir.",

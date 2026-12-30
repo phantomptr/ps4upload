@@ -2842,6 +2842,7 @@ mod access;
 mod alerts;
 mod archive_room;
 mod automations;
+mod bugreport;
 mod cheat_repos;
 mod cheats_live;
 mod console_apps;

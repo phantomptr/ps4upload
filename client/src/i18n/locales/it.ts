@@ -1787,6 +1787,7 @@ const it: Translations = {
   err_source_auth: "Il server non ha accettato l'accesso. Controlla nome utente e password in Cartelle condivise.",
   err_source_host_key: "La chiave di questo server richiede prima il tuo OK: prova la sorgente in Cartelle condivise.",
   err_source_unreachable: "La sorgente non è raggiungibile. Controlla che sia accesa e sulla stessa rete.",
+  err_source_failed: "Il server ha risposto, ma l'operazione non è riuscita. La riga qui sotto dice perché.",
   err_too_many: "Sono troppi file in una volta.",
   // Install from a link
   install_link_title: "Installa da un link",
@@ -1795,6 +1796,7 @@ const it: Translations = {
   install_link_hint: "Questo computer scarica il pacchetto dal link con più connessioni e lo passa alla PS4, quindi il link deve funzionare da questo computer. I controlli prima dell'installazione leggono solo la dimensione e i primi byte.",
   activity_kind_install_link: "Installa da un link",
   err_link_unreachable: "Il link non è raggiungibile da questo computer. Controlla l'indirizzo e la connessione a Internet.",
+  err_link_refused: "Il server del link non ha fornito questo file. Il link potrebbe essere scaduto o richiedere l'accesso: aprilo in un browser web per verificare, poi prova con un nuovo link.",
   // Cheat repositories
   cheat_repo_title: "Trova trucchi online",
   cheat_repo_intro: "File di trucchi dai repository della community, per i giochi sulla tua PS4. Ogni file di trucchi è fatto per una sola versione del gioco: quelli per la tua versione sono segnalati.",

@@ -1787,6 +1787,7 @@ const hu: Translations = {
   err_source_auth: "A szerver nem fogadta el a bejelentkezést. Ellenőrizd a felhasználónevet és a jelszót a Megosztott mappákban.",
   err_source_host_key: "A szerver kulcsához előbb a jóváhagyásod kell: teszteld a forrást a Megosztott mappákban.",
   err_source_unreachable: "A forrás nem érhető el. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e.",
+  err_source_failed: "A kiszolgáló válaszolt, de a művelet ott nem sikerült. Az alábbi sor megmondja, miért.",
   err_too_many: "Ez egyszerre túl sok fájl.",
   // Install from a link
   install_link_title: "Telepítés hivatkozásról",
@@ -1795,6 +1796,7 @@ const hu: Translations = {
   install_link_hint: "Ez a számítógép több kapcsolaton tölti le a csomagot a hivatkozásról, és továbbadja a PS4-nek, ezért a hivatkozásnak ezen a számítógépen kell működnie. A telepítés előtti ellenőrzés csak a méretét és az első bájtjait olvassa.",
   activity_kind_install_link: "Telepítés hivatkozásról",
   err_link_unreachable: "A hivatkozás nem érhető el erről a számítógépről. Ellenőrizd a címet és az internetkapcsolatot.",
+  err_link_refused: "A hivatkozás kiszolgálója nem adta ki ezt a fájlt. Lehet, hogy a hivatkozás lejárt, vagy bejelentkezés kell hozzá: nyisd meg egy webböngészőben, hogy ellenőrizd, majd próbálkozz egy új hivatkozással.",
   // Cheat repositories
   cheat_repo_title: "Csalások keresése az interneten",
   cheat_repo_intro: "Csalásfájlok a közösségi gyűjteményekből, a PS4-eden lévő játékokhoz. Egy csalásfájl egyetlen játékverzióhoz készül: a te verziódhoz valók meg vannak jelölve.",

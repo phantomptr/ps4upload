@@ -1787,6 +1787,7 @@ const pl: Translations = {
   err_source_auth: "Serwer nie przyjął logowania. Sprawdź nazwę użytkownika i hasło w Folderach udostępnionych.",
   err_source_host_key: "Klucz tego serwera najpierw wymaga twojej zgody: przetestuj źródło w Folderach udostępnionych.",
   err_source_unreachable: "Nie można połączyć się ze źródłem. Sprawdź, czy jest włączone i w tej samej sieci.",
+  err_source_failed: "Serwer odpowiedział, ale operacja się tam nie powiodła. Wiersz poniżej podaje powód.",
   err_too_many: "To za dużo plików naraz.",
   // Install from a link
   install_link_title: "Instaluj z linku",
@@ -1795,6 +1796,7 @@ const pl: Translations = {
   install_link_hint: "Ten komputer pobiera pakiet z linku przez kilka połączeń i przekazuje go do PS4, więc link musi działać na tym komputerze. Sprawdzenie przed instalacją odczytuje tylko jego rozmiar i pierwsze bajty.",
   activity_kind_install_link: "Instalacja z linku",
   err_link_unreachable: "Ten komputer nie może połączyć się z linkiem. Sprawdź adres i połączenie z internetem.",
+  err_link_refused: "Serwer linku nie wydał tego pliku. Link mógł wygasnąć albo wymaga logowania: otwórz go w przeglądarce, aby to sprawdzić, a potem spróbuj z nowym linkiem.",
   // Cheat repositories
   cheat_repo_title: "Znajdź kody w internecie",
   cheat_repo_intro: "Pliki kodów z repozytoriów społeczności, dla gier na twojej PS4. Plik kodów jest przygotowany dla jednej wersji gry: te dla twojej wersji są oznaczone.",

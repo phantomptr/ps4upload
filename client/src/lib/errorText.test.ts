@@ -31,6 +31,14 @@ describe("every sentence exists", () => {
 });
 
 describe("engine reasons", () => {
+  it("the app's own data folder is told in the engine's words alone", () => {
+    const said = "The app can't write to /data: no space left on device (errno 28)";
+    const text = errorText(tr, http(503, "data_folder", said));
+    expect(text).toContain(said);
+    expect(text).not.toContain("PS4");
+    expect(text).not.toContain(en.err_request_failed);
+  });
+
   it.each([
     ["helper_not_running", "err_helper_not_running"],
     ["not_paired", "err_not_paired"],
@@ -58,6 +66,8 @@ describe("engine reasons", () => {
     ["nothing_to_restore", "err_nothing_to_restore"],
     ["bad_request", "err_bad_request"],
     ["internal", "err_internal"],
+    ["link_refused", "err_link_refused"],
+    ["rate_limited", "update_err_rate_limited_later"],
   ])("%s", (reason, key) => {
     expect(explainError(http(409, reason)).key).toBe(key);
   });

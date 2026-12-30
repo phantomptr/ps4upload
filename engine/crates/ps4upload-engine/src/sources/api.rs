@@ -65,8 +65,15 @@ fn err(code: StatusCode, msg: impl Into<String>) -> Response {
 
 /// Validate the form and split it into the connection and its secret. A connection with no
 /// user is a guest/anonymous one and never keeps a secret.
-fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<Response>> {
-    let c = body.source;
+fn parse_body(mut body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<Response>> {
+    let mut c = body.source;
+    // `me:password@nas`: the server is listed, logged and in bug reports, so a sign-in never
+    // stays in it.
+    let (typed, sign_in) = super::typed_host::without_sign_in(&c.host);
+    c.host = typed;
+    if let Some(s) = sign_in.filter(|_| c.protocol != Protocol::Nfs) {
+        super::typed_host::fill_in(s, &mut c.user, &mut body.password);
+    }
     if c.name.trim().is_empty() || c.host.trim().is_empty() {
         return Err(Box::new(err(
             StatusCode::BAD_REQUEST,
@@ -85,13 +92,18 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
         (host, share)
     } else if c.protocol == Protocol::Nfs {
         // `nas:/volume1/games`, as a mount command spells it: the export goes in its place.
-        match c.host.trim().split_once(":/") {
-            Some((host, export)) if c.share.trim().is_empty() => {
-                (host.to_string(), export.to_string())
-            }
-            Some((host, _)) => (host.to_string(), c.share.clone()),
-            None => (c.host.trim().to_string(), c.share.clone()),
-        }
+        let t = super::typed_host::parse(&c.host);
+        let export = if c.share.trim().is_empty() {
+            t.path
+        } else {
+            c.share.clone()
+        };
+        let host = t.host.trim_end_matches(':').to_string();
+        // Its port, back in its place for what follows.
+        (
+            t.port.map_or(host.clone(), |p| format!("{host}:{p}")),
+            export,
+        )
     } else {
         (c.host.trim().to_string(), c.share.clone())
     };
@@ -106,8 +118,11 @@ fn parse_body(body: ConnectionBody) -> Result<(Connection, Option<Secret>), Box<
                 None => c.protocol.clone(),
             };
             (t.host, t.port, t.path, protocol)
-        } else {
+        } else if c.protocol == Protocol::Smb {
             (host, None, String::new(), c.protocol.clone())
+        } else {
+            let t = super::typed_host::parse(&host);
+            (t.host, t.port, t.path, c.protocol.clone())
         };
     if host.is_empty() {
         return Err(Box::new(err(
@@ -254,14 +269,16 @@ pub(crate) fn remote_err(e: &RemoteError) -> Response {
         Json(json!({
             "error": msg,
             "reason": reason,
-            "hint": hint_for(&msg),
+            "hint": hint_for(e),
             "host_key": host_key_of(e),
         })),
     )
         .into_response()
 }
 
-/// The HTTP status and reason token of a source's failure.
+/// The HTTP status and reason token of a source's failure. `source_unreachable` only for a server
+/// that did not answer: one that did and said no (`source_refused`), or whose answer was no use
+/// (`source_error`), is on and on this network, and being told to check that helps nobody.
 pub(crate) fn status_of(e: &RemoteError) -> (StatusCode, &'static str) {
     match e {
         RemoteError::UnknownConnection(_) | RemoteError::NotFound(_) => {
@@ -270,11 +287,10 @@ pub(crate) fn status_of(e: &RemoteError) -> (StatusCode, &'static str) {
         RemoteError::BadPath(_) => (StatusCode::BAD_REQUEST, "bad_request"),
         RemoteError::Auth(_) => (StatusCode::BAD_GATEWAY, "source_auth"),
         RemoteError::HostKey { .. } => (StatusCode::BAD_GATEWAY, "source_host_key"),
-        RemoteError::Unsupported(_) => (StatusCode::BAD_REQUEST, "unsupported"),
+        RemoteError::Unsupported(_) => (StatusCode::BAD_REQUEST, "source_refused"),
         RemoteError::Exists(_) => (StatusCode::CONFLICT, "exists"),
-        RemoteError::Unreachable(_) | RemoteError::Io(_) => {
-            (StatusCode::BAD_GATEWAY, "source_unreachable")
-        }
+        RemoteError::Unreachable(_) => (StatusCode::BAD_GATEWAY, "source_unreachable"),
+        RemoteError::Io(_) => (StatusCode::BAD_GATEWAY, "source_error"),
     }
 }
 
@@ -286,7 +302,7 @@ pub(crate) fn failure_body(e: &RemoteError) -> serde_json::Value {
         "ok": false,
         "error": msg,
         "reason": status_of(e).1,
-        "hint": hint_for(&msg),
+        "hint": hint_for(e),
         "host_key": host_key_of(e),
     })
 }
@@ -295,7 +311,7 @@ pub(crate) fn failure_body(e: &RemoteError) -> serde_json::Value {
 /// refusal, which have one line to say it in.
 pub(crate) fn error_with_hint(e: &RemoteError) -> String {
     let msg = e.to_string();
-    match hint_for(&msg) {
+    match hint_for(e) {
         Some(hint) => format!("{}. {hint}", msg.trim_end_matches('.')),
         None => msg,
     }
@@ -486,7 +502,23 @@ pub(crate) async fn test_form(r: &Remote, body: ConnectionBody) -> Response {
         Err(resp) => return *resp,
     };
     let secret = form_secret(r, id.as_deref(), &conn, secret);
+    let conn = with_saved_host_key(r, id.as_deref(), conn);
     try_connection(r, &conn, &secret).await
+}
+
+/// The form of a saved source is tried with the server key that was accepted for it, while it
+/// still points at that server (the rule of [`form_secret`]). Without it every try of an SFTP
+/// source being edited asked to accept its key again, and accepting could not end that.
+fn with_saved_host_key(r: &Remote, id: Option<&str>, mut conn: Connection) -> Connection {
+    if conn.host_key.is_none() {
+        conn.host_key = id
+            .and_then(|id| r.store.get(id))
+            .filter(|(saved, _)| {
+                super::store::same_machine(saved, &conn) && saved.port == conn.port
+            })
+            .and_then(|(saved, _)| saved.host_key);
+    }
+    conn
 }
 
 /// Saved sources for a bug report: protocol, server and share names, whether a user and a
@@ -835,6 +867,77 @@ mod tests {
     }
 
     #[test]
+    fn a_sign_in_typed_into_server_goes_into_its_own_fields() {
+        let parsed = |protocol: Protocol, host: &str, user: &str, password: Option<&str>| {
+            let mut body = smb_form(host, "", "");
+            body.source.protocol = protocol;
+            body.source.user = user.into();
+            body.password = password.map(str::to_string);
+            parse_body(body).map_err(|_| "refused").unwrap()
+        };
+        let pw = |p: &str| Some(Secret::Password { password: p.into() });
+        for (protocol, host) in [
+            (Protocol::Sftp, "sftp://me:pw@nas/x"),
+            (Protocol::Ftp, "ftp://me:pw@nas/x"),
+            (Protocol::Ftps, "me:pw@nas"),
+            (Protocol::Smb, "smb://me:pw@nas/x"),
+            (Protocol::Webdavs, "https://me:pw@nas/x"),
+        ] {
+            let (c, secret) = parsed(protocol.clone(), host, "", None);
+            assert_eq!(c.host, "nas", "{host}");
+            assert_eq!(c.user, "me", "{host}");
+            assert_eq!(secret, pw("pw"), "{host}");
+            assert!(!serde_json::to_string(&c).unwrap().contains("pw"));
+            // What the form says itself wins.
+            let (c, secret) = parsed(protocol, host, "you", Some("mine"));
+            assert_eq!((c.host.as_str(), c.user.as_str()), ("nas", "you"));
+            assert_eq!(secret, pw("mine"), "{host}");
+        }
+        // The folder and the port of an address go where they belong.
+        let (c, _) = parsed(Protocol::Sftp, "sftp://nas:2222/srv/games", "me", None);
+        assert_eq!((c.host.as_str(), c.port), ("nas", 2222));
+        assert_eq!(c.start_path, "/srv/games");
+        // NFS has no passwords, and its user is a number.
+        for (host, export, port) in [
+            ("nas:/volume1/games", "volume1/games", 2049),
+            ("me:pw@nas:/volume1", "volume1", 2049),
+            ("nfs://nas:2050/volume1", "volume1", 2050),
+        ] {
+            let (c, secret) = parsed(Protocol::Nfs, host, "", None);
+            assert_eq!((c.host.as_str(), c.port), ("nas", port), "{host}");
+            assert_eq!((c.share.as_str(), c.user.as_str()), (export, ""), "{host}");
+            assert_eq!(secret, Some(Secret::None));
+        }
+    }
+
+    #[test]
+    fn a_server_that_answered_is_never_called_unreachable() {
+        for (e, reason) in [
+            (
+                RemoteError::Unreachable("nas:22".into()),
+                "source_unreachable",
+            ),
+            (
+                RemoteError::Io("SMB permission denied".into()),
+                "source_error",
+            ),
+            (
+                RemoteError::Io("nas: GET returned HTTP 500".into()),
+                "source_error",
+            ),
+            // It was "The helper on this PS4 can't do that".
+            (
+                RemoteError::Unsupported("nas: SFTP permission denied".into()),
+                "source_refused",
+            ),
+            (RemoteError::Auth("no".into()), "source_auth"),
+        ] {
+            assert_eq!(status_of(&e).1, reason, "{e}");
+            assert_eq!(failure_body(&e)["reason"], reason);
+        }
+    }
+
+    #[test]
     fn a_failure_says_what_to_do_on_paths_with_one_line() {
         let e = RemoteError::Io("STATUS_BAD_NETWORK_NAME during tree connect".into());
         let text = error_with_hint(&e);
@@ -1117,6 +1220,52 @@ mod tests {
             .to_string();
         let listed = body(list_dir(&r, &format!("remote://{id}/"), None).await).await;
         assert_eq!(listed["host_key"], "SHA256:abc");
+    }
+
+    /// Lets in whoever knows the server's key already.
+    struct KeyedConnector;
+
+    #[async_trait::async_trait]
+    impl crate::sources::pool::Connector for KeyedConnector {
+        async fn connect(
+            &self,
+            conn: &Connection,
+            _secret: &Secret,
+        ) -> Result<Arc<dyn crate::sources::RemoteFs>, RemoteError> {
+            crate::sources::host_key::check_host_key(conn.host_key.as_deref(), "SHA256:abc")?;
+            Ok(Arc::new(MemFs::new(&[("/a", b"x")])))
+        }
+    }
+
+    #[tokio::test]
+    async fn trying_an_edit_knows_the_key_that_was_accepted() {
+        let store = crate::sources::store::Store::open(&crate::sources::store::test_dir()).unwrap();
+        let r = Remote {
+            store: Arc::new(store),
+            pool: Arc::new(crate::sources::pool::Pool::new(Box::new(KeyedConnector))),
+        };
+        let id = body(add_connection(&r, nas_form()).await).await["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let try_edit = |host: &str, port: Option<u16>| {
+            let mut f = nas_form();
+            f.id = Some(id.clone());
+            f.source.host = host.into();
+            f.source.port = port;
+            test_form(&r, f)
+        };
+        assert_eq!(
+            body(try_edit("10.0.0.5", None).await).await["host_key"],
+            "SHA256:abc"
+        );
+        accept_host_key(&r, &id, "SHA256:abc").await;
+        assert_eq!(body(try_edit("10.0.0.5", None).await).await["ok"], true);
+        // Another server, or another port of it, is one nobody accepted yet.
+        for (host, port) in [("10.0.0.6", None), ("10.0.0.5", Some(4450))] {
+            let out = body(try_edit(host, port).await).await;
+            assert_eq!(out["host_key"], "SHA256:abc", "{host} {port:?}");
+        }
     }
 
     #[tokio::test]

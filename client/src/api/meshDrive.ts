@@ -150,8 +150,8 @@ export async function fetchDrives(host: string): Promise<DrivesAnswer> {
   try {
     b = await engineJson(`/api/drive?addr=${encodeURIComponent(host)}`, { quiet: true });
   } catch (e) {
-    // An engine without the route (a 404 with a reason of its own is "that drive is gone").
-    if (e instanceof EngineError && e.status === 404 && !e.reason) return { supported: false };
+    // An engine without the route (a 404 with any other reason is "that drive is gone").
+    if (e instanceof EngineError && e.status === 404 && (!e.reason || e.reason === "no_route")) return { supported: false };
     throw e;
   }
   if (b.supported !== true) return { supported: false };
