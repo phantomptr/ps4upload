@@ -224,3 +224,32 @@ test("a plan that falls short leads to the installed games, largest first", asyn
   await expect(page.getByRole("heading", { level: 1, name: "Games" })).toBeVisible();
   await expect(page.getByTestId("games-grid").getByRole("article").or(page.getByTestId("games-grid").locator("> *")).first()).toContainText("Huge");
 });
+
+test("a file that can't be deleted is named, and the others after it are followed all the same", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/jobs")
+      return {
+        body: {
+          jobs: [
+            { id: "d1", kind: "delete", state: "failed", error: "read-only", done: 0, total: 1 },
+            { id: "d2", kind: "delete", state: "done", done: 1, total: 1 },
+          ],
+        },
+      };
+    if (path === "/api/ps4/cleanup/delete")
+      return { body: { jobs: [{ path: "/data/pkg/game.pkg", job: "d1" }, { path: "/data/empty", job: "d2" }], refused: [] } };
+    return undefined;
+  });
+  await openScreen(page, "/cleanup", "Clean Up");
+  await page.getByRole("button", { name: "Look for leftovers" }).click();
+  await page.getByRole("region", { name: "Package files" }).getByRole("checkbox").first().check();
+  await page.getByRole("region", { name: "Empty folders" }).getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: /^Delete 2 \(/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText(/^Deleted 1: /)).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "game.pkg" })).toBeVisible();
+  // The one that is gone leaves the list; the other stays.
+  await expect(page.getByRole("region", { name: "Empty folders" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Package files" })).toBeVisible();
+});
