@@ -10,6 +10,8 @@ What's new in PS4Upload, written for humans.
   on, and that setting stayed. It is now dropped once on a Portal. If you switch it on again, it stays on. A
   PS5Upload user found this on a real Portal. We haven't tried the fix on one.
 - **PlayStation Portal: no more "Connect a controller" in a friend's room.** The Portal has its own.
+- **Cancelling a copy or move on the PS4 says "stopped" again.** The app said that the helper was restarted and that
+  nobody knows how it ended. AI agents now get "cancelled" too. A cancelled delete is no longer called failed.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.

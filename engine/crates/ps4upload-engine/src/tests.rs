@@ -1577,7 +1577,7 @@ async fn a_console_job_can_be_cancelled() {
             v["jobs"][0]["state"].as_str(),
             v["jobs"][0]["error"].as_str()
         ),
-        (Some("failed"), Some("cancelled")),
+        (Some("cancelled"), Some("cancelled")),
         "{v}"
     );
     let (code, _) = req(a, "POST", "/api/ps4/jobs/zz/cancel?addr=127.0.0.1", b"").await;
@@ -1594,6 +1594,39 @@ async fn a_console_job_can_be_cancelled() {
         (404, Some("not_found")),
         "{v}"
     );
+}
+
+/// The helper takes a cancelled copy off its list: it is still told as cancelled, not as a job
+/// nobody knows the end of.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_copy_is_told_as_cancelled() {
+    let node = TestNode::start().await;
+    node.put("/data/a.bin", vec![1, 2, 3]);
+    let a = start(state(Some(node.client.clone()))).await;
+    for (what, kind) in [("copy", "copy"), ("move", "move")] {
+        let ask = json!({"addr": "127.0.0.1", "from": "/data/a.bin",
+            "to": "/data/slow-copy", "overwrite": true});
+        let (code, v) = req(a, "POST", &format!("/api/ps4/fs/{what}"), &body(ask)).await;
+        assert_eq!(code, 200, "{v}");
+        let job = v["job"].as_str().unwrap().to_string();
+        let mine = |v: &serde_json::Value| -> Vec<serde_json::Value> {
+            let all = v["jobs"].as_array().unwrap().iter();
+            all.filter(|j| j["id"] == job.as_str()).cloned().collect()
+        };
+        let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+        assert_eq!(mine(&v)[0]["state"], "running", "{v}");
+        let cancel = format!("/api/ps4/jobs/{job}/cancel?addr=127.0.0.1");
+        assert_eq!(req(a, "POST", &cancel, b"").await.0, 200);
+        for _ in 0..2 {
+            let (_, v) = req(a, "GET", "/api/ps4/jobs?addr=127.0.0.1", b"").await;
+            let got = mine(&v);
+            assert_eq!(got.len(), 1, "{v}");
+            assert_eq!(
+                (&got[0]["state"], &got[0]["kind"], &got[0]["error"]),
+                (&json!("cancelled"), &json!(kind), &json!("cancelled")),
+            );
+        }
+    }
 }
 
 /// Writes a zip of `(name, bytes)` stored entries.
