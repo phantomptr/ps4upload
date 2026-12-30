@@ -72,7 +72,8 @@ export function netAdvice(d: NetDoctor | null, t: SpeedTest | null, limitMbps: n
     else if (t.upBps < FAST_BPS) out.push({ tone: "info", key: "net_up_ok", params: { speed } });
     else out.push({ tone: "good", key: "net_up_fast", params: { speed } });
   }
-  if (t && t.state === "done" && t.cleaned === false) out.push({ tone: "warn", key: "net_not_cleaned" });
+  // Also after a test that failed or was stopped: the file stayed there all the same.
+  if (t?.cleaned === false) out.push({ tone: "warn", key: "net_not_cleaned" });
   if (limitMbps) out.push({ tone: "info", key: "net_limit_note", params: { mbps: limitMbps } });
   if (d || t) out.push({ tone: "info", key: "net_ps4_side" });
   const rank: Record<FindingTone, number> = { bad: 0, warn: 1, info: 2, good: 3 };

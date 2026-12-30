@@ -84,6 +84,12 @@ describe("transfersOutcome", () => {
     expect(r).toMatchObject({ outcome: "running", bytes: 6, totalBytes: 15 });
   });
 
+  it("paused while all that is open waits for a Resume", () => {
+    expect(transfersOutcome(["a", "b"], [t("a", "done"), t("b", "paused")])).toMatchObject({ outcome: "running", paused: true });
+    expect(transfersOutcome(["a", "b"], [t("a", "queued"), t("b", "paused")]).paused).toBe(false);
+    expect(transfersOutcome(["a"], [t("a", "done")]).paused).toBe(false);
+  });
+
   it("done only when every one is done", () => {
     expect(transfersOutcome(["a"], [t("a", "done", 5, 5)]).outcome).toBe("done");
     expect(transfersOutcome(["a", "b"], [t("a", "done"), t("b", "failed", 0, 0, "boom")])).toMatchObject({

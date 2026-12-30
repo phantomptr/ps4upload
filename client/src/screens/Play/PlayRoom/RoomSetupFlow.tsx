@@ -176,7 +176,7 @@ export function RoomSetupFlow({
           <span className="block text-xs text-[var(--color-muted)]" data-testid="room-setup-who">
             {facts.visibility === "public"
               ? tr("friend_share_public", undefined, "Anyone can find this room and ask to join.")
-              : tr("friend_share_private", undefined, "Only people with your link can ask to join.")}{" "}
+              : tr("friend_share_private", undefined, "Only people with your link, and people you've played with, can ask to join.")}{" "}
             {facts.passwordLetsIn
               ? tr("room_approval_password", undefined, "The password lets people in without asking")
               : tr("friend_share_ask", undefined, "Someone new gets in only when you press Let in.")}

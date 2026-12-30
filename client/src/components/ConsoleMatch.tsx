@@ -41,7 +41,7 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
   const other = others.find((o) => o.addr === picked) ?? others[0];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [result, setResult] = useState<{ to: SavedConsole; found: MatchResult; mine: CollectionTitle[] } | null>(null);
+  const [result, setResult] = useState<{ to: SavedConsole; found: MatchResult; mine: CollectionTitle[]; look: number } | null>(null);
   // Another PS4 picked while two were read: that answer is dropped.
   const turn = useRef(0);
   useOnChange(other?.addr, () => {
@@ -79,7 +79,7 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
       const own = again ? await getCollection(other.addr, { quiet: true }).catch(() => null) : null;
       if (turn.current !== mine) return;
       clearSaveCopy(ps4.addr, other.addr);
-      setResult({ to: other, found, mine: own?.titles ?? [] });
+      setResult({ to: other, found, mine: own?.titles ?? [], look: mine });
     } catch (e) {
       if (turn.current === mine) setError(e);
     } finally {
@@ -121,7 +121,8 @@ export function ConsoleMatch({ ps4 }: { ps4: SavedConsole }) {
       {result && (
         <>
           <Games from={ps4} to={result.to} found={result.found} mine={result.mine} />
-          <Saves from={ps4} to={result.to} found={result.found} />
+          {/* A new look at the two starts over: what an earlier copy sent is in it, or is missing. */}
+          <Saves key={result.look} from={ps4} to={result.to} found={result.found} />
         </>
       )}
     </div>

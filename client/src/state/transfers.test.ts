@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Transfer } from "../api/engine";
-import { initialTransfers, orderTransfers, transfersReducer, transfersSummary } from "./transfers";
+import { initialTransfers, orderTransfers, transfersPace, transfersReducer, transfersSummary } from "./transfers";
 
 const t = (id: string, state: Transfer["state"], speedBps = 0): Transfer => ({
   id,
@@ -86,4 +86,10 @@ describe("transfersReducer", () => {
     s = transfersReducer(s, { type: "snapshot", items: [{ ...t("1", "queued"), sendNow: true }] });
     expect(s.pending).toEqual({});
   });
+});
+
+it("the list is asked for every second only while something is sent", () => {
+  expect(transfersPace([t("1", "running"), t("2", "queued")], 2000)).toBe(1000);
+  expect(transfersPace([t("1", "queued"), t("2", "paused")], 2000)).toBe(2000);
+  expect(transfersPace([], 2000)).toBe(2000);
 });

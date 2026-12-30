@@ -111,3 +111,37 @@ test("the header's Bug Report and History's Open Tasks lead to their screens", a
   await expect(page.getByRole("heading", { level: 1, name: "Bug Report", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// A copy on the PS4 was followed by its card on Files only: with another page open its entry ran on
+// for ever, and kept this computer and the PS4 awake.
+test("a copy on the PS4 and a PS4 backup end in Activity with their screens left", async ({ page }) => {
+  await seedConsole(page);
+  let state = "running";
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/fs/list")
+      return { body: { path: "/data", entries: [{ name: "saves", kind: "dir", size: 0, mtime: 1765000000 }], more: false } };
+    if (path === "/api/ps4/fs/copy") return { body: { job: "j1" } };
+    if (path === "/api/ps4/jobs") return { body: { jobs: [{ id: "j1", kind: "copy", state, done: 5, total: 10 }] } };
+    if (path === "/api/ps4/backup" || path === "/api/ps4/backup/b1")
+      return { body: { id: "b1", state, step: "saves", files: 1, bytes: 1, folder: "/x", skipped: [], saves_missing: [] } };
+    return undefined;
+  });
+  await page.goto("/#/files?path=%2Fdata");
+  await page.getByRole("button", { name: "More for saves" }).click();
+  await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
+  await page.getByRole("dialog", { name: "Copy saves" }).getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(page.getByText("Copying saves", { exact: false }).first()).toBeVisible();
+  await page.evaluate(() => (location.hash = "#/console-backup"));
+  await page.getByRole("button", { name: "Back up this PS4" }).click();
+  await page.evaluate(() => (location.hash = "#/tasks"));
+  const outcomes = () =>
+    page.evaluate(() =>
+      (JSON.parse(localStorage.getItem("ps4upload.activity.v1") ?? "[]") as { kind: string; outcome: string }[]).map((e) => `${e.kind} ${e.outcome}`),
+    );
+  await expect.poll(outcomes).toEqual(["console_backup running", "copy running"]);
+  state = "done";
+  await expect.poll(outcomes).toEqual(["console_backup done", "copy done"]);
+  // Files says how it went when it is shown again.
+  await page.evaluate(() => (location.hash = "#/files"));
+  await expect(page.getByText("saves was copied.")).toBeVisible();
+});

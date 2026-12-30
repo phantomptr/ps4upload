@@ -100,6 +100,7 @@ describe("sending the helper", () => {
     confirmed = false;
     expect(await send()).toBe(false);
     expect(confirm).toHaveBeenCalledOnce();
+    expect(confirm.mock.calls[0][0]).toMatchObject({ details: [`PS4 (${A})`] });
     expect(sent()).toBe(false);
   });
 
@@ -108,6 +109,8 @@ describe("sending the helper", () => {
     mesh = { supported: true, rev: 1, ev: 0, now: 1, you: "me", devices: [{ id: "x", name: "MacBook", online: true, activity: [{ kind: "upload", title: "Game.pkg" }] }] };
     expect(await send()).toBe(true);
     expect(JSON.stringify(confirm.mock.calls[0])).toContain("MacBook: Upload Game.pkg");
+    // And which PS4: the question comes seconds after the press, maybe with another one on show.
+    expect(confirm.mock.calls[0][0]).toMatchObject({ details: [`PS4 (${A})`] });
     expect(calls.indexOf("POST /api/mesh/announce")).toBeLessThan(calls.indexOf("POST /api/payload/send"));
     expect(calls).toContain("POST /api/mesh/announce");
   });

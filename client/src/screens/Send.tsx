@@ -443,10 +443,7 @@ function SendView({
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
                 onOver={() => installOver(item.id)}
-                onByCopy={() => {
-                  addByCopy(addr, [item.path]);
-                  remove(item.id);
-                }}
+                onByCopy={() => addByCopy(addr, [item.path], item.id)}
                 onResume={() => void change(resumeQueueItem(item.id))}
                 onPause={() => void change(pauseQueueItem(item.id))}
                 onMove={(to) => void change(moveQueueItem(item.id, to))}

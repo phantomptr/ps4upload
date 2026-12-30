@@ -609,3 +609,31 @@ test("on a phone the first file is on screen without scrolling", async ({ page }
   expect(box.y + box.height).toBeLessThan(nav.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("sizes of the folder before, answered late, never show in the folder on show", async ({ page }) => {
+  await seedConsole(page);
+  const dir = (name: string) => ({ name, kind: "dir", size: 0, mtime: 1765000000 });
+  await mockEngine(page, (path, req) => {
+    if (path !== "/api/ps4/fs/list") return undefined;
+    const at = new URL(req.url()).searchParams.get("path") ?? "";
+    return { body: { path: at, entries: at === "/data" ? [dir("a"), dir("b")] : [dir("CUSA00001")], more: false } };
+  });
+  let late: (() => Promise<void>) | undefined;
+  await page.route("**/api/ps4/folder-sizes?**", async (route) => {
+    const at = new URL(route.request().url()).searchParams.get("dir") ?? "";
+    const size = at === "/data/a" ? 111 * 1024 ** 3 : 2 * 1024 ** 3;
+    const answer = () =>
+      route.fulfill({ json: { root: null, children: { CUSA00001: { bytes: size, files: 1, dirs: 1, errors: 0, updated_at: 1765000000, stale: false } }, queue: { running: null, queued: [], keep_fresh: false } } });
+    if (at === "/data/a" && !late) late = answer;
+    else await answer();
+  });
+  await page.goto("/#/files?path=%2Fdata%2Fa");
+  await expect(page.getByText("CUSA00001").first()).toBeVisible();
+  await expect.poll(() => !!late).toBe(true);
+  await page.evaluate(() => (location.hash = "#/files?path=%2Fdata%2Fb"));
+  await expect(page.getByText("2.00 GiB").locator("visible=true").first()).toBeVisible();
+  await late?.();
+  await page.waitForTimeout(300);
+  await expect(page.getByText(/^111/).locator("visible=true")).toHaveCount(0);
+  await expect(page.getByText("2.00 GiB").locator("visible=true").first()).toBeVisible();
+});

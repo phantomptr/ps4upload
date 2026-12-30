@@ -16,6 +16,11 @@
 // The lock is asked for first; in the app, with no lock LOCK_WAIT_MS later, the grab is
 // used. Every release puts the cursor back (grab off, visible) whatever state it was in, and never
 // throws: a cursor left grabbed or hidden would take the user's whole Mac.
+//
+// And one state without a capture: a web view that ends the lock on Esc by itself, while the picture
+// fills the screen. The picture then keeps the keyboard (`taken`) with the cursor hidden over it,
+// until a key or a click gets the lock back. Whatever gives a capture back gives this back too
+// (lib/captureSafety.ts watches both).
 
 import { hasAndroidMouse, holdAndroidMouse } from "./androidMouse";
 import { isMacOrLinuxDesktop } from "./platform";
@@ -33,6 +38,10 @@ export interface CaptureState {
    *  set by requestCapture whatever the answer (a refused lock still gives the keys), cleared by
    *  releaseCapture and by a lock the browser ends itself (its Esc). */
   engaged: Element | null;
+  /** The browser ended the lock by itself (Esc in full screen) and `engaged` keeps the keyboard until
+   *  the lock is back: the person did not leave the game. Asking for the lock again does not end it
+   *  (right after Esc the web view refuses); a lock, a grab, another element or any release does. */
+  taken?: boolean;
 }
 
 /** How long a lock may take to arrive before the desktop app grabs instead. */
@@ -91,8 +100,25 @@ let keepsKeys: ((el: Element) => boolean) | null = null;
 
 function set(next: Partial<CaptureState>): void {
   const s = { ...state, ...next };
-  if (s.kind === state.kind && s.el === state.el && s.failed === state.failed && s.engaged === state.engaged) return;
+  // Only said where the lock ended by itself, and kept while that element has the keys and nothing
+  // has the mouse. A new ask is no capture yet: with this gone at the ask, a refused one brought the
+  // stream's bar back.
+  s.taken =
+    "taken" in next
+      ? next.taken === true
+      : state.taken === true && !("kind" in next) && (!("engaged" in next) || next.engaged === state.engaged);
+  if (
+    s.kind === state.kind &&
+    s.el === state.el &&
+    s.failed === state.failed &&
+    s.engaged === state.engaged &&
+    s.taken === !!state.taken
+  )
+    return;
+  const over = state.taken === true && !s.taken;
   state = s;
+  // The cursor hidden for it comes back (a grab hides its own).
+  if (over && s.kind !== "grab") hideCursor(null);
   for (const fn of [...subs]) fn();
 }
 
@@ -135,13 +161,20 @@ function clearTimer(): void {
 
 function onLockChange(): void {
   const locked = typeof document !== "undefined" ? document.pointerLockElement : null;
-  if (locked && (locked === pending || locked === state.el)) {
+  // Also a lock that comes after the wait for it is over: it is the lock of the element that has the
+  // keys, and unseen the browser held the mouse while the app said that nothing did.
+  if (locked && (locked === pending || locked === state.el || locked === state.engaged)) {
     clearTimer();
     pending = null;
     hideCursor(null); // the lock hides it
     // A lock that came late wins over the grab.
     if (grabOn) runGrab(false);
     set({ kind: "lock", el: locked, failed: false });
+    return;
+  }
+  if (locked && !pending && !state.engaged) {
+    // Given back while the lock was still on its way: nobody wants it any more.
+    document.exitPointerLock?.();
     return;
   }
   if (!locked && state.kind === "lock") {
@@ -153,7 +186,7 @@ function onLockChange(): void {
     // back with every Esc, over the game's own menu.
     if (!inRelease && el && keepsKeys?.(el)) {
       hideCursor(el as HTMLElement);
-      set({ kind: "none", el: null, failed: true });
+      set({ kind: "none", el: null, failed: true, taken: true });
     }
     else set({ kind: "none", el: null, engaged: null });
   }
@@ -276,7 +309,7 @@ export function captureDelta(e: Pick<MouseEvent, "movementX" | "movementY" | "sc
 /** The picture that kept the keyboard ({@link onBrowserUnlock}) won't take the mouse again by itself:
  *  this computer's cursor shows over it once more. */
 export function showCursorAgain(): void {
-  if (state.kind === "none") hideCursor(null);
+  if (state.taken) set({ taken: false });
 }
 
 /** Tests: the grab and "is this the desktop app" without Tauri, and a clean slate. */

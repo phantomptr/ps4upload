@@ -6,8 +6,7 @@ import { useConfirm } from "../components/ConfirmDialog";
 import { friendsPlaying, okToStopDevice } from "../lib/rpStopConfirm";
 import { friendsConfirmed } from "../lib/friendsGuard";
 import { isLive } from "../lib/goLive";
-import { rememberRoute } from "../lib/consoleRoutes";
-import { useConsolesStore } from "../state/consoles";
+import { selectAndGo } from "../state/selectAndGo";
 import { useGoLiveStore } from "../state/goLive";
 import { useTr } from "../state/lang";
 import { useRemotePlayStore } from "../state/remotePlay";
@@ -51,12 +50,8 @@ function StreamBanner() {
   };
   const back = () => {
     // The stream's own PS4: another one may be picked now.
-    const consoles = useConsolesStore.getState();
-    if (target && consoles.selected !== target.host) {
-      rememberRoute(target.host, "/play");
-      consoles.select(target.host);
-    }
-    void navigate("/play");
+    if (target) selectAndGo(target.host, "/play", navigate);
+    else void navigate("/play");
   };
   if (!stream || !phase || phase === "ended" || pathname === "/play") return null;
   const name = target?.name ?? "";

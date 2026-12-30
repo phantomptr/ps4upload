@@ -14,6 +14,7 @@ import {
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { explainError, type PlainError } from "../lib/errorText";
+import { pollActivityNow } from "./activity";
 
 export type PendingAction = "cancel" | "retry" | "pause" | "resume" | "send_now";
 
@@ -46,6 +47,12 @@ const ACTIVE: ReadonlySet<string> = new Set(["queued", "running"]);
 
 export function isActive(t: Transfer): boolean {
   return ACTIVE.has(t.state);
+}
+
+/** How long until the list is asked for again: at least every second while something is sent. One
+ *  that only waits for its turn changes nothing meanwhile. */
+export function transfersPace(items: Transfer[], everyMs: number): number {
+  return items.some((t) => t.state === "running") ? Math.min(everyMs, 1000) : everyMs;
 }
 
 /** Not over yet: waiting, running or paused. */
@@ -145,10 +152,10 @@ const PRESS: Record<PendingAction, (id: string) => Promise<void>> = {
   send_now: sendTransferNow,
 };
 
-/** The list, asked again every `everyMs` (faster while something runs). */
+/** The list, asked again every `everyMs` (faster while something is sent). */
 export function useTransfers(everyMs = 2000) {
   const [state, dispatch] = useReducer(transfersReducer, initialTransfers);
-  const anyActive = state.items.some(isActive);
+  const pace = transfersPace(state.items, everyMs);
 
   const poll = useCallback(async () => {
     try {
@@ -163,14 +170,14 @@ export function useTransfers(everyMs = 2000) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const loop = async () => {
       await poll();
-      if (!stopped) timer = setTimeout(loop, anyActive ? Math.min(everyMs, 1000) : everyMs);
+      if (!stopped) timer = setTimeout(loop, pace);
     };
     void loop();
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
     };
-  }, [poll, everyMs, anyActive]);
+  }, [poll, pace]);
 
   const act = useCallback(
     async (id: string, action: PendingAction): Promise<boolean> => {
@@ -178,6 +185,8 @@ export function useTransfers(everyMs = 2000) {
       logAction(`transfer ${action}: ${id}`);
       try {
         await PRESS[action](id);
+        // Its entry in Activity looks slowly while it is paused.
+        pollActivityNow();
         await poll();
         return true;
       } catch (e) {

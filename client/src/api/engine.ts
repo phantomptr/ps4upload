@@ -2506,7 +2506,7 @@ export const jobUnknown = () => new EngineError("http", "the PS4 no longer lists
 export async function waitForJob(
   addr: string,
   id: string,
-  opts: { pollMs?: number; signal?: AbortSignal } = {},
+  opts: { pollMs?: number; signal?: AbortSignal; onLook?: (job: Job) => void } = {},
 ): Promise<Job | "gone"> {
   let failures = 0;
   for (;;) {
@@ -2516,6 +2516,7 @@ export async function waitForJob(
       failures = 0;
       const job = jobs.find((j) => j.id === id);
       if (!job) return "gone";
+      opts.onLook?.(job);
       if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
     } catch (e) {
       if (++failures >= JOB_LOOK_FAILURES) throw e;

@@ -11,6 +11,7 @@ import {
 } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { queuePlan } from "../lib/queueControls";
+import { pollActivityNow } from "../state/activity";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useTransfers } from "../state/transfers";
@@ -49,6 +50,7 @@ export function QueueControls({ addr }: { addr: string }) {
     }
     setError(first);
     setBusy(false);
+    pollActivityNow();
     await Promise.all([refreshQueue(), refreshTransfers()]);
   };
   const each = (ids: string[], call: (id: string) => Promise<unknown>) => ids.map((id) => () => call(id));

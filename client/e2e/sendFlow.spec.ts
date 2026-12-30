@@ -136,7 +136,7 @@ test("an update whose game did not install waits, and can be installed anyway", 
   await openScreen(page, "/send", "Upload & Install");
   const row = page.getByRole("listitem").filter({ hasText: "Update.pkg" });
   await expect(row).toContainText("Waiting for its game");
-  await expect(row).toContainText("It goes on by itself once the game is installed.");
+  await expect(row).toContainText("It goes on by itself once the game is installed from this list.");
   // Start queue is for what somebody paused.
   await expect(page.getByTestId("queue-controls").getByRole("button", { name: "Start queue" })).toHaveCount(0);
   await row.getByRole("button", { name: "Install anyway" }).click();

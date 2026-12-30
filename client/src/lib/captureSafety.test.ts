@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CaptureSafety, ESC_SAFETY_MS, TICK_MS, installCaptureSafety, type NativeGuard } from "./captureSafety";
 import { DEFAULT_SHORTCUTS, type Shortcut } from "./kbmShortcuts";
-import { _resetCaptureForTest, captureEndReason, captureState, requestCapture } from "./pointerCapture";
+import { _resetCaptureForTest, captureEndReason, captureState, onBrowserUnlock, requestCapture, showCursorAgain } from "./pointerCapture";
 
 const ev = (code: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}, repeat = false) => ({
   code,
@@ -273,5 +273,55 @@ describe("installCaptureSafety", () => {
     await captured();
     doc.exitPointerLock();
     expect(logs).toContain("capture end (browser)");
+  });
+
+  describe("while the web view has taken the lock and the picture keeps the keys", () => {
+    const taken = async () => {
+      const el = await captured();
+      onBrowserUnlock(() => true);
+      doc.exitPointerLock();
+      expect(captureState()).toMatchObject({ kind: "none", engaged: el, taken: true });
+      expect(el.style.cursor).toBe("none");
+      return el;
+    };
+    const givenBack = (el: ReturnType<typeof stage>, why: string) => {
+      expect(captureState()).toMatchObject({ kind: "none", engaged: null, taken: false });
+      expect(el.style.cursor).toBe("");
+      expect(captureEndReason()).toBe(why);
+      expect(native.calls[native.calls.length - 1]?.[1]).toBe(false);
+    };
+
+    it("it goes on watching, and every way out works", async () => {
+      let el = await taken();
+      native.calls.length = 0;
+      vi.advanceTimersByTime(TICK_MS * 2);
+      expect(native.calls).toEqual([[1, true, true], [1, true, true]]);
+      native.release?.("ctrl_alt");
+      givenBack(el, "native_ctrl_alt");
+
+      el = await taken();
+      key("keydown", {}, ev("ControlLeft", { ctrlKey: true }));
+      key("keydown", {}, ev("AltLeft", { ctrlKey: true, altKey: true }));
+      key("keyup", {}, ev("AltLeft", { ctrlKey: true }));
+      key("keyup", {}, ev("ControlLeft"));
+      givenBack(el, "release_keys");
+
+      el = await taken();
+      key("keydown", {}, ev("Escape"));
+      vi.advanceTimersByTime(ESC_SAFETY_MS + TICK_MS);
+      givenBack(el, "esc_held");
+
+      el = await taken();
+      doc.focused = false;
+      vi.advanceTimersByTime(TICK_MS);
+      givenBack(el, "window_lost_focus");
+    });
+
+    it("ends when the picture won't take the mouse again by itself", async () => {
+      await taken();
+      showCursorAgain();
+      expect(native.calls[native.calls.length - 1]).toEqual([1, false, true]);
+      expect(logs).toContain("capture end (browser)");
+    });
   });
 });

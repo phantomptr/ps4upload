@@ -17,25 +17,28 @@ const POLL_MS = 2500;
 export function useFolderSizes(addr: string, dir: string) {
   const [sizes, setSizes] = useState<FolderSizes | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const live = useRef(true);
+  /** The folder on show (none while this is hidden): an answer for another one comes too late. */
+  const shown = useRef<string | null>(null);
+  const here = `${addr}:${dir}`;
 
   const load = useCallback(async () => {
     try {
       const s = await getFolderSizes(addr, dir, { quiet: true });
-      if (live.current) setSizes(s);
+      if (shown.current === here) setSizes(s);
     } catch {
       // An engine from before folder sizes: the column says "Folder" as before.
     }
-  }, [addr, dir]);
+  }, [addr, dir, here]);
 
   useEffect(() => {
-    live.current = true;
+    shown.current = here;
     setSizes(null);
+    setError(null);
     void load();
     return () => {
-      live.current = false;
+      shown.current = null;
     };
-  }, [load]);
+  }, [load, here]);
 
   const measuring = !!sizes && measuringFor(sizes.queue, addr);
   useEffect(() => {
@@ -50,9 +53,9 @@ export function useFolderSizes(addr: string, dir: string) {
       await measureFolderSizes(addr, { dir });
       await load();
     } catch (e) {
-      setError(e);
+      if (shown.current === here) setError(e);
     }
-  }, [addr, dir, load]);
+  }, [addr, dir, load, here]);
 
   const cancel = useCallback(async () => {
     try {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DatabaseBackup, FolderOpen } from "lucide-react";
 import { BrowseEngine } from "./BrowseEngine";
-import { cancelConsoleBackup, consoleBackupStatus, listGames, startConsoleBackup, EngineError, type ConsoleBackupStatus } from "../api/engine";
+import { cancelConsoleBackup, listGames, startConsoleBackup, type ConsoleBackupStatus } from "../api/engine";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ProgressBar } from "./ProgressBar";
@@ -10,7 +10,7 @@ import { canPickFolder, canShowInFolder, pickSaveFolder, showInFolder } from "..
 import { errorText } from "../lib/errorText";
 import { safeGetItem, safeRemoveItem, safeSetItem } from "../lib/safeStorage";
 import { formatBytes } from "../lib/format";
-import { errorWords, useActivity } from "../state/activity";
+import { errorWords, followConsoleBackup, useActivity, useConsoleBackups } from "../state/activity";
 import { useTr } from "../state/lang";
 
 const STEPS = ["restore_step_1", "restore_step_2", "restore_step_3", "restore_step_4", "restore_step_5"];
@@ -67,39 +67,16 @@ function SavesMissing({ addr, ids }: { addr: string; ids: string[] }) {
 /** A copy of the PS4 on this computer before a reset, and the steps to put it back by hand. */
 export function ConsoleBackup({ addr }: { addr: string }) {
   const tr = useTr();
-  const [job, setJob] = useState<ConsoleBackupStatus | null>(null);
-  const [act, setAct] = useState<string | null>(null);
+  // Followed in state/activity.ts, whether this is on screen or not; one still going from before
+  // the page was loaded again shows too.
+  const [act, setAct] = useState<string | null>(
+    () => useActivity.getState().entries.find((e) => e.outcome === "running" && e.backup && e.addr === addr)?.id ?? null,
+  );
+  const job = useConsoleBackups((s) => (act ? s.byAct[act] : undefined)) ?? null;
   const [error, setError] = useState<string | null>(null);
   const [folder, setFolder] = useState(() => safeGetItem(FOLDER_KEY) ?? "");
   /** The backup asked to stop, until it says it has. */
   const [stopping, setStopping] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!job || job.state !== "running") return;
-    const t = setTimeout(() => {
-      consoleBackupStatus(job.id, { quiet: true })
-        .then((s) => {
-          setJob(s);
-          if (s.state !== "running" && act) {
-            const { finish } = useActivity.getState();
-            if (s.state === "done") finish(act, "done", { bytes: s.bytes, totalBytes: s.bytes });
-            else if (s.state === "cancelled") finish(act, "stopped");
-            else finish(act, "failed", { error: s.error ?? "" });
-          }
-        })
-        .catch((e: unknown) => {
-          // The engine started again meanwhile: the backup ended with the one that ran it.
-          if (e instanceof EngineError && e.status === 404) {
-            setJob({ ...job, state: "failed", error: e.message });
-            if (act) useActivity.getState().finish(act, "failed", { error: errorWords(e) });
-          } else {
-            // Not answering now: asked again.
-            setJob({ ...job });
-          }
-        });
-    }, 1000);
-    return () => clearTimeout(t);
-  }, [job, act]);
 
   const changeFolder = (path: string) => {
     setFolder(path);
@@ -127,13 +104,13 @@ export function ConsoleBackup({ addr }: { addr: string }) {
 
   const start = async () => {
     setError(null);
-    // The last one's figures are not this one's.
-    setJob(null);
     logAction("backup: console backup");
     const a = useActivity.getState().start("console_backup", addr, { addr });
+    // The last one's figures are not this one's.
     setAct(a);
     try {
-      setJob(await startConsoleBackup(addr, folder || undefined));
+      const first = await startConsoleBackup(addr, folder || undefined);
+      void followConsoleBackup(a, first.id, first);
     } catch (e) {
       useActivity.getState().finish(a, "failed", { error: errorWords(e) });
       setError(errorText(tr, e));

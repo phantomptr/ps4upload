@@ -161,3 +161,16 @@ for (const width of [1280, 390]) {
     await box.screenshot({ path: `../output/playwright/match-consoles-${width}.png` });
   });
 }
+
+test("a new Compare offers a save again that is still missing there", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Compare" }).click();
+  const saves = page.getByTestId("match-saves");
+  await saves.getByRole("button", { name: "Copy saves (1)" }).click();
+  await expect(saves.getByText("Saves copied to Bedroom: 1")).toBeVisible({ timeout: 15_000 });
+  await saves.getByRole("button", { name: "Put on the USB drive (1)" }).click();
+  await expect(saves.getByText(/Saves on the USB drive: 1\./)).toBeVisible({ timeout: 15_000 });
+  await expect(saves.getByRole("button", { name: "Copy saves (1)" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Compare" }).click();
+  await expect(saves.getByRole("button", { name: "Copy saves (1)" })).toBeVisible();
+});

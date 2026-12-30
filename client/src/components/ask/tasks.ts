@@ -3,20 +3,21 @@
  * part an app fills in for its own console: the calls and the texts. Nothing here runs by itself:
  * a question is answered, everything else waits for the card's button.
  */
-import type { NavigateFunction } from "react-router";
 import { freeSpace, getRunningApp, getTemps, listTransfers, pauseQueueItem, pauseTransfer, powerControl, resumeQueueItem, resumeTransfer, runAutoBackup } from "../../api/engine";
 import { rpWake } from "../../api/remotePlay";
 import type { AskKind } from "../../lib/ask/understand";
 import { formatBytes } from "../../lib/format";
 import { queuePlan } from "../../lib/queueControls";
 import { tempsText } from "../../lib/useTemps";
+import { pollActivityNow } from "../../state/activity";
 import { sendHelperTo } from "../../state/helperSend";
 import { useInstallQueue } from "../../state/installQueue";
 import type { Translator } from "../../state/lang";
 
 export interface AskAbout {
   tr: Translator;
-  navigate: NavigateFunction;
+  /** Opens a page about this PS4 (which is picked first). */
+  navigate: (to: string) => void;
   /** The PS4 it is about. */
   addr: string;
   name: string;
@@ -66,7 +67,7 @@ export function taskFor(kind: AskKind, a: AskAbout): AskTask | null {
       go: tr(go),
       leaves: true,
       run: async () => {
-        void a.navigate(`/games/${encodeURIComponent(game.id)}${query}`);
+        a.navigate(`/games/${encodeURIComponent(game.id)}${query}`);
         return null;
       },
     };
@@ -102,7 +103,7 @@ export function taskFor(kind: AskKind, a: AskAbout): AskTask | null {
         run: async () => {
           const r = await getRunningApp(addr);
           if (!r.running || !r.titleId) return tr("home_no_game_running");
-          void a.navigate(`/games/${encodeURIComponent(r.titleId)}`);
+          a.navigate(`/games/${encodeURIComponent(r.titleId)}`);
           return null;
         },
       };
@@ -128,6 +129,8 @@ export function taskFor(kind: AskKind, a: AskAbout): AskTask | null {
           const transfers = pause ? p.pauseTransfers : p.resumeTransfers;
           if (!items.length && !transfers.length) return tr("ask_nothing_to_do");
           await Promise.all([...items.map((id) => (pause ? pauseQueueItem(id) : resumeQueueItem(id))), ...transfers.map((id) => (pause ? pauseTransfer(id) : resumeTransfer(id)))]);
+          pollActivityNow();
+          void useInstallQueue.getState().refresh();
           return tr("ask_done");
         },
       };

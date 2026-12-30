@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { MatchSave } from "../api/consoleMatch";
 
-const ps4 = vi.hoisted(() => ({ sent: [] as string[], go: [] as (() => void)[], bad: "" }));
+const ps4 = vi.hoisted(() => ({ sent: [] as string[], go: [] as (() => void)[], bad: "", listed: true }));
 vi.mock("../api/consoleMatch", () => ({
   copyMissingSave: async (_from: string, _to: string, s: MatchSave) => {
     ps4.sent.push(s.titleId);
@@ -12,7 +12,7 @@ vi.mock("../api/consoleMatch", () => ({
 }));
 vi.mock("../api/engine", async (orig) => ({
   ...(await orig<typeof import("../api/engine")>()),
-  listTransfers: async () => [{ id: "t1", state: "done" }],
+  listTransfers: async () => (ps4.listed ? [{ id: "t1", state: "done" }] : []),
 }));
 
 import { clearSaveCopy, copySaves, saveCopyKey, stopSaveCopy, useSaveCopyRuns } from "./saveCopyRun";
@@ -27,7 +27,7 @@ const next = async (n: number) => {
 
 beforeEach(() => {
   useSaveCopyRuns.setState({ byPair: {} });
-  Object.assign(ps4, { sent: [], go: [], bad: "" });
+  Object.assign(ps4, { sent: [], go: [], bad: "", listed: true });
 });
 
 it("goes on with nobody looking, says what failed, and is forgotten when asked", async () => {
@@ -52,4 +52,13 @@ it("stops after the save it is at", async () => {
   await all;
   expect(ps4.sent).toEqual(["A"]);
   expect(run()).toMatchObject({ done: 1, copied: ["A/1"], over: true });
+});
+
+it("a save whose uploads the engine no longer lists is not said to be copied", async () => {
+  ps4.listed = false; // started again in between
+  const all = copySaves("a", "b", [save("A")]);
+  await next(1);
+  await all;
+  expect(run()).toMatchObject({ done: 1, copied: [], over: true });
+  expect(run().failed).toMatchObject([{ key: "A/1", why: "The app's engine stopped answering, so how this ended is not known." }]);
 });

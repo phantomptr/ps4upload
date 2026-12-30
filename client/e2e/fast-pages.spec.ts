@@ -10,21 +10,25 @@ test("a page opens without the loading step once the pointer reached its link", 
   const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Save Data", exact: true });
   const code = page.waitForResponse((r) => /\/assets\/Saves-[^/]*\.js$/.test(r.url()));
   await link.hover();
-  await code;
-  await page.waitForTimeout(100);
-  const took = await link.evaluate(
+  const url = (await code).url();
+  // Loaded and run, not only received: the same module the page asked for.
+  await page.evaluate((u) => import(u).then(() => undefined), url);
+  // Whether the loading step showed, not how long it took: a busy computer is slow without it too.
+  const waited = await link.evaluate(
     (el) =>
-      new Promise<number>((done) => {
-        const t = performance.now();
+      new Promise<boolean>((done) => {
+        let loading = false;
         const look = () => {
+          loading ||= !!document.querySelector('[data-testid="screen-loading"]');
           const there = [...document.querySelectorAll("h1")].some((h) => h.checkVisibility() && h.textContent === "Save Data");
-          if (there) done(performance.now() - t);
-          else requestAnimationFrame(look);
+          if (!there) return;
+          seen.disconnect();
+          done(loading);
         };
+        const seen = new MutationObserver(look);
+        seen.observe(document.body, { subtree: true, childList: true, attributes: true });
         (el as HTMLElement).click();
-        requestAnimationFrame(look);
       }),
   );
-  // Far under the 300 ms React holds its fallback for, and with room for a busy computer.
-  expect(took).toBeLessThan(250);
+  expect(waited).toBe(false);
 });

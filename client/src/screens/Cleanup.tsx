@@ -206,13 +206,15 @@ function Leftovers({ addr }: { addr: string }) {
     const deleted: string[] = [];
     let freed = 0;
     let failure: string | undefined;
+    /** What the PS4 could not delete, each in its words. */
+    const failed: string[] = [];
     try {
       // A few at a time: the PS4 keeps only so many jobs, and the engine looks again before each
       // whether something needs the file.
       let left = chosen.map((i) => i.path);
       let notAllowed = 0;
       let inUse = 0;
-      rounds: while (left.length) {
+      while (left.length) {
         const now = left.slice(0, DELETE_AT_ONCE);
         const r = await deleteLeftovers(addr, now);
         const later = r.refused.filter((x) => x.reason === "later").map((x) => x.path);
@@ -232,8 +234,9 @@ function Leftovers({ addr }: { addr: string }) {
           const over = job === "gone" ? await pathGone(addr, j.path) : job.state === "done";
           if (!over) {
             const why = job === "gone" ? tr("err_job_unknown") : job.error;
-            failure = failedWith(tr, "cleanup_delete_failed_name", why, { name: leafName(j.path) });
-            break rounds;
+            // The others were asked for already and go on there: they are followed all the same.
+            failed.push(failedWith(tr, "cleanup_delete_failed_name", why, { name: leafName(j.path) }));
+            continue;
           }
           deleted.push(j.path);
           freed += size.get(j.path) ?? 0;
@@ -244,6 +247,7 @@ function Leftovers({ addr }: { addr: string }) {
     } catch (e) {
       failure = errorText(tr, e);
     }
+    if (failed.length) failure = [...failed, ...(failure ? [failure] : [])].join("\n");
     finish(act, failure ? "failed" : "done", failure ? { error: failure, bytes: freed } : { bytes: freed });
     const gone = new Set(deleted);
     setItems((list) => withoutPaths(list, gone));
