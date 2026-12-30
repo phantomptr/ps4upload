@@ -6,6 +6,8 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+## 14.0.20
+
 - **Web page: drop files and whole folders anywhere on Upload & Install.** Drop files, folders or a mix, or choose
   a folder; subfolders are kept. If the computer running the engine doesn't have enough space, you are told before
   anything is copied. If a file fails or you press Cancel, what arrived whole stays on the list and a half-copied
