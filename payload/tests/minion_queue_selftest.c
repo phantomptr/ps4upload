@@ -151,6 +151,9 @@ void msmb_serve_stop(uint32_t session) { g_serve_stopped = (int)session; }
 void msmb_serve_keep(uint32_t session) {
     if (session == 5) (void)__atomic_add_fetch(&g_kept, 1, __ATOMIC_ACQ_REL);
 }
+/* The queue's thread asks for it once, when it starts (tests/minion_smb_selftest.c tries the move). */
+static int g_carried_over; /* __atomic */
+void msmb_carry_over(void) { (void)__atomic_add_fetch(&g_carried_over, 1, __ATOMIC_ACQ_REL); }
 
 int net_fetch_mem(const char *url, size_t max, char **body, size_t *len, const net_fetch_opts_t *o, char *err,
                   size_t ecap) {
@@ -337,6 +340,8 @@ static void test_runs(void) {
     g_status_mode = ST_DONE_AFTER_3;
     id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
     CHECK(id && wait_state(id, MQ_DONE));
+    /* the thread moved an older helper's saved shares out of reach before anything else, once */
+    CHECK(__atomic_load_n(&g_carried_over, __ATOMIC_ACQUIRE) == 1);
     CHECK(found_log("\"op\":\"start_url\",\"url\":\"http://127.0.0.1:9134/5/x.pkg\",\"content_id\":\"" CID
                     "\",\"type\":\"PS4GD\",\"size\":\"98304\",\"patch\":\"0\""));
     CHECK(found_log("\"op\":\"status\",\"task\":\"7\""));

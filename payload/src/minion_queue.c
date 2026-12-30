@@ -724,6 +724,9 @@ out:
 static void *worker(void *arg) {
     mq_item_t *it = malloc(sizeof *it);
     (void)arg;
+    /* Saved shares an older helper left where the file methods read them move to their key folder
+     * now, on this thread (never on the helper's start), not when Sources is next opened. */
+    msmb_carry_over();
     while (it && !quit_now()) {
         int i, found = 0;
         pthread_mutex_lock(&g_mu);

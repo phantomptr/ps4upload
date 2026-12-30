@@ -1,8 +1,8 @@
 /* job.run DELETE: see fs_delete.h.
  *
  * Refused: anything path_may_write refuses (outside the writable roots, a root itself, the key
- * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup
- * and PS4Upload Play's folder go only as a whole (path_whole_delete_ok). The walk
+ * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup,
+ * PS4Upload Play's folder and the saved shares go only as a whole (path_whole_delete_ok). The walk
  * never follows a link and never enters another device. A partial failure names its first path.
  * One more place: a screenshot or clip in the PS4's own storage (path_capture_delete_ok), and its
  * small picture there: a regular file only, on the same drive as its folder, never a folder. */
