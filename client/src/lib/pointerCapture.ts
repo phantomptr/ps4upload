@@ -138,11 +138,9 @@ function onLockChange(): void {
   if (locked && (locked === pending || locked === state.el)) {
     clearTimer();
     pending = null;
+    hideCursor(null); // the lock hides it
     // A lock that came late wins over the grab.
-    if (grabOn) {
-      hideCursor(null);
-      runGrab(false);
-    }
+    if (grabOn) runGrab(false);
     set({ kind: "lock", el: locked, failed: false });
     return;
   }
@@ -151,7 +149,12 @@ function onLockChange(): void {
     const el = state.el;
     if (!inRelease) endReason = "browser";
     // Esc in full screen (usePlayPointer.ts): the picture keeps the keyboard until the lock is back.
-    if (!inRelease && el && keepsKeys?.(el)) set({ kind: "none", el: null, failed: true });
+    // The game still has the mouse, so this computer's cursor stays hidden over the picture: it came
+    // back with every Esc, over the game's own menu.
+    if (!inRelease && el && keepsKeys?.(el)) {
+      hideCursor(el as HTMLElement);
+      set({ kind: "none", el: null, failed: true });
+    }
     else set({ kind: "none", el: null, engaged: null });
   }
 }
@@ -268,6 +271,12 @@ export function captureDelta(e: Pick<MouseEvent, "movementX" | "movementY" | "sc
   // Held by the Android app the mouse has no place: a changed one is a finger's tap.
   if (mx || my || !prev || androidStop) return [mx, my];
   return [e.screenX - prev.x, e.screenY - prev.y];
+}
+
+/** The picture that kept the keyboard ({@link onBrowserUnlock}) won't take the mouse again by itself:
+ *  this computer's cursor shows over it once more. */
+export function showCursorAgain(): void {
+  if (state.kind === "none") hideCursor(null);
 }
 
 /** Tests: the grab and "is this the desktop app" without Tauri, and a clean slate. */

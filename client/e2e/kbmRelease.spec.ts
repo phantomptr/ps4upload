@@ -190,14 +190,28 @@ for (const [w, h] of [
       await chord(page);
       await expect(chip).toHaveCount(0);
 
-      // Full screen (a double click from the free pointer): Esc twice shows the card again, and
-      // its button is on top there too.
-      await page.mouse.dblclick(box.x + 20, box.y + box.height / 2);
-      await expect(stage).toHaveAttribute("data-full", /.+/);
-      await expect(chip).toBeVisible();
-      expect(await inStage("rp-kbm-chip")).toBe(true);
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
+      // Full screen (a double click from the free pointer). Esc twice looks like someone who wants
+      // out, but this one knows the way: no card over the game.
+      const fullEscTwice = async () => {
+        const box = (await stage.boundingBox())!;
+        await page.mouse.dblclick(box.x + 20, box.y + box.height / 2);
+        await expect(stage).toHaveAttribute("data-full", /.+/);
+        await expect(chip).toBeVisible();
+        expect(await inStage("rp-kbm-chip")).toBe(true);
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+      };
+      await fullEscTwice();
+      await page.waitForTimeout(500);
+      await expect(card).toHaveCount(0);
+
+      // Someone who has not used the shortcut yet: the card comes, its button on top there too.
+      await page.evaluate(() => localStorage.setItem("ps4upload.rp_kbm.v1", JSON.stringify({ captureHinted: true })));
+      await page.reload();
+      await openScreen(page, "/play", "Play");
+      await page.getByRole("button", { name: "Show it here" }).click();
+      await expect(stage).toBeVisible();
+      await fullEscTwice();
       await expect(card).toHaveAttribute("data-reason", "attempt");
       await expect(card).toContainText("To get your keyboard & mouse back, press Ctrl+Alt.");
       await pressGotIt(page);

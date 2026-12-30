@@ -44,8 +44,29 @@ describe("the release shortcut, kept on this device", () => {
     _reloadKbmStoreForTest();
     expect(useKbmStore.getState().captureHinted).toBe(false);
     useKbmStore.getState().markCaptureHinted();
-    expect(JSON.parse(storage.getItem("ps4upload.rp_kbm.v1") ?? "{}")).toEqual({ captureHinted: true });
+    expect(JSON.parse(storage.getItem("ps4upload.rp_kbm.v1") ?? "{}")).toMatchObject({ captureHinted: true });
     _reloadKbmStoreForTest();
     expect(useKbmStore.getState().captureHinted).toBe(true);
+  });
+});
+
+describe("the card for someone who seems to look for the way out", () => {
+  it("comes twice at most, also over restarts, and keeps what else is saved", () => {
+    installWindowStub();
+    _reloadKbmStoreForTest();
+    useKbmStore.getState().markCaptureHinted();
+    expect(useKbmStore.getState().takeAttemptHint()).toBe(true);
+    _reloadKbmStoreForTest();
+    expect(useKbmStore.getState().captureHinted).toBe(true);
+    expect(useKbmStore.getState().takeAttemptHint()).toBe(true);
+    expect(useKbmStore.getState().takeAttemptHint()).toBe(false);
+  });
+
+  it("never comes for someone who knows it", () => {
+    installWindowStub();
+    _reloadKbmStoreForTest();
+    useKbmStore.getState().markReleaseKnown();
+    _reloadKbmStoreForTest();
+    expect(useKbmStore.getState().takeAttemptHint()).toBe(false);
   });
 });

@@ -26,6 +26,10 @@ What's new in PS4Upload, written for humans.
   and the link work.
 - **Payload downloads work where github.com can't be reached.** When it doesn't answer for 8 seconds, the file comes
   from GitHub's other address. This also helps the offline sign-in, which fetches its tool this way.
+- **Remote Play with keyboard and mouse: the computer's cursor stays away after Esc in full screen.** It came up over
+  the game's own menu. The next key or click gives the game the mouse again. Not tried on a real Windows PC yet.
+- **Remote Play: the "press Ctrl+Alt" card no longer comes up in the middle of a game.** Quick camera turns looked like
+  someone who wants the mouse back. Now it comes twice at most, and never again once you know the shortcut.
 - **Speed and time left are steadier** when progress comes in steps, and right again quickly after a pause.
 - **A finished game folder backup or whole-PS4 backup is really on the drive.** Before, a power cut right after
   "done" could still damage it.
