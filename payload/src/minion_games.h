@@ -25,6 +25,8 @@ int mg_find(const char *title_id, mg_game_t *out);
 /* 1 when the add-on with this content id is installed for the title, on the internal drive or an
  * extended one. Its package has to be there: a folder without it is an install that never ended. */
 int mg_addon_installed(const char *title_id, const char *content_id);
+/* The bytes of the installed game's package (app.pkg) on whichever drive it is; 0 when none is there. */
+uint64_t mg_app_pkg_size(const char *title_id);
 /* The game's icon file (/user/appmeta/<tid>/icon0.png) into out: 1 when it exists. */
 int mg_icon_path(const char *title_id, char *out, size_t cap);
 

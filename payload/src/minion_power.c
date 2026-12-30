@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "path_policy.h"
+#include "pkg_serve.h"
 
 #ifndef MC_HOST_TEST
 #include "apps.h"
@@ -79,10 +80,11 @@ static int same_folder(const char *a, const char *b) {
 }
 #endif
 
-/* Whether the install queue still has to install the package at path, or one it is a later part of. */
+/* Whether the package at path is being installed, or the install queue still has to install it or one it
+ * is a later part of. */
 static int queued_package(const char *path) {
+    if (pkg_serve_reads(path)) return 1; /* an install that was not Minion's: the app's */
 #ifdef MC_HOST_TEST
-    (void)path;
     return 0;
 #else
     mq_item_t *q = calloc(MQ_MAX, sizeof *q);
@@ -626,11 +628,9 @@ static void fan_set(mpg_t *pg) {
         const char *vars[] = { "c", cs, NULL };
         snprintf(cs, sizeof cs, "%d", c);
         mb_init(&t);
-        if (reset)
-            mp_tf(&t, pg, "fan_reset_done", "Back to {c} \xc2\xb0" "C, and nothing is saved any more.", vars);
-        else
-            mp_tf(&t, pg, "minion_fan_applied",
-                  "The fan now speeds up at {c} \xc2\xb0" "C, until the PS4 is turned off or restarts.", vars);
+        /* (Also after a reset: a value the app saved for this PS4 is the app's, and may come back.) */
+        mp_tf(&t, pg, "minion_fan_applied",
+              "The fan now speeds up at {c} \xc2\xb0" "C, until the PS4 is turned off or restarts.", vars);
         mp_result(pg, NAV_POWER, "ok", mb_str(&t), "/power");
         mb_free(&t);
         return;

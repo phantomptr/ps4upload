@@ -7,8 +7,8 @@
  * The PS4's fan controller (ICC) through /dev/icc_fan, as PS4 fan-control payloads do: a 28-byte
  * profile (the size the ioctl numbers encode) read with 0xC01C8F08, byte 5 (the threshold in °C)
  * changed, written back with 0xC01C8F07, then read again to check. Only that byte changes. When
- * the read is refused, the write uses a zeroed profile with byte 5 set (as the simplest of those
- * payloads does). 79 °C is what those tools call the PS4's own; the helper takes 60..79 only. The PS4 keeps its own overheating protection. The value lasts
+ * the read is refused nothing is written ("refused"): the other 27 bytes would be made up, and what
+ * the fan does with them could not be read back. 79 °C is what those tools call the PS4's own; the helper takes 60..79 only. The PS4 keeps its own overheating protection. The value lasts
  * until the PS4 loses power or another program changes it.
  *
  * Implemented from the documented behaviour of the public PS4 fan-control tools (README credits);

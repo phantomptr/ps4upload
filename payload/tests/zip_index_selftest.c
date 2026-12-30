@@ -2,6 +2,7 @@
  * comment, zip64 extras) is read back; unsafe names and unsupported entries are refused. */
 #include "zip_index.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,21 @@ static int rd(void *ctx, uint64_t off, void *buf, size_t n) {
     if (off + n > zlen) return -1;
     memcpy(buf, zbuf + off, n);
     return 0;
+}
+
+/* The list is found on a thread with little stack: a job's has all of a zip's work on it. */
+static void *find_small(void *arg) {
+    return zip_find_dir(rd, NULL, zlen, arg) == 0 ? arg : NULL;
+}
+static int found_on_small_stack(zip_dir_t *dir) {
+    pthread_t t;
+    pthread_attr_t a;
+    void *r = NULL;
+    if (pthread_attr_init(&a) != 0 || pthread_attr_setstacksize(&a, 64 * 1024) != 0) return 0;
+    if (pthread_create(&t, &a, find_small, dir) != 0) return 0;
+    pthread_join(t, &r);
+    pthread_attr_destroy(&a);
+    return r != NULL;
 }
 
 typedef struct {
@@ -76,6 +92,7 @@ int main(void) {
     put32(0x06054b50u); put16(0); put16(0); put16((unsigned)n); put16((unsigned)n);
     put32((uint32_t)(cd_end - cd)); put32((uint32_t)cd); put16(5); putb("hello", 5);
 
+    CHECK(found_on_small_stack(&dir));
     CHECK(zip_find_dir(rd, NULL, zlen, &dir) == 0);
     CHECK(dir.entries == n && dir.cd_offset == cd && dir.cd_size == cd_end - cd);
     pos = dir.cd_offset;
@@ -125,6 +142,8 @@ int main(void) {
         CHECK(!zip_out_fits(0, 1, 0) && zip_out_fits(0, 0, 0) && !zip_out_fits(6, 0, 5));
         CHECK(!zip_out_fits(1, UINT64_MAX, UINT64_MAX));
     }
+    /* a name no app could send back */
+    CHECK(zip_name_ok("caf\xc3\xa9/\xe3\x82\xb2.txt") && !zip_name_ok("caf\xe9.txt") && !zip_name_ok("\x83Q/a.txt"));
     /* the temporary name: beside the entry, short whatever the entry is called, an upload's suffix */
     {
         char part[1024], longname[1100];

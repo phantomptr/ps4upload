@@ -38,7 +38,6 @@
 #define INDEX_MAX (8u << 20)
 #define TREE_MAX (16u << 20)
 #define LISTING_MAX (4u << 20) /* the PS4 file names kept of one repository */
-#define KEEP_MS (3600u * 1000u)
 #define FETCH_MS 20000u
 
 static const char *const FORMATS[3] = { "json", "shn", "mc4" };
@@ -131,6 +130,10 @@ typedef struct {
     size_t len;
     uint64_t at;
     int have;
+    int reading;    /* a page downloads it now, without the lock */
+    int failed;     /* the last download failed, at failed_at, with err */
+    uint64_t failed_at;
+    char err[48];
 } listing_t;
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -165,7 +168,7 @@ static int fetch(const char *url, size_t max, const char *headers, char **body, 
     return net_fetch_mem(url, max, body, len, &o, err, ecap);
 }
 
-/* Reads one repository's listing (g_lock held): 0, or -1 with err. */
+/* Reads one repository's listing into l, a new one of the caller's: 0, or -1 with err. */
 static int read_listing(const mcheat_repo_t *r, listing_t *l, char *err, size_t ecap) {
     collect_t c;
     char *body = NULL;
@@ -208,8 +211,7 @@ static int read_listing(const mcheat_repo_t *r, listing_t *l, char *err, size_t 
         mb_free(&c.out);
         return -1;
     }
-    free(l->names);
-    l->names = c.out.p; /* owned now */
+    l->names = c.out.p; /* the caller's now */
     l->len = c.out.len;
     l->at = now_ms();
     l->have = 1;
@@ -223,6 +225,36 @@ typedef struct {
     int matches;
 } found_t;
 
+/* One repository's listing, read again when it is time to (mcheat_listing_plan). g_lock is held, and
+ * let go for the download: other pages answer meanwhile. NULL when there is one to look through, else why
+ * there is none. */
+static const char *listing_ready(int r) {
+    listing_t *l = &g_list[r], got;
+    int rc;
+    switch (mcheat_listing_plan(l->have, l->at, l->reading, l->failed, l->failed_at, now_ms())) {
+    case MCHEAT_USE: return NULL;
+    case MCHEAT_BEING_READ: return "being read now: open this page again in a moment";
+    case MCHEAT_FAILED: return l->err;
+    default: break;
+    }
+    l->reading = 1;
+    pthread_mutex_unlock(&g_lock);
+    memset(&got, 0, sizeof got);
+    snprintf(got.err, sizeof got.err, "failed");
+    rc = read_listing(&mcheat_repos[r], &got, got.err, sizeof got.err);
+    pthread_mutex_lock(&g_lock);
+    l->reading = 0;
+    l->failed = rc != 0;
+    if (rc != 0) {
+        l->failed_at = now_ms();
+        snprintf(l->err, sizeof l->err, "%s", got.err);
+        return l->have ? NULL : l->err; /* an old listing is better than none */
+    }
+    free(l->names);
+    *l = got;
+    return NULL;
+}
+
 /* The repositories' files for `tid` (the installed version `ver`): how many into f; the
  * repositories that could not be read go into failed ("goldhen (unreachable), ..."). */
 static int find_files(const char *tid, const char *ver, found_t *f, int max, char *failed, size_t fcap) {
@@ -232,13 +264,11 @@ static int find_files(const char *tid, const char *ver, found_t *f, int max, cha
     for (r = 0; r < MCHEAT_REPOS; r++) {
         listing_t *l = &g_list[r];
         const char *p, *e;
-        if (!l->have || now_ms() - l->at > KEEP_MS) {
-            char err[48];
-            if (read_listing(&mcheat_repos[r], l, err, sizeof err) != 0 && !l->have) {
-                size_t k = strlen(failed);
-                snprintf(failed + k, fcap - k, "%s%s (%s)", k ? ", " : "", mcheat_repos[r].id, err);
-                continue;
-            }
+        const char *err = listing_ready(r);
+        if (err) {
+            size_t k = strlen(failed);
+            snprintf(failed + k, fcap - k, "%s%s (%s)", k ? ", " : "", mcheat_repos[r].id, err);
+            continue;
         }
         for (p = l->names, e = l->names + l->len; p && p < e && n < max;) {
             const char *nl = memchr(p, '\n', (size_t)(e - p));
@@ -542,7 +572,12 @@ static void cheats_add(mpg_t *pg) {
         return;
     }
     /* nexHEN reads the same files from its own folder: a copy there too when it is set up */
-    if (is_dir(MCHEAT_NEXHEN_ROOT)) (void)save_into(MCHEAT_NEXHEN_DIR, file, body, len);
+    if (is_dir(MCHEAT_NEXHEN_ROOT) && save_into(MCHEAT_NEXHEN_DIR, file, body, len) != 0) {
+        free(body);
+        mp_fail(pg, NAV_CHEATS, "the file is in " MCHEAT_GOLDHEN_ROOT "/cheats, but its copy in " MCHEAT_NEXHEN_DIR " could not be saved",
+                back);
+        return;
+    }
     free(body);
     {
         mb_t t;

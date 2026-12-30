@@ -1,6 +1,7 @@
 /* Minion on the PS4: the pages' listener (minion_server.h), after the helper's app API listener
  * (app_api_server.c) and PS5Upload's console page server. */
 #include "minion_server.h"
+#include "log_files.h"
 #include "wake.h"
 
 #include <arpa/inet.h>
@@ -54,6 +55,7 @@ static pthread_mutex_t g_life = PTHREAD_MUTEX_INITIALIZER; /* start / stop / app
 static conn_t g_pending[PENDING_MAX];
 static int g_npending;
 static worker_t g_workers[MINION_WORKERS];
+static unsigned g_gen; /* under g_mu: which start the workers are of */
 static pthread_t g_accept;
 static int g_started;
 static int g_stop;  /* __atomic */
@@ -134,6 +136,27 @@ int minion_own_addrs(char out[][16], int max) {
     return n;
 }
 
+void minion_log_refused(const char *path, const char *why) {
+    static log_gate_t gate;
+    int missed;
+    if (!log_gate(&gate, 10, &missed)) return;
+    if (missed) fprintf(stderr, "[minion] refused %d more request(s) in the minutes before\n", missed);
+    fprintf(stderr, "[minion] refused %.120s: %s\n", path, why);
+}
+
+void minion_log_failed(const char *path, const char *text) {
+    static log_gate_t gate;
+    char line[240];
+    size_t i;
+    int missed;
+    if (!log_gate(&gate, 20, &missed)) return;
+    snprintf(line, sizeof line, "%s", text);
+    for (i = 0; line[i]; i++)
+        if ((unsigned char)line[i] < 0x20) line[i] = ' ';
+    if (missed) fprintf(stderr, "[minion] %d more page(s) said that something failed\n", missed);
+    fprintf(stderr, "[minion] %.120s: %s\n", path, line);
+}
+
 static int peer_is_own(uint32_t peer) {
     int i, ok = 0;
     char a[16];
@@ -179,7 +202,7 @@ int minion_send_all(int fd, const void *buf, size_t n) {
             if (pf.revents & (POLLERR | POLLHUP | POLLNVAL)) return 0;
             continue;
         }
-        k = send(fd, p, n, 0);
+        k = send(fd, p, n, MSG_NOSIGNAL); /* (another payload may share this process) */
         if (k < 0) {
             if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK) continue;
             return 0;
@@ -260,13 +283,13 @@ static void serve(worker_t *w, int fd, uint32_t peer, uint64_t accepted) {
         int i, n = minion_own_addrs(own, OWN_MAX);
         for (i = 0; i < n; i++) ownp[i] = own[i];
         if (!mh_host_ok(req->host, PS4UPLOAD_MINION_PORT, ownp, (size_t)n)) {
-            fprintf(stderr, "[minion] refused %s: the page's name (Host) is not this PS4's\n", req->path);
+            minion_log_refused(req->path, "the page's name (Host) is not this PS4's");
             plain(fd, 403, "PS4Upload Minion: open this page at this PS4's own address.");
             goto out;
         }
     }
     if (!mh_origin_ok(req->has_origin, req->origin, req->host)) {
-        fprintf(stderr, "[minion] refused %s: a page on another site\n", req->path);
+        minion_log_refused(req->path, "a page on another site");
         plain(fd, 403, "A page on another site may not use PS4Upload Minion.");
         goto out;
     }
@@ -291,6 +314,10 @@ out:
 
 static void *worker_main(void *arg) {
     worker_t *w = arg;
+    unsigned gen;
+    pthread_mutex_lock(&g_mu);
+    gen = g_gen;
+    pthread_mutex_unlock(&g_mu);
     for (;;) {
         conn_t c;
         pthread_mutex_lock(&g_mu);
@@ -310,6 +337,12 @@ static void *worker_main(void *arg) {
         (void)shutdown(c.fd, SHUT_WR);
         close(c.fd);
         pthread_mutex_lock(&g_mu);
+        if (gen != g_gen) {
+            /* Too busy at a stop to be waited for, and Minion was started again since: its place is
+             * another thread's now. */
+            pthread_mutex_unlock(&g_mu);
+            return NULL;
+        }
         w->fd = -1;
         w->peer = 0;
         pthread_mutex_unlock(&g_mu);
@@ -472,7 +505,10 @@ static int start_locked(void) {
     if (g_started) return 0;
     __atomic_store_n(&g_stop, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_accept_done, 0, __ATOMIC_RELEASE);
+    pthread_mutex_lock(&g_mu);
+    g_gen++;
     g_npending = 0;
+    pthread_mutex_unlock(&g_mu);
     if (pthread_attr_init(&attr) != 0) return -1;
     (void)pthread_attr_setstacksize(&attr, 512 * 1024);
     for (i = 0; i < MINION_WORKERS; i++) {

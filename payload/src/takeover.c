@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <inttypes.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,32 @@ int takeover_port_answers(int port) {
     rc = connect(fd, (struct sockaddr *)&a, sizeof a);
     close(fd);
     return rc == 0;
+}
+
+int takeover_holder_silent(int life_port) {
+    struct sockaddr_in a;
+    struct pollfd p;
+    char c;
+    int fd = socket(AF_INET, SOCK_STREAM, 0), fl, silent = 0;
+    if (fd < 0) return 0;
+    fl = fcntl(fd, F_GETFL, 0);
+    if (fl < 0 || fcntl(fd, F_SETFL, fl | O_NONBLOCK) != 0) {
+        close(fd);
+        return 0;
+    }
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_port = htons((uint16_t)life_port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0 || errno == EINPROGRESS) {
+        /* The line, the end, or a refusal: any of them is an answer. */
+        p.fd = fd;
+        p.events = POLLIN;
+        p.revents = 0;
+        silent = poll(&p, 1, TAKEOVER_SILENT_MS) == 0 && recv(fd, &c, 1, MSG_DONTWAIT) < 0;
+    }
+    close(fd);
+    return silent;
 }
 
 static int id_write(const char *path, uint64_t id) {
@@ -102,7 +129,9 @@ int takeover_claim(uint64_t my_id, int port) {
          * turning back, and giving up here would leave the PS4 with no helper at all. One that
          * never does (it hangs, or is an older helper) gets TAKEOVER_WAIT_MS. */
         if (waited == TAKEOVER_WAIT_MS) {
-            if (flag_read(&seen)) break;
+            /* (Another new helper's flag says nothing about ours: ours was taken, and nobody takes that
+             * one away any more. Both giving up would leave no helper.) */
+            if (flag_read(&seen) && seen == my_id) break;
             start_trace("TAKEOVER the other helper is stopping: waiting for it");
         }
         usleep(TAKEOVER_STEP_MS * 1000);

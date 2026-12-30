@@ -7,6 +7,8 @@
  * one thread only, so calls on different threads run side by side. */
 #include "minion_smb.h"
 
+#include "log_files.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -295,10 +297,26 @@ static const char *share_check(msmb_share_t *s) {
 /* ---- the shares file ---- */
 
 static pthread_mutex_t g_file_mu = PTHREAD_MUTEX_INITIALIZER;
-static const char *g_dir = MINION_DATA_DIR;
+/* A key folder (path_policy.c): no file method reads, lists or changes what is in it. */
+static const char *g_dir = PS4UPLOAD_SMB_DIR;
+/* Where an older helper kept the two files: Minion's own folder, which the file methods reach. They
+ * are carried over once (carry_over), and the note that this was done is kept in the trust store,
+ * which no delete takes: after it, a file put at the old place is never taken for the saved
+ * shares. */
+static const char *g_old_dir = MINION_DATA_DIR;
+static const char *g_moved_note = PS4UPLOAD_AVA1_DIR "/shares-moved";
+static int g_carried; /* under g_file_mu: this helper has looked */
 
 #ifdef MINION_SMB_HOST_TEST
-void msmb_test_dir(const char *dir) { g_dir = dir; }
+void msmb_test_dir(const char *dir) {
+    g_dir = dir;
+    g_old_dir = NULL; /* nothing to carry over, unless the test says where from */
+}
+void msmb_test_old_dir(const char *old_dir, const char *note) {
+    g_old_dir = old_dir;
+    g_moved_note = note;
+    g_carried = 0;
+}
 #endif
 
 static int file_path(char *out, size_t cap, const char *leaf) {
@@ -306,10 +324,73 @@ static int file_path(char *out, size_t cap, const char *leaf) {
     return k > 0 && (size_t)k < cap ? 0 : -1;
 }
 
+/* The folder, and really a folder: a link put at its name would keep the files where the file
+ * methods still reach them, under the name it points to. */
 static int ensure_dir(void) {
-    if (strcmp(g_dir, MINION_DATA_DIR) == 0) (void)mkdir("/data/ps4upload", 0777);
-    if (mkdir(g_dir, 0777) != 0 && errno != EEXIST) return -1;
+    struct stat st;
+    if (strcmp(g_dir, PS4UPLOAD_SMB_DIR) == 0) (void)mkdir(PS4UPLOAD_ROOT, 0777);
+    if (mkdir(g_dir, 0700) == 0) return 0;
+    if (errno != EEXIST || lstat(g_dir, &st) != 0) return -1;
+    if (S_ISDIR(st.st_mode)) return 0;
+    LOG("%s is not a folder: replaced by one", g_dir);
+    return unlink(g_dir) == 0 && mkdir(g_dir, 0700) == 0 ? 0 : -1;
+}
+
+/* One file of an older helper into the key folder: 0 (moved, or there is none), -1 (there, and not
+ * moved: it stays where it is and the next call tries again). Only a regular file on the same drive
+ * moves (a rename across drives is never tried: mgmt_fs.c says why). */
+static int carry_one(const char *leaf) {
+    char from[600], to[600], part[620];
+    struct stat a, d;
+    int k = snprintf(from, sizeof from, "%s/%s", g_old_dir, leaf);
+    if (k <= 0 || (size_t)k >= sizeof from || file_path(to, sizeof to, leaf) != 0) return -1;
+    /* a half-written copy an older helper left holds the same secrets */
+    snprintf(part, sizeof part, "%s.tmp", from);
+    (void)unlink(part);
+    if (lstat(from, &a) != 0) return errno == ENOENT ? 0 : -1;
+    if (!S_ISREG(a.st_mode)) return 0; /* a link or a folder: not what the helper wrote, left alone */
+    /* nothing but a file belongs at the new name (a link there would be read through) */
+    if (lstat(to, &d) == 0 && !S_ISREG(d.st_mode)) (void)unlink(to);
+    if (stat(g_dir, &d) != 0 || d.st_dev != a.st_dev) {
+        errno = EXDEV;
+        return -1;
+    }
+    return rename(from, to);
+}
+
+/* Under g_file_mu, before the key folder is read: what an older helper saved comes along, once in
+ * this console's life. 0, or -1 when a file is there and could not be moved (the shares are not
+ * read then: a new key made now would lose every saved password). */
+static int carry_over(void) {
+    static int told;
+    struct stat st;
+    int fd;
+    if (g_carried || !g_old_dir) return 0;
+    if (lstat(g_moved_note, &st) == 0) {
+        g_carried = 1;
+        return 0;
+    }
+    if (ensure_dir() != 0) return -1;
+    /* The key last: a stop between the two leaves each file whole in one of the two places. */
+    if (carry_one("shares.json") != 0 || carry_one("shares.key") != 0) {
+        if (!told++) LOG("the saved shares could not be moved out of %s (errno %d); tried again at the next use", g_old_dir, errno);
+        return -1;
+    }
+    fd = open(g_moved_note, O_WRONLY | O_CREAT | O_NOFOLLOW, 0600);
+    if (fd < 0) {
+        if (!told++) LOG("cannot note that the saved shares were moved (errno %d); %s is looked at again next time", errno, g_old_dir);
+        return 0;
+    }
+    close(fd);
+    g_carried = 1;
+    LOG("saved shares are kept in %s now", g_dir);
     return 0;
+}
+
+void msmb_carry_over(void) {
+    pthread_mutex_lock(&g_file_mu);
+    (void)carry_over();
+    pthread_mutex_unlock(&g_file_mu);
 }
 
 static int write_whole(const char *path, const void *data, size_t len) {
@@ -361,14 +442,15 @@ static int unhex(const char *s, uint8_t *out, size_t n) {
 }
 
 /* The key that seals saved passwords (as PS5Upload's: a random key of this console's own, in a
- * 0600 file beside the shares). A key that cannot be read is an error, never a reason to make a
+ * 0600 file beside the shares, in a folder no file method reaches: with the key and the file, every
+ * saved password could be opened). A key that cannot be read is an error, never a reason to make a
  * new one (that would lose every saved password); a new one only when there is none or it is not a
  * key. */
 static int load_key(uint8_t key[32]) {
     char path[600], hex[65];
     int fd;
     size_t got = 0;
-    if (ensure_dir() != 0 || file_path(path, sizeof path, "shares.key") != 0) return -1;
+    if (carry_over() != 0 || ensure_dir() != 0 || file_path(path, sizeof path, "shares.key") != 0) return -1;
     fd = open(path, O_RDONLY);
     if (fd < 0) {
         if (errno != ENOENT) return -1;
@@ -556,6 +638,27 @@ static const char *j_ws(const char *p) {
     return p;
 }
 
+/* Past one value of any kind (NUL-terminated text), or NULL. */
+static const char *j_skip(const char *p) {
+    int depth = 0, quoted = 0;
+    const char *from = p;
+    for (; *p; p++) {
+        if (quoted) {
+            if (*p == '\\' && p[1]) p++;
+            else if (*p == '"') quoted = 0;
+        } else if (*p == '"') {
+            quoted = 1;
+        } else if (*p == '{' || *p == '[') {
+            depth++;
+        } else if (depth && (*p == '}' || *p == ']')) {
+            depth--;
+        } else if (!depth && (*p == ',' || *p == '}' || *p == ']')) {
+            return p > from ? p : NULL;
+        }
+    }
+    return NULL;
+}
+
 /* One line of the file (NUL-terminated): 0 and the share, or -1 (dropped). */
 static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
     const char *p = j_ws(line);
@@ -591,12 +694,10 @@ static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
             else if (!strcmp(k, "domain")) dst = r->s.domain, cap = sizeof r->s.domain;
             else if (!strcmp(k, "start")) dst = r->s.start, cap = sizeof r->s.start;
             else if (!strcmp(k, "secret")) dst = secret, cap = sizeof secret;
-            if (*p++ != '"') return -1;
             if (dst) {
-                if (j_str(&p, dst, cap) != 0) return -1;
-            } else {
-                char skip[LINE_MAX_BYTES];
-                if (j_str(&p, skip, sizeof skip) != 0) return -1;
+                if (*p++ != '"' || j_str(&p, dst, cap) != 0) return -1;
+            } else if (!(p = j_skip(p))) { /* a field a newer helper wrote: its share is kept */
+                return -1;
             }
         }
         p = j_ws(p);
@@ -616,7 +717,10 @@ static int rec_parse(const char *line, const uint8_t key[32], rec_t *r) {
             r->pw[pl] = '\0';
             if (strlen(r->pw) != pl) wipe(r->pw, sizeof r->pw); /* a NUL inside: not text we wrote */
         } else {
-            LOG("share %s: its saved password does not open (another console's key?); signs in without one", r->s.id);
+            static log_gate_t gate; /* every page that lists the shares comes here */
+            int missed;
+            if (log_gate(&gate, 1, &missed))
+                LOG("share %s: its saved password does not open (another console's key?); signs in without one", r->s.id);
         }
         wipe(ct, sizeof ct);
     }
@@ -636,7 +740,11 @@ static int load_locked(rec_t *out, int max, const uint8_t key[32]) {
     size_t len = 0;
     if (file_path(path, sizeof path, "shares.json") != 0) return -1;
     fd = open(path, O_RDONLY);
-    if (fd < 0) return errno == ENOENT ? 0 : -1;
+    if (fd < 0 && errno == ENOENT) return 0;
+    if (fd < 0) {
+        LOG("the saved shares could not be opened (errno %d)", errno);
+        return -1;
+    }
     buf = malloc(FILE_MAX_BYTES + 1);
     if (!buf) {
         close(fd);
@@ -648,6 +756,7 @@ static int load_locked(rec_t *out, int max, const uint8_t key[32]) {
         ssize_t got = read(fd, buf + len, FILE_MAX_BYTES - len);
         if (got < 0 && errno == EINTR) continue;
         if (got < 0) {
+            LOG("the saved shares could not be read (errno %d)", errno);
             close(fd);
             wipe(buf, len);
             free(buf);

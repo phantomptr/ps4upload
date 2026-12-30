@@ -17,6 +17,7 @@
 #include "ava1_wire.h"
 #include "fs_commit.h"
 #include "path_policy.h"
+#include "text_name.h"
 
 #define FS_PATH_MAX 1024u
 #define FS_LIST_MAX 256u                   /* entries per call */
@@ -88,7 +89,7 @@ int mgmt_fs_list(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
         struct stat st;
         ava1_fs_entry_t e;
         char clean[260];
-        size_t nl = strlen(name), at, i;
+        size_t nl, at;
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
         if (idx < q.offset) {
             idx++;
@@ -100,15 +101,7 @@ int mgmt_fs_list(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
         }
         if (snprintf(full, sizeof full, "%s/%s", strcmp(path, "/") == 0 ? "" : path, name) >= (int)sizeof full) continue;
         memset(&e, 0, sizeof e);
-        /* UTF-8 text on the wire: invalid or control bytes show as '?'. */
-        if (nl >= sizeof clean) nl = sizeof clean - 1;
-        memcpy(clean, name, nl);
-        clean[nl] = 0;
-        if (!ava1_utf8_valid((const uint8_t *)clean, nl))
-            for (i = 0; i < nl; i++)
-                if ((unsigned char)clean[i] >= 0x80) clean[i] = '?';
-        for (i = 0; i < nl; i++)
-            if ((unsigned char)clean[i] < 0x20) clean[i] = '?';
+        nl = text_shown_name(name, clean, sizeof clean); /* UTF-8 text on the wire */
         e.name = (const uint8_t *)clean;
         e.name_len = (uint16_t)nl;
         if (lstat(full, &st) == 0) {

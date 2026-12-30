@@ -1,9 +1,11 @@
 /* Minion on the PS4: network shares (SMB), read-only, in the helper itself (libsmb2,
  * payload/third_party/libsmb2, after PS5Upload's share code).
  *
- * Saved shares live in MINION_DATA_DIR/shares.json (0600): name, server, share, user, domain,
+ * Saved shares live in PS4UPLOAD_SMB_DIR/shares.json (0600): name, server, share, user, domain,
  * start folder and the password, which is never shown or sent anywhere but to that server. A
- * share's id is 8 lowercase hex.
+ * share's id is 8 lowercase hex. The folder is a key folder (path_policy.c): the file methods
+ * neither read nor change it. An older helper kept the file and its key in MINION_DATA_DIR, where
+ * they could be read: they are moved once (msmb_carry_over).
  *
  * Every call signs in, does one thing and signs out (a share that went away costs nothing), with a
  * time limit on the connection and on each answer. Errors are short tokens: "unreachable",
@@ -52,6 +54,10 @@ int msmb_share_get(const char *id, msmb_share_t *out);
  * Signs in and opens the start folder first: 0, or -1 with err. */
 int msmb_share_save(msmb_share_t *s, const char *password, char *err, size_t ecap);
 int msmb_share_remove(const char *id);
+/* What an older helper saved in Minion's folder goes to the key folder now (every call above does
+ * it too, when it is the first): for the helper's start, so the passwords do not stay readable
+ * until someone opens Sources. Plain file calls on the helper's own folders, nothing else. */
+void msmb_carry_over(void);
 
 /* ---- one server ---- */
 /* The shares a server offers (names, at most max, 96 bytes each): how many, or -1 with err. */
@@ -88,6 +94,9 @@ void msmb_shutdown(void);
 #ifdef MINION_SMB_HOST_TEST
 /* Pure parts, for tests/minion_smb_selftest.c (no SMB in that build: a save skips the sign-in). */
 void msmb_test_dir(const char *dir);                     /* shares.json and its key go here */
+/* Where an older helper left them, and the file that notes they were carried over (NULL: nothing to
+ * carry over, as after msmb_test_dir). */
+void msmb_test_old_dir(const char *old_dir, const char *note);
 int msmb_test_password(const char *id, char *out, size_t cap); /* the saved password: 0, or -1 */
 /* A session last read `idle_ms` ago; and whether it is still there `later_ms` from now. */
 void msmb_test_session(uint32_t id, unsigned idle_ms);

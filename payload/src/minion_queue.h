@@ -36,7 +36,8 @@ typedef struct {
     char version[12];
     uint64_t size, done; /* bytes; done moves while installing */
     int task;            /* the installer's task, -1 when none */
-    int replace;         /* uninstall what is there first (asked first) */
+    int replace;         /* 1: uninstall what is there first (asked first); 2: the PS4 took that uninstall
+                          * and the files were still there: waited for, never asked a second time */
     char err[200];       /* why it failed (the installer's or the helper's words) */
     int64_t added_ms, finished_ms; /* wall clock */
 } mq_item_t;

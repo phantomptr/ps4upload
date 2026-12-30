@@ -1,8 +1,8 @@
 /* job.run DELETE: see fs_delete.h.
  *
  * Refused: anything path_may_write refuses (outside the writable roots, a root itself, the key
- * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup
- * and PS4Upload Play's folder go only as a whole (path_whole_delete_ok). The walk
+ * folders), any folder holding one, and a mount point (a drive's own folder). The sign-in backup,
+ * PS4Upload Play's folder and the saved shares go only as a whole (path_whole_delete_ok). The walk
  * never follows a link and never enters another device. A partial failure names its first path.
  * One more place: a screenshot or clip in the PS4's own storage (path_capture_delete_ok), and its
  * small picture there: a regular file only, on the same drive as its folder, never a folder. */
@@ -20,6 +20,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "path_policy.h"
+#include "text_name.h"
 
 #define DEL_PATH_MAX 1024
 #define DEL_MAX_DEPTH 96
@@ -156,6 +157,11 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         if (errno != ENOENT) {
             ava1_op_message(c, "fs_delete_stat_errno_%d", errno);
             rc = AVA1_ERR_IO;
+        } else if (text_name_only_shown(d->path)) {
+            /* fs.list shows such a file with '?' in its name: it is there, under a name no app can
+             * send. Its folder can be deleted, and it goes with that. */
+            ava1_op_message(c, "fs_delete_name_not_text: %s: delete the folder it is in", d->path);
+            rc = AVA1_ERR_PATH;
         }
         goto out; /* already gone: done */
     }
@@ -185,6 +191,10 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         rc = AVA1_ERR_IO;
     }
 out:
+    if (rc != AVA1_STATUS_OK && rc != AVA1_ERR_CANCELLED)
+        fprintf(stderr, "[files] delete %.300s: status %d, %llu left%s%s%s%s\n", d->path, rc, (unsigned long long)d->failed,
+                d->failed ? ", first " : "", d->failed ? d->first : "", d->failed ? ": " : "",
+                d->failed ? strerror(d->first_err) : "");
     free(d);
     return rc;
 }

@@ -43,6 +43,12 @@ int net_fetch_split(const char *url, int *tls, char *host, size_t hcap, uint16_t
  * "/path", "name", "?query"), into out: 0, or -1 (not http(s), too long, unusable). */
 int net_fetch_resolve(const char *base, const char *location, char *out, size_t ocap);
 
+/* Pure, host-tested: may this address (host order) be connected to? A link itself may name any
+ * server. A redirect never leads to the console's own addresses (own), and to an address of the
+ * home network only while every server before it was there too (home): a server on the internet
+ * must not send the helper to the router or to another device. */
+int net_fetch_hop_ok(uint32_t ip, int redirected, int home, const uint32_t *own, int n_own);
+
 #ifdef NET_FETCH_HOST_TEST
 /* The tests' hooks: when answer is set, no socket is opened and each request is answered from
  * memory (step bytes per read, 0 = all at once); loopback addresses are allowed when loopback is

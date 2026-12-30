@@ -3,7 +3,9 @@
 #ifndef PS4UPLOAD_START_TRACE_H
 #define PS4UPLOAD_START_TRACE_H
 
+#ifndef START_TRACE_MAX
 #define START_TRACE_MAX (256 * 1024)
+#endif
 
 void start_trace(const char *stage);
 /* The helper stops: from here on lines go into the log that is there, and no new one is made. The

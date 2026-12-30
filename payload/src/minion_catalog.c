@@ -482,3 +482,10 @@ void mpay_sha256_hex(mpay_sha256_t *c, char out[65]) {
     }
     out[64] = 0;
 }
+
+int mcheat_listing_plan(int have, uint64_t at, int reading, int failed, uint64_t failed_at, uint64_t now) {
+    if (have && now - at <= MCHEAT_KEEP_MS) return MCHEAT_USE;
+    if (reading) return have ? MCHEAT_USE : MCHEAT_BEING_READ;
+    if (failed && now - failed_at < MCHEAT_RETRY_MS) return have ? MCHEAT_USE : MCHEAT_FAILED;
+    return MCHEAT_READ;
+}

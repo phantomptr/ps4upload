@@ -38,14 +38,19 @@ int main(void) {
     CHECK(!path_may_read("/data/ps4upload/ava/identity", 1));
     CHECK(!path_may_write("/data/ps4upload/ava/peers"));
 
-    /* the PlayStation Network sign-in backup (account ids, the sign-in files) and PS4Upload Play's
-     * folder (its room key): never read, listed, written, renamed or uploaded into either */
+    /* the PlayStation Network sign-in backup (account ids, the sign-in files), PS4Upload Play's
+     * folder (its room key) and the saved network shares (their sealed passwords and the key that
+     * opens them), under both spellings: never read, listed, written, renamed or uploaded into */
     {
         static const char *const keys[] = {
             "/data/ps4upload/np-backup",          "/data/ps4upload/np-backup/0x10000001.txt",
             "/user/data/ps4upload/np-backup",     "/user/data/ps4upload/np-backup/0x10000001.txt.restored",
             "/data/ps4upload-play",               "/data/ps4upload-play/room.txt",
             "/user/data/ps4upload-play/app_id",   "/data/ps4upload-play/resume.txt",
+            "/data/ps4upload/smb",                "/data/ps4upload/smb/shares.key",
+            "/data/ps4upload/smb/shares.json",    "/data/ps4upload/smb/shares.json.tmp",
+            "/user/data/ps4upload/smb",           "/user/data/ps4upload/smb/shares.key",
+            "/user/data/ps4upload/smb/shares.json",
         };
         size_t i;
         for (i = 0; i < sizeof keys / sizeof keys[0]; i++) {
@@ -56,9 +61,13 @@ int main(void) {
             CHECK(path_tree_op_refused(keys[i]));
         }
     }
-    /* a delete takes those two only as a whole; the trust store never */
+    /* a delete takes those three only as a whole; the trust store never */
     CHECK(path_whole_delete_ok("/data/ps4upload/np-backup"));
     CHECK(path_whole_delete_ok("/user/data/ps4upload-play"));
+    CHECK(path_whole_delete_ok("/data/ps4upload/smb"));
+    CHECK(path_whole_delete_ok("/user/data/ps4upload/smb"));
+    CHECK(!path_whole_delete_ok("/data/ps4upload/smb/shares.key"));
+    CHECK(!path_whole_delete_ok("/user/data/ps4upload/smb/shares.json"));
     CHECK(!path_whole_delete_ok("/data/ps4upload/np-backup/0x10000001.txt"));
     CHECK(!path_whole_delete_ok("/data/ps4upload-play/room.txt"));
     CHECK(!path_whole_delete_ok("/data/ps4upload/ava"));
@@ -68,6 +77,12 @@ int main(void) {
     /* names beside them stay as they were */
     CHECK(!path_in_protected("/data/ps4upload/np-backup2"));
     CHECK(!path_in_protected("/data/ps4upload-player"));
+    CHECK(!path_in_protected("/data/ps4upload/smb2"));
+    CHECK(!path_in_protected("/data/ps4upload/smbshare/x.pkg"));
+    /* Minion's own folder is not a key folder: its queue, payloads and save backups are files like
+     * any other (the saved shares left it for /data/ps4upload/smb) */
+    CHECK(path_may_read("/data/ps4upload/minion/queue.json", 0));
+    CHECK(path_may_write("/data/ps4upload/minion/payloads/a.elf"));
     CHECK(path_may_write("/data/ps4upload/avatar-stage/0x10000001/avatar.png"));
     CHECK(path_may_read("/data/ps4upload/stderr.log", 0));
     CHECK(path_may_write("/data/ps4upload/speedtest/ps4upload-speedtest.bin"));

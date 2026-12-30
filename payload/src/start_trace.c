@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -25,15 +26,29 @@ static int open_append(const char *path) {
     return open(path, O_WRONLY | O_APPEND | (atomic_load(&g_stopping) ? 0 : O_CREAT), 0644);
 }
 
-static void write_line(const char *line, size_t len) {
+/* One line at a time: two that rolled the log at once would put a nearly empty file in the place of the
+ * history. A writer that hangs on the drive holds the others up for a moment only: they write anyway. */
+static pthread_mutex_t g_line_mu = PTHREAD_MUTEX_INITIALIZER;
+static int line_lock(void) {
+    int i;
+    for (i = 0; i < 100; i++) {
+        if (pthread_mutex_trylock(&g_line_mu) == 0) return 1;
+        usleep(5000);
+    }
+    return 0;
+}
+
+static void put_line(const char *line, size_t len, int may_roll) {
     int fd = open_append(PS4UPLOAD_STARTUP_LOG);
     ssize_t w;
     if (fd < 0) {
+        struct stat st;
         fd = open_append(START_TRACE_FALLBACK);
         if (fd < 0) return;
+        if (may_roll && fstat(fd, &st) == 0 && st.st_size > (off_t)START_TRACE_MAX) (void)ftruncate(fd, 0);
     } else {
         struct stat st;
-        if (!atomic_load(&g_stopping) && fstat(fd, &st) == 0 && st.st_size > (off_t)START_TRACE_MAX) {
+        if (may_roll && !atomic_load(&g_stopping) && fstat(fd, &st) == 0 && st.st_size > (off_t)START_TRACE_MAX) {
             close(fd);
             (void)rename(PS4UPLOAD_STARTUP_LOG, START_TRACE_OLD); /* same folder: never across a mount */
             fd = open_append(PS4UPLOAD_STARTUP_LOG);
@@ -45,6 +60,12 @@ static void write_line(const char *line, size_t len) {
     } while (w < 0 && errno == EINTR);
     (void)fsync(fd);
     close(fd);
+}
+
+static void write_line(const char *line, size_t len) {
+    int locked = line_lock();
+    put_line(line, len, locked);
+    if (locked) pthread_mutex_unlock(&g_line_mu);
 }
 
 void start_trace(const char *stage) {

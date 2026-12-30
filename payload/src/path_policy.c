@@ -12,18 +12,22 @@
 /* The folders no path-taking method reads, lists or changes, each as written and as the kernel
  * spells it (/data is /user/data on a PS4): the trust store (identity and paired devices), the
  * PlayStation Network sign-in backup (np_signin.c: account ids and the sign-in files as they
- * were), and PS4Upload Play's own folder (its room key, device id, friends and resume token).
+ * were), PS4Upload Play's own folder (its room key, device id, friends and resume token), and the
+ * saved network shares (minion_smb.c: their sealed passwords and the key that opens them; with
+ * both in reach, fs.read would give every saved password).
  * The helper's own code opens these itself; it never asks here. */
 static const char *const STORE[] = {
     PS4UPLOAD_AVA1_DIR, ("/user" PS4UPLOAD_AVA1_DIR),
     PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
     PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+    PS4UPLOAD_SMB_DIR, ("/user" PS4UPLOAD_SMB_DIR),
 };
 /* Of those, the ones a delete may take as a whole (never a name inside): "Remove PS4Upload from
  * this PS4" and PS4Upload Play's uninstall. The trust store is not one of them. */
 static const char *const WHOLE[] = {
     PS4UPLOAD_NP_BACKUP_DIR, ("/user" PS4UPLOAD_NP_BACKUP_DIR),
     PS4UPLOAD_PLAY_DIR, ("/user" PS4UPLOAD_PLAY_DIR),
+    PS4UPLOAD_SMB_DIR, ("/user" PS4UPLOAD_SMB_DIR),
 };
 
 static const char *const WRITE_ROOTS[] = {

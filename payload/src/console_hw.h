@@ -8,7 +8,8 @@
  *   time.set        (83) {"unix":n} -> {ok, before, unix} | {ok:false, err:"bad_request"|"refused", code}
  *                          (sceKernelSettimeofday; 2013 to 2100)
  *   periph.control  (86) {"action":"beep"|"bd_power_off"|"bd_power_on"|"eject_disc"}
- *                          -> {ok, action} | {ok:false, err:"bad_request"|"unavailable"|"refused", code}
+ *                          -> {ok, action, power_cycled?:true (eject refused: the drive's power was taken and given
+ *                             back instead)} | {ok:false, err:"bad_request"|"unavailable"|"refused", code}
  * Each returns 0 with the reply in out, or -1 when it does not fit. */
 #ifndef PS4UPLOAD_CONSOLE_HW_H
 #define PS4UPLOAD_CONSOLE_HW_H

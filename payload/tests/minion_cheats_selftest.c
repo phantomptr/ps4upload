@@ -33,6 +33,16 @@ int main(void) {
     CHECK(!mcheat_parse_filename("CUSA0004_01.00.json", tid, ver));
     CHECK(!mcheat_parse_filename("CUSA000045_01.00.json", tid, ver));
 
+    /* When a repository's list is downloaded: one page at a time, and not at once again after a failure */
+    CHECK(mcheat_listing_plan(0, 0, 0, 0, 0, 5000) == MCHEAT_READ);
+    CHECK(mcheat_listing_plan(0, 0, 1, 0, 0, 5000) == MCHEAT_BEING_READ);
+    CHECK(mcheat_listing_plan(0, 0, 0, 1, 5000, 5000 + MCHEAT_RETRY_MS - 1) == MCHEAT_FAILED);
+    CHECK(mcheat_listing_plan(0, 0, 0, 1, 5000, 5000 + MCHEAT_RETRY_MS) == MCHEAT_READ);
+    CHECK(mcheat_listing_plan(1, 5000, 0, 0, 0, 5000 + MCHEAT_KEEP_MS) == MCHEAT_USE);
+    CHECK(mcheat_listing_plan(1, 5000, 0, 0, 0, 5001 + MCHEAT_KEEP_MS) == MCHEAT_READ);
+    CHECK(mcheat_listing_plan(1, 5000, 1, 0, 0, 5001 + MCHEAT_KEEP_MS) == MCHEAT_USE); /* the old one meanwhile */
+    CHECK(mcheat_listing_plan(1, 0, 0, 1, MCHEAT_KEEP_MS, MCHEAT_KEEP_MS + 9) == MCHEAT_USE);
+
     /* PS4 titles only */
     CHECK(mcheat_ps4_title("CUSA00004"));
     CHECK(mcheat_ps4_title("PLAS12345"));

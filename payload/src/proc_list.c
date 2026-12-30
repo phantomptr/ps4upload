@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include "apps.h"
+#include "config.h"
 #include "proc_rules.h"
 #include "start_trace.h"
 
@@ -113,12 +114,34 @@ int proc_app_title(uint32_t app_id, char *title, size_t cap) {
     return found;
 }
 
+int proc_game_runs(void) {
+    size_t len = 0, off;
+    uint8_t *tab = proc_table(&len);
+    int found = 0;
+    if (!tab) return -1;
+    for (off = 0; off + sizeof(int) <= len && !found;) {
+        const struct kinfo_proc *ki = (const struct kinfo_proc *)(tab + off);
+        int size = ki->ki_structsize;
+        proc_app_info_t ai;
+        char tid[sizeof ai.title_id + 1];
+        if (size <= 0 || off + (size_t)size > len || (size_t)size < KI_NEED) break;
+        off += (size_t)size;
+        memset(&ai, 0, sizeof ai);
+        if (sceKernelGetAppInfo(ki->ki_pid, &ai) != 0 || !apps_is_app_id((int)ai.app_id)) continue;
+        memcpy(tid, ai.title_id, sizeof ai.title_id);
+        tid[sizeof ai.title_id] = 0;
+        found = strcmp(proc_rules_kind("", ai.app_id, tid), "app") == 0 && strcmp(tid, MINION_APP_TITLE_ID) != 0;
+    }
+    free(tab);
+    return found;
+}
+
 int proc_game_in_front(int *pid, char *title, size_t cap) {
-    uint32_t big = apps_big_app();
+    uint32_t big;
     size_t len = 0, off;
     uint8_t *tab;
-    int found = 0;
-    if (!big) return 0;
+    int found = 0, st = apps_front_app(&big);
+    if (st != 1) return st;
     if (!(tab = proc_table(&len))) return -1;
     for (off = 0; off + sizeof(int) <= len;) {
         const struct kinfo_proc *ki = (const struct kinfo_proc *)(tab + off);
