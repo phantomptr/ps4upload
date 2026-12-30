@@ -22,6 +22,14 @@ What's new in PS4Upload, written for humans.
   button (the report lies on the computer the engine runs on). Every report said "App: unknown": it now names
   the app's version, and the device the app runs on (which kind of app, its screen, the controllers it sees).
   Reported from a real PlayStation Portal. Share is not tested on a phone yet.
+- **Save backups are safer.** A backup that was cut short is never restored as "the newest" any more. Automatic
+  backups that fail because the disk is full or a file can't be read now tell you; before, they failed silently.
+  An emptied folder, a computer clock that was wrong, or a USB drive shared by two PS4s no longer pushes out good
+  backups. Not tested on a PS4 yet.
+- **USB saves say when they are really copied**, not when the copy has only started. Copies, moves, unzips and PS4
+  backups end in Activity even after you leave their page.
+- **Remote Play on Windows:** no more "play in full screen" card after leaving full screen, and the menu bar stays
+  away while the mouse comes back.
 - **Docker, on a NAS above all:** when the engine can't write to its data folder, the app says so on every screen:
   whose folder it is, who the engine runs as, and the command that repairs it. Before, every PS4 just failed with
   "the engine has no data folder".

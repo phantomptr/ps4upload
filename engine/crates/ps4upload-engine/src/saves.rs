@@ -660,7 +660,7 @@ async fn write_backup(
 
 /// `file` written whole and on the disk ([`on_disk`]). The last write is still under way when
 /// `write_all` returns, and that it failed (the disk is full) only the flush says.
-async fn finish(file: &mut tokio::fs::File) -> std::io::Result<()> {
+pub(crate) async fn finish(file: &mut tokio::fs::File) -> std::io::Result<()> {
     file.flush().await?;
     on_disk(file).await
 }
