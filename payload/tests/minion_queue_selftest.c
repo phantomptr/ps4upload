@@ -72,13 +72,39 @@ static int put(uint8_t *out, size_t cap, size_t *n, const char *s) {
     return 0;
 }
 
+/* How often `needle` was asked of the installer. */
+static int count_log(const char *needle) {
+    int i, r = 0;
+    pthread_mutex_lock(&g_mu);
+    for (i = 0; i < g_nlog; i++) r += strstr(g_log[i], needle) != NULL;
+    pthread_mutex_unlock(&g_mu);
+    return r;
+}
+
 /* ---- the PS4's installer, faked ---- */
+static int g_still_there; /* __atomic: looks at the old files until they are gone; -1: they stay */
+static int g_sleep_at;    /* __atomic: the PS4 is sent into rest mode at SLEEP_READ or SLEEP_UNINSTALL */
+enum { SLEEP_READ = 1, SLEEP_UNINSTALL };
+static void maybe_sleep(int at) {
+    if (__atomic_load_n(&g_sleep_at, __ATOMIC_ACQUIRE) != at) return;
+    __atomic_store_n(&g_sleep_at, 0, __ATOMIC_RELEASE);
+    wake_note_rest();
+}
+int install_pkg_there(const char *tid, int patch) {
+    int left = __atomic_load_n(&g_still_there, __ATOMIC_ACQUIRE);
+    CHECK(!strcmp(tid, "CUSA12345") && !patch);
+    if (left > 0) __atomic_sub_fetch(&g_still_there, 1, __ATOMIC_ACQ_REL);
+    return left != 0;
+}
 int install_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char op[16], r[256];
     int calls;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0) return put(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     logit(body);
     if (!strcmp(op, "uninstall")) CHECK(mq_needs_helper());
+    if (!strcmp(op, "uninstall")) maybe_sleep(SLEEP_UNINSTALL);
+    if (!strcmp(op, "uninstall") && __atomic_load_n(&g_still_there, __ATOMIC_ACQUIRE))
+        return put(out, cap, out_len, "{\"ok\":false,\"err\":\"still_there\"}");
     if (!strcmp(op, "uninstall")) return put(out, cap, out_len, "{\"ok\":true,\"title_id\":\"CUSA12345\"}");
     if (!strcmp(op, "start") || !strcmp(op, "start_url")) {
         if (g_start_already) {
@@ -132,6 +158,7 @@ long msmb_read(const char *id, const char *rel, uint64_t off, void *buf, size_t 
     (void)rel;
     (void)err;
     (void)ecap;
+    maybe_sleep(SLEEP_READ);
     if (off >= FAKE_SIZE) return 0;
     if (len > FAKE_SIZE - off) len = FAKE_SIZE - off;
     memcpy(buf, g_pkg + off, len);
@@ -187,6 +214,13 @@ int mg_find(const char *title_id, mg_game_t *out) {
     return 1;
 }
 
+static uint64_t g_app_pkg; /* the installed game's app.pkg */
+static int g_addon;
+uint64_t mg_app_pkg_size(const char *title_id) { return strcmp(title_id, "CUSA12345") ? 0 : g_app_pkg; }
+int mg_addon_installed(const char *title_id, const char *content_id) {
+    return g_addon && !strcmp(title_id, "CUSA12345") && !strcmp(content_id, CID);
+}
+
 /* ---- helpers ---- */
 static int wait_state(uint32_t id, int state) {
     mq_item_t it;
@@ -237,6 +271,14 @@ static void test_format(const char *file) {
     CHECK(n == 2 && paused == 1 && next == 11);
     CHECK(b[0].id == 4 && b[0].state == MQ_DONE && !strcmp(b[0].label, a[0].label) && b[0].size == (5ULL << 32));
     CHECK(!strcmp(b[0].version, "01.05") && b[0].added_ms == 1765400000000LL && b[0].task == -1);
+    a[1].replace = 2; /* an uninstall the PS4 took: known after a restart too */
+    mb_free(&m);
+    mb_init(&m);
+    CHECK(mq_format(a, 3, 1, 11, &m) > 0 && mq_parse(m.p, m.len, b, MQ_MAX, &n, &paused, &next) == 0 && b[1].replace == 2);
+    a[1].replace = 1;
+    mb_free(&m);
+    mb_init(&m);
+    CHECK(mq_format(a, 3, 1, 11, &m) > 0 && mq_parse(m.p, m.len, b, MQ_MAX, &n, &paused, &next) == 0);
     CHECK(b[1].id == 9 && b[1].state == MQ_INSTALLING && b[1].replace == 1 && !strcmp(b[1].err, "line\nbreak"));
     CHECK(mq_parse("{\"items\":", 9, b, MQ_MAX, &n, &paused, &next) == -1);
     CHECK(mq_parse("{\"items\":[{\"id\":0,\"state\":\"done\",\"src\":\"/data/a.pkg\"},{\"id\":3,\"state\":\"odd\",\"src\":\"/data/a.pkg\"}]}",
@@ -379,6 +421,42 @@ static void test_runs(void) {
     CHECK(found_log("\"op\":\"uninstall\",\"title_id\":\"CUSA12345\",\"what\":\"game\""));
     CHECK(mq_get(id, &it) && it.replace == 0);
 
+    /* The PS4 takes the uninstall and is not done with it: waited for, asked once, then installed. */
+    reset_log();
+    __atomic_store_n(&g_still_there, 4, __ATOMIC_RELEASE);
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 1, err, sizeof err);
+    CHECK(id && wait_state(id, MQ_DONE));
+    CHECK(count_log("\"op\":\"uninstall\"") == 1 && count_log("\"op\":\"start_url\"") == 1);
+    CHECK(mq_get(id, &it) && it.replace == 0);
+
+    /* The files never go: it fails, and starting it again only looks for them. */
+    reset_log();
+    __atomic_store_n(&g_still_there, -1, __ATOMIC_RELEASE);
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 1, err, sizeof err);
+    CHECK(id && wait_state(id, MQ_FAILED));
+    CHECK(mq_get(id, &it) && strstr(it.err, "still there") && it.replace == 2 && !found_log("start_url"));
+    __atomic_store_n(&g_still_there, 0, __ATOMIC_RELEASE);
+    CHECK(mq_act(id, "reinstall") == 0);
+    CHECK(wait_state(id, MQ_DONE));
+    CHECK(count_log("\"op\":\"uninstall\"") == 1 && count_log("\"op\":\"start_url\"") == 1);
+
+    /* Sent into rest mode after it was picked: nothing is uninstalled, or nothing installed after the
+     * uninstall; it goes on after the wake. */
+    {
+        int at;
+        for (at = SLEEP_READ; at <= SLEEP_UNINSTALL; at++) {
+            reset_log();
+            __atomic_store_n(&g_sleep_at, at, __ATOMIC_RELEASE);
+            id = mq_add("smb://" SHARE "/games/x.pkg", "", 1, err, sizeof err);
+            usleep(300 * 1000);
+            CHECK(id && mq_get(id, &it) && it.state == MQ_WAITING && !found_log("start_url"));
+            CHECK(count_log("\"op\":\"uninstall\"") == (at == SLEEP_UNINSTALL));
+            wake_rest_refused();
+            CHECK(wait_state(id, MQ_DONE));
+            CHECK(count_log("\"op\":\"uninstall\"") == 1 && count_log("\"op\":\"start_url\"") == 1);
+        }
+    }
+
     /* The installer's error code fails it. */
     reset_log();
     g_status_mode = ST_ERROR;
@@ -403,11 +481,24 @@ static void test_runs(void) {
     reset_log();
     CHECK(wait_state(id2, MQ_DONE));
 
-    /* Lost: status refused 30 times in a row; the PS4 has the game, so it counts as done. */
+    /* Lost: status refused 30 times in a row; the PS4 has the whole game, so it counts as done. */
     g_status_mode = ST_REFUSED;
     g_installed = 1;
+    g_app_pkg = FAKE_SIZE;
     id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
     CHECK(id && wait_state(id, MQ_DONE));
+    /* The title's folder is there, its package is not whole: that install never ended. */
+    g_app_pkg = FAKE_SIZE - 1;
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
+    CHECK(id && wait_state(id, MQ_FAILED));
+    /* An add-on: by its own package, not by its game's version. */
+    fp_make(g_pkg, CID, 0x1B, 0x0A000000, "Fake Add-on", "01.00", "ac", 0);
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
+    CHECK(id && wait_state(id, MQ_FAILED));
+    g_addon = 1;
+    id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
+    CHECK(id && wait_state(id, MQ_DONE));
+    fp_make(g_pkg, CID, 0x1A, 0x0A000000, "Fake Game", "01.00", "gd", 0);
     g_installed = 0;
     id = mq_add("smb://" SHARE "/games/x.pkg", "", 0, err, sizeof err);
     CHECK(id && wait_state(id, MQ_FAILED));

@@ -520,7 +520,7 @@ static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t
 #define UNINSTALL_GONE_WAIT_MS 15000
 #define UNINSTALL_GONE_STEP_MS 250
 
-static int pkg_there(const char *tid, int patch) {
+int install_pkg_there(const char *tid, int patch) {
     static const char *const roots[] = { "", "/mnt/ext0", "/mnt/ext1" };
     char path[96];
     struct stat st;
@@ -534,9 +534,9 @@ static int pkg_there(const char *tid, int patch) {
 
 static int pkg_goes(const char *tid, int patch, int wait_ms) {
     int waited;
-    for (waited = 0; pkg_there(tid, patch) && waited < wait_ms; waited += UNINSTALL_GONE_STEP_MS)
+    for (waited = 0; install_pkg_there(tid, patch) && waited < wait_ms; waited += UNINSTALL_GONE_STEP_MS)
         usleep(UNINSTALL_GONE_STEP_MS * 1000);
-    if (!pkg_there(tid, patch)) return 1;
+    if (!install_pkg_there(tid, patch)) return 1;
     fprintf(stderr, "[install] uninstall %s: its %s is still there %d ms after the PS4 took it\n", tid,
             patch ? "update" : "package", waited);
     return 0;

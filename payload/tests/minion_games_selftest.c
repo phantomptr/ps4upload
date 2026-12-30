@@ -252,6 +252,20 @@ static void test_list(void) {
         CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-DLC0000000000002") == 1);
         CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-../../../etc/xxx") == 0);
         CHECK(mg_addon_installed("CUSA00001", "short") == 0 && mg_addon_installed("../user", "") == 0);
+        /* (a label with small letters is one too) */
+        snprintf(p, sizeof p, "%s/user/addcont/CUSA00001/LegoBatmanCp0003", root);
+        mkdirs(p);
+        snprintf(p, sizeof p, "%s/user/addcont/CUSA00001/LegoBatmanCp0003/ac.pkg", root);
+        write_file(p, "pkg", 3);
+        CHECK(mg_addon_installed("CUSA00001", "EP0001-CUSA00001_00-LegoBatmanCp0003") == 1);
+        /* A game's package by its size: none in a title folder that an install only began. */
+        CHECK(mg_app_pkg_size("CUSA00077") == 0 && mg_app_pkg_size("../user") == 0);
+        snprintf(p, sizeof p, "%s/mnt/ext1/user/app/CUSA00077", root);
+        mkdirs(p);
+        CHECK(mg_app_pkg_size("CUSA00077") == 0);
+        snprintf(p, sizeof p, "%s/mnt/ext1/user/app/CUSA00077/app.pkg", root);
+        write_file(p, "12345", 5);
+        CHECK(mg_app_pkg_size("CUSA00077") == 5);
         CHECK(mg_icon_path("CUSA00001", icon, sizeof icon) == 1 && strstr(icon, "/user/appmeta/CUSA00001/icon0.png"));
         CHECK(mg_icon_path("CUSA00003", icon, sizeof icon) == 1 && strstr(icon, "/appmeta/external/CUSA00003/"));
         CHECK(mg_icon_path("CUSA00009", icon, sizeof icon) == 0 && icon[0] == 0);
