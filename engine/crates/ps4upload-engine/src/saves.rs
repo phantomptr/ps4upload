@@ -682,12 +682,16 @@ fn backup_in(folder: PathBuf) -> Option<PathBuf> {
     if has_users(&folder) {
         return whole(&folder).then_some(folder);
     }
-    // Named by their date and time: the last name is the newest. The copies a restore makes of what
-    // it replaces are taken only when they are named themselves.
+    // Named by their date and time: the last name is the newest, but for one from a clock that was
+    // ahead. The copies a restore makes of what it replaces are taken only when they are named
+    // themselves.
     folders(&folder)
         .into_iter()
         .filter(|p| !p.to_string_lossy().ends_with(BEFORE_RESTORE) && has_users(p) && whole(p))
-        .max()
+        .max_by_key(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            (!from_ahead(&name), p.clone())
+        })
 }
 
 /// The account ID of each user of a PS4 backup (`users.json` beside its `saves/`), by the name of
@@ -1078,6 +1082,14 @@ pub(crate) fn chrono_like_stamp() -> String {
     stamp_at(secs)
 }
 
+/// Whether something dated `stamp` (a [`chrono_like_stamp`], or a name that begins with one) was
+/// made while the computer's clock was ahead: more than a day after now. It says nothing about which
+/// backup is the newest, and is the last to be taken for it.
+pub(crate) fn from_ahead(stamp: &str) -> bool {
+    let tomorrow = crate::logs::now_ms() / 1000 + 86_400;
+    *stamp > *stamp_at(tomorrow)
+}
+
 /// [`chrono_like_stamp`] for a given time (Unix seconds).
 pub(crate) fn stamp_at(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
@@ -1267,6 +1279,12 @@ mod tests {
         std::fs::write(game.join("20261205-100000/backup.json"), "{\"tit").unwrap();
         let picked = |p: PathBuf| backup_in(p).unwrap().file_name().unwrap().to_owned();
         assert_eq!(picked(game.clone()), "20261202-100000");
+        // One made while the clock was years ahead is not the newest, and still a backup.
+        let ahead = "20991201-100000";
+        std::fs::create_dir_all(game.join(ahead).join("10000001")).unwrap();
+        std::fs::write(game.join(ahead).join("backup.json"), "{}").unwrap();
+        assert_eq!(picked(game.clone()), "20261202-100000");
+        assert_eq!(picked(game.join(ahead)), ahead);
         let kept = "20261203-100000-before-restore";
         assert_eq!(picked(game.join(kept)), kept, "named itself");
         assert_eq!(backup_in(game.join("20261204-100000")), None, "half a one");

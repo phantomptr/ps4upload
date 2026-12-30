@@ -26,6 +26,7 @@
 //!
 //! Settings and what was last backed up are kept in `<data dir>/save-auto-backup.json`.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -910,7 +911,10 @@ impl AutoBackup {
                         self.item_dest(&run_id, &row, "drive", step::VERIFIED, None, None);
                         if n > 0 {
                             copy.copied += 1;
-                            saves_extra::prune_drive(&c, addr, drive, &dir, folder, keep).await;
+                            let mine =
+                                |console: &str, id: Option<&str>| is_of(console, id, &key, ps4);
+                            saves_extra::prune_drive(&c, addr, drive, &dir, folder, keep, mine)
+                                .await;
                         }
                     }
                     Err(e) => {
@@ -1038,6 +1042,13 @@ impl AutoBackup {
                 return;
             }
         };
+        // Nothing in it any more (the app that filled it was removed): a zip of nothing would be
+        // the newest version, and push out the last one that holds something.
+        if files.is_empty() {
+            let why = "the folder is empty on the PS4";
+            self.item_step(run_id, row, step::SKIPPED, Some(why));
+            return;
+        }
         let size: u64 = files.iter().map(|f| f.1).sum();
         self.run_update(run_id, |r| {
             if let Some(it) = r.item(row) {
@@ -1737,11 +1748,21 @@ pub fn versions_in(dirs: &[PathBuf], title: Option<&str>) -> Vec<Version> {
     out
 }
 
-/// The automatic backups this PS4 made in a game's folder, newest first. This PS4: for a backup
-/// that says which PS4 made it, the one with that id (`ps4`, [`ps4_id`]), whatever its address was
-/// then; for any other, the one at that address. Another PS4 that had the address before (a replaced one, two that swapped) keeps
-/// its backups: they are the only copy of its saves, and they once counted towards this one's
-/// `keep` and were removed for it.
+/// Whether a backup that says it is of the PS4 at `console`, with the id `id`, is of this one: for a
+/// backup that says which PS4 made it, the one with that id (`ps4`, [`ps4_id`]), whatever its
+/// address was then; for any other, the one at that address.
+fn is_of(console: &str, id: Option<&str>, console_key: &str, ps4: Option<&str>) -> bool {
+    match (id, ps4) {
+        (Some(theirs), Some(mine)) => theirs == mine,
+        // One that does not say (an older engine made it) is taken as this PS4's, as before.
+        _ => host_key(console) == console_key,
+    }
+}
+
+/// The automatic backups this PS4 made in a game's folder ([`is_of`]), newest first; those from a
+/// clock that was ahead last. Another PS4 that had the address before (a replaced one, two that
+/// swapped) keeps its backups: they are the only copy of its saves, and they once counted towards
+/// this one's `keep` and were removed for it.
 fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version> {
     let name = title_dir
         .file_name()
@@ -1749,15 +1770,14 @@ fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version>
         .unwrap_or_default();
     let mut found = Vec::new();
     versions_of(title_dir, title_of_folder(name).unwrap_or(name), &mut found);
-    found.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    found.sort_by_cached_key(|v| {
+        let ahead = saves::from_ahead(&v.created);
+        (ahead, Reverse((v.created.clone(), v.folder.clone())))
+    });
     found
         .into_iter()
         .filter(|v| v.auto)
-        .filter(|v| match (v.console_id.as_deref(), ps4) {
-            (Some(theirs), Some(mine)) => theirs == mine,
-            // One that does not say (an older engine made it) is taken as this PS4's, as before.
-            _ => host_key(&v.console) == console_key,
-        })
+        .filter(|v| is_of(&v.console, v.console_id.as_deref(), console_key, ps4))
         .collect()
 }
 
@@ -2366,7 +2386,7 @@ mod tests {
         let dir = crate::test_tmp::temp_path(format!("ps4u-svclock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tdir = dir.join("CUSA00001");
-        for d in ["20271201", "20271202", "20261221"] {
+        for d in ["20991201", "20991202", "20261221"] {
             let stamp = format!("{d}-000000");
             let name = format!("{stamp}-auto");
             write_backup(&dir, "CUSA00001", &name, "192.0.2.10", &stamp);
@@ -2377,7 +2397,17 @@ mod tests {
             all.into_iter().map(|v| v.created).collect::<Vec<_>>()
         };
         prune(&tdir, "192.0.2.10", None, 2, Some(&made));
-        assert_eq!(left(), ["20271202-000000", "20261221-000000"]);
+        assert_eq!(left(), ["20991202-000000", "20261221-000000"]);
+        // The ones from before that keep their place go after the ones from the wrong clock.
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261220-000000-auto",
+            "192.0.2.10",
+            "20261220-000000",
+        );
+        prune(&tdir, "192.0.2.10", None, 2, Some(&made));
+        assert_eq!(left(), ["20261221-000000", "20261220-000000"]);
         prune(&tdir, "192.0.2.10", None, 1, Some(&made));
         assert_eq!(left(), ["20261221-000000"]);
         let _ = std::fs::remove_dir_all(&dir);

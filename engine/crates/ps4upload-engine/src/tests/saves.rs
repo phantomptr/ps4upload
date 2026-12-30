@@ -722,3 +722,43 @@ async fn a_backup_that_is_dropped_leaves_nothing() {
     }
     assert!(!folder.exists());
 }
+
+/// A backed-up folder that was emptied on the PS4: no zip of nothing takes the place of the last
+/// one that holds something.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_emptied_folder_pushes_out_no_backup() {
+    let node = TestNode::start().await;
+    node.put(&format!("{SAVE}/sdimg_SAVE0"), data(3000));
+    node.put(&format!("{SAVE}/SAVE0.bin"), data(96));
+    node.put("/data/emu/saves/a.srm", data(500));
+    let a = start(state(Some(node.client.clone()))).await;
+    let dir = node.scratch().join("backups");
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"folders": ["/data/emu/saves"], "console_drive": "/mnt/usb0"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    one_backup(a, &dir).await;
+    let zips = || {
+        let mut all = all_files(&dir.join("Folders"));
+        all.extend(all_files(
+            &node.local_path("/mnt/usb0/ps4upload/save-backups/Folders"),
+        ));
+        all
+    };
+    let first = zips();
+    assert_eq!(first.len(), 2, "here and on the drive");
+    std::fs::remove_file(node.local_path("/data/emu/saves/a.srm")).unwrap();
+    auto_pass(a).await;
+    assert!(zips() == first);
+    let (_, v) = req(a, "GET", "/api/ps4/saves/auto/runs", b"").await;
+    let row = &v["run"]["items"][0];
+    assert_eq!(
+        (&row["kind"], &row["step"]),
+        (&json!("folder"), &json!("skipped")),
+        "{v}"
+    );
+}
