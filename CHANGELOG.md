@@ -22,6 +22,8 @@ What's new in PS4Upload, written for humans.
 - **Update messages open the update settings directly,** no longer the top of Settings.
 - **A new upload can't end up in the unfinished folder of another one** that is just being closed. This was seen
   only on a pretend console, never on a real PS4. Needs the new helper. Not tested on a real PS4 yet.
+- **Linux app: another program on the same computer can't disturb its notifications any more.** A security update of
+  a library.
 - **The Android app is about half as big to download.** Its main part wasn't compressed. Android unpacks it when it
   installs the app, so the installed app takes more room than before. PS5Upload tried the same as an update on a
   phone emulator.

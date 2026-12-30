@@ -92,7 +92,7 @@ function tomlSectionVersion(raw, section, desired) {
 // crates and "sync" them to our version (unrar 0.5.8 -> 0.0.2), which Cargo then undoes. They keep
 // their own version (their vendored Cargo.toml). The same list as ps5upload's update-version.js.
 // The fuzz targets' crate (engine/fuzz) keeps its 0.0.0 too: it is never released.
-const OWN_VERSION = new Set(["unrar", "sevenz-rust2", "zbus", "ps4upload-fuzz"]);
+const OWN_VERSION = new Set(["unrar", "sevenz-rust2", "ps4upload-fuzz"]);
 
 /**
  * A version in the console's `contentVersion` form, NN.NNN.NNN (0.0.3 is "00.000.003"); a
