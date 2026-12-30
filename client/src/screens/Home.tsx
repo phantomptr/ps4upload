@@ -22,6 +22,7 @@ import { PowerCard } from "../components/PowerCard";
 import { Badge } from "../components/Badge";
 import { ThanksButton } from "../components/SupportButton";
 import { Card, StatusDot } from "../components/Card";
+import { FirstStepsLink } from "../components/FirstStepsLink";
 import { DriveSpace } from "../components/DriveSpace";
 import { PairButton } from "../components/PairingDialog";
 import { RoomsOpenLine } from "../components/RoomsOpenLine";
@@ -64,6 +65,7 @@ export default function Home() {
           <HomeHeader badge={null} name={null} />
           <RoomsOpenLine testId="home-rooms-open" />
           <NeedConsole />
+          <FirstStepsLink />
         </>
       )}
     </div>

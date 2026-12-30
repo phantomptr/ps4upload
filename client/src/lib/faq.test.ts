@@ -16,6 +16,14 @@ describe("faq", () => {
     expect([...new Set(inEn)].sort()).toEqual([...ids].sort());
   });
 
+  it("walks someone new from the network to save backups, by the app's own labels", () => {
+    const names = en as Record<string, string>;
+    for (const key of ["nav_connection", "add_console", "find_consoles", "send_helper", "helper_running", "nav_install", "nav_saves", "auto_backup_on"]) {
+      expect(names[faqAnswerKey("connect")], key).toContain(names[key]);
+    }
+    expect(names[faqAnswerKey("connect")]).toContain("same router");
+  });
+
   it("splits an answer into paragraphs and lists", () => {
     expect(faqBlocks("One.\nStill one.\n\n- a\n- b\nAfter.")).toEqual([
       { kind: "para", text: "One. Still one." },

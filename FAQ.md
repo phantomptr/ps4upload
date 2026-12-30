@@ -43,9 +43,17 @@ You can check a download against `SHA256SUMS` on the same page.
 
 1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
    [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
-2. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
+2. Connect the computer or phone and the PS4 to the **same router**. A guest Wi-Fi or a VPN often
+   keeps them apart.
+3. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
-3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+4. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+5. Your first game: open **Upload & Install**, choose its package and install it.
+6. Turn on save backups: open **Save Data** and tick **Back up this PS4's saves by themselves**. The
+   copies are kept on the computer PS4Upload runs on.
+
+Nothing found, or the PS4 doesn't answer? Is it on, and not in rest mode? Compare the address with
+the one the PS4 shows: it can change after a restart.
 
 Send the helper only once per PS4 start. If it does not answer, wait about two minutes before
 trying again. Sending it again and again while it is starting can make the PS4 stop answering.

@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 
 import { Button, Dialog } from "../../components";
+import { FirstStepsLink } from "../../components/FirstStepsLink";
 import { FindButton, FoundConsoles } from "../../components/FoundConsoles";
 import { FoundOnTailscale } from "../../components/tailscale/FoundOnTailscale";
 import { checkConsoleAddress } from "../../lib/consoleAddress";
@@ -93,7 +94,12 @@ export function AddConsoleSheet({
   return (
     <Dialog title={tr("add_console")} wide="form" onClose={onClose} initialFocusRef={typing || opened ? field : undefined}>
       <div className="flex flex-col gap-6 text-sm" data-testid="consoles-add">
-        {firstRun && <p className="text-[var(--color-muted)]">{tr("cs_add_first_run_v2")}</p>}
+        {firstRun && (
+          <div>
+            <p className="text-[var(--color-muted)]">{tr("cs_add_first_run_v2")}</p>
+            <FirstStepsLink />
+          </div>
+        )}
 
         <Section title={tr("cs_add_scan_title")} action={<FindButton />}>
           <p className="text-xs text-[var(--color-muted)]">{tr("find_consoles_hint")}</p>
