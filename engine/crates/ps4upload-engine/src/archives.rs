@@ -17,7 +17,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use ps4upload_ava1::archive::{self, Format, OpenOptions};
 use ps4upload_ava1::upload::{
-    archive_root, name_clash, name_clash_message, open_archive, NAME_CLASH,
+    archive_root, free_in, name_clash, name_clash_message, open_archive, NAME_CLASH,
 };
 use ps4upload_ava1::{Client, UploadError};
 use serde::{Deserialize, Serialize};
@@ -81,29 +81,6 @@ struct Checked {
     dest: String,
     opts: OpenOptions,
     check: ArchiveCheck,
-}
-
-/// Free space in `dest`, or in its nearest folder that exists (an archive may make `dest`).
-async fn free_in(client: &Client, addr: &str, dest: &str) -> Option<u64> {
-    let mut at = dest.trim_end_matches('/').to_string();
-    for _ in 0..16 {
-        let path = if at.is_empty() { "/" } else { at.as_str() };
-        match client.fs_freespace(addr, path).await {
-            Ok(f) => return Some(f.usable),
-            Err(e) => {
-                let f = ps4upload_ava1::classify(&e);
-                // Only a folder that is not there is worth a look one level up.
-                if f.reason != ps4upload_ava1::client::REFUSED || path == "/" {
-                    return None;
-                }
-            }
-        }
-        at = match at.rfind('/') {
-            Some(i) => at[..i].to_string(),
-            None => return None,
-        };
-    }
-    None
 }
 
 /// Sets its flag when dropped: a listing started for a request ends with the request.
@@ -218,7 +195,8 @@ pub async fn check_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>)
 /// `POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?, paused?}`: queues an upload that
 /// extracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder
 /// `dest` (keeping the archive's own folders, replacing files with the same names). Refused
-/// with 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.
+/// with 507 `no_room` when it does not fit; with a `job_id` the upload itself looks, once the PS4 has
+/// said what it holds of that job, and ends `failed` with `no_room` before it sends anything. Answers `{id}`: follow it in `GET /api/transfers`.
 pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -> Response {
     let held = b.paused;
     let job_id = match b.job_id.as_deref().filter(|j| !j.trim().is_empty()) {
@@ -238,7 +216,9 @@ pub async fn add_route(State(st): State<AppState>, Json(b): Json<ArchiveBody>) -
         Ok(c) => c,
         Err(r) => return *r,
     };
-    if let (Some(false), Some(free)) = (c.check.fits, c.check.free_bytes) {
+    // Of a job that goes on, part is on the PS4 already, and the space it takes is no longer free:
+    // the whole of it need not fit again. Only the upload knows how much is left.
+    if let (None, Some(false), Some(free)) = (job_id, c.check.fits, c.check.free_bytes) {
         return api_err(
             StatusCode::INSUFFICIENT_STORAGE,
             "no_room",

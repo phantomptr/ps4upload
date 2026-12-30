@@ -154,8 +154,8 @@ pub struct Item {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     /// Why it ended as it did: a route's reason token, `already_installed`, `install_failed`,
-    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`. Or why it is
-    /// paused: `game_not_installed`.
+    /// `install_lost`, `cancelled`, `interrupted`, `upload_lost`, `uninstall_failed`; `changed_while_sent`
+    /// on an upload that is done. Or why it is paused: `game_not_installed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// The PS4's own code, when it refused or failed an install (`0x80990039`).
@@ -193,6 +193,15 @@ pub struct Item {
 }
 
 impl Item {
+    /// The PS4's install of an earlier run is not this run's. One the PS4 has in hand (`attach`)
+    /// is, and an upload goes on with the transfer it had.
+    fn forget_install(&mut self) {
+        if self.kind == Kind::Install && !self.attach {
+            self.job = None;
+            self.phase = None;
+        }
+    }
+
     /// Whether an upload that ended with `code` waits for its PS4 to answer again.
     fn comes_back(&mut self, code: Option<&str>) -> bool {
         if self.kind == Kind::Install || !code.is_some_and(crate::transfers::went_away) {
@@ -238,6 +247,9 @@ struct Book {
     last_ended: HashMap<String, (Instant, bool)>,
     /// Numbers the saves, so an older one never lands after a newer one.
     generation: u64,
+    /// What the file held that this engine cannot read: written back as it was, for the one that
+    /// can.
+    not_read: Vec<Value>,
 }
 
 impl Book {
@@ -449,25 +461,24 @@ fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-fn read_stored(path: &std::path::Path) -> Vec<Item> {
-    let Some(stored) = crate::settings_store::read_kept_or_aside::<Stored>(path) else {
-        return Vec::new();
-    };
-    stored
-        .items
-        .into_iter()
-        .filter_map(|v| match serde_json::from_value::<Item>(v) {
-            Ok(i) => Some(i),
+/// The items of the file, and those this engine cannot read (a newer one wrote them).
+fn read_stored(path: &std::path::Path) -> (Vec<Item>, Vec<Value>) {
+    let (mut items, mut not_read) = (Vec::new(), Vec::new());
+    let stored = crate::settings_store::read_kept_or_aside::<Stored>(path);
+    for v in stored.map(|s| s.items).unwrap_or_default() {
+        match Item::deserialize(&v) {
+            Ok(i) => items.push(i),
             Err(e) => {
                 ps4upload_core::clog!(
                     Warn,
                     "queue",
-                    "dropped an item this engine cannot read: {e}"
+                    "left an item this engine cannot read in the file: {e}"
                 );
-                None
+                not_read.push(v);
             }
-        })
-        .collect()
+        }
+    }
+    (items, not_read)
 }
 
 /// What a restart means for what was on the list. True when anything changed.
@@ -527,7 +538,7 @@ impl Queue {
     pub fn build(path: Option<PathBuf>, probe: Probe, timing: Timing) -> Queue {
         let mut book = Book::default();
         if let Some(p) = &path {
-            book.items = read_stored(p);
+            (book.items, book.not_read) = read_stored(p);
         }
         let changed = after_restart(&mut book);
         let q = Queue {
@@ -633,6 +644,13 @@ impl Queue {
         self.book().running_on(&key).is_some()
     }
 
+    /// Whether an item waits its turn in this PS4's line, and starts by itself. (A paused one
+    /// does not.)
+    pub(crate) fn queued_on(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().next_on(&key).is_some()
+    }
+
     /// Whether an upload runs or waits its turn in this PS4's line.
     pub fn uploads_on(&self, addr: &str) -> bool {
         let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
@@ -727,7 +745,8 @@ impl Queue {
         self.path.as_ref()?;
         let mut book = self.book();
         book.generation += 1;
-        let items = book.items.iter().map(|i| json!(i)).collect();
+        let items = book.items.iter().map(|i| json!(i));
+        let items = items.chain(book.not_read.iter().cloned()).collect();
         let bytes = serde_json::to_vec_pretty(&Stored { version: 1, items }).ok()?;
         Some((book.generation, bytes))
     }
@@ -846,6 +865,9 @@ impl Queue {
         i.code = None;
         i.ps4_code = None;
         i.runs += 1;
+        // The next thing written to disk says that it runs. With an earlier run's install still
+        // named there, an engine that stops now would follow that one after its restart.
+        i.forget_install();
         Step::Run(head)
     }
 
@@ -1072,7 +1094,7 @@ impl Queue {
             });
             use crate::transfers::State as T;
             match t.state {
-                T::Done => return End::with_status(Status::Done),
+                T::Done => return upload_done(&t),
                 T::Failed => {
                     return End::failed(
                         t.error.as_deref().unwrap_or("the upload failed"),
@@ -1165,8 +1187,9 @@ impl Queue {
     }
 
     /// The uninstall before installing again. When the PS4 went away in the middle of it, nobody knows
-    /// whether the game is gone: once it is back it is asked again, and "not there" is what was wanted.
-    /// (Saying "could not uninstall" then was wrong as often as right.)
+    /// whether the game is gone: once it is back its list of games says so. The uninstall is asked
+    /// again only of a PS4 that still lists the game; one whose list cannot be read is not asked
+    /// blindly. (Saying "could not uninstall" at once was wrong as often as right.)
     async fn uninstall_to_the_end(
         &self,
         item: &Item,
@@ -1196,14 +1219,28 @@ impl Queue {
                     return Err(end);
                 }
                 tokio::time::sleep(self.timing.install_poll).await;
-                if (self.probe)(item.addr.clone()).await
-                    && !crate::falls_asleep::resting(&item.addr).await
+                if !(self.probe)(item.addr.clone()).await
+                    || crate::falls_asleep::resting(&item.addr).await
                 {
-                    break;
+                    continue;
+                }
+                match self.is_installed(item, &body["title_id"]).await {
+                    Some(true) => break,
+                    Some(false) => return Ok((StatusCode::OK, Value::Null)),
+                    None => {}
                 }
             }
             self.set(&item.id, |i| i.phase = Some("uninstalling".into()));
         }
+    }
+
+    /// Whether the PS4 lists `title` among its games. None: its list could not be read.
+    async fn is_installed(&self, item: &Item, title: &Value) -> Option<bool> {
+        let addr = crate::mcp::encode_component(&item.addr);
+        let route = format!("/api/ps4/games?addr={addr}&refresh=1");
+        let (status, v) = self.call(Method::GET, &route, None).await;
+        let games = v["games"].as_array().filter(|_| status.is_success())?;
+        Some(games.iter().any(|g| &g["title_id"] == title))
     }
 
     async fn run_install(self: &Arc<Self>, item: &Item) -> End {
@@ -1481,6 +1518,25 @@ impl Queue {
             }
         }
     }
+}
+
+/// How an item ends whose upload is done. Files that were written to while they were sent may be a
+/// mix of old and new on the PS4: whoever looks at the item alone hears it too.
+fn upload_done(t: &crate::transfers::View) -> End {
+    let mut end = End::with_status(Status::Done);
+    if t.changed_count > 0 {
+        let more = t.changed_count.saturating_sub(t.changed_files.len() as u64);
+        let mut files = t.changed_files.join(", ");
+        if more > 0 {
+            files.push_str(&format!(" +{more}"));
+        }
+        end.code = Some("changed_while_sent".into());
+        end.error = Some(format!(
+            "Changed while it was being sent: {files}. What is on the PS4 may be a mix of old and \
+             new. Send it again once nothing is writing to it."
+        ));
+    }
+    end
 }
 
 /// The title of a whole game `i` just installed; none for an update or add-on.
@@ -2127,6 +2183,10 @@ pub async fn resume(
                         "this archive's password was not kept over a restart: add it again",
                     );
                 }
+                // One that ended starts anew. A paused one that the PS4 still has in hand from
+                // before a restart is followed, as it was going to be.
+                i.attach &= i.status == Status::Paused;
+                i.forget_install();
                 i.status = Status::Queued;
                 i.error = None;
                 i.code = None;
@@ -2415,6 +2475,23 @@ mod tests {
         assert!(!i.comes_back(Some("unreachable")));
     }
 
+    #[test]
+    fn a_done_upload_says_which_files_changed_while_they_were_sent() {
+        let mut t = crate::transfers::blank_view();
+        let end = upload_done(&t);
+        assert_eq!(
+            (end.status, end.code, end.error),
+            (Status::Done, None, None)
+        );
+        t.changed_count = 3;
+        t.changed_files = vec!["a.bin".into(), "sub/b.bin".into()];
+        let end = upload_done(&t);
+        assert_eq!(end.status, Status::Done);
+        assert_eq!(end.code.as_deref(), Some("changed_while_sent"));
+        let words = end.error.unwrap();
+        assert!(words.contains("a.bin, sub/b.bin +1."), "{words}");
+    }
+
     fn ids(book: &Book) -> Vec<&str> {
         book.items.iter().map(|i| i.id.as_str()).collect()
     }
@@ -2473,6 +2550,55 @@ mod tests {
             assert_eq!(book.items[0].attach, want == Status::Queued);
             assert_eq!(book.items[0].job.as_deref(), Some("7"));
         }
+    }
+
+    /// An install that failed runs again, and the engine stops before the PS4 has it: the earlier
+    /// run's install is not taken for this one's after the restart.
+    #[tokio::test]
+    async fn an_install_run_again_forgets_the_one_before() {
+        let q = Arc::new(Queue::quick());
+        let had = |id: &str, status, attach| Item {
+            kind: Kind::Install,
+            job: Some("7".into()),
+            phase: Some("installing".into()),
+            attach,
+            ..item(id, id, status)
+        };
+        // Nothing drives the line: what it does is asked step by step.
+        for id in ["again", "waits", "ended", "held"] {
+            q.book().drivers.insert(id.into());
+        }
+        q.book().items = vec![
+            had("again", Status::Queued, false),
+            had("waits", Status::Queued, true),
+            had("ended", Status::Interrupted, true),
+            had("held", Status::Paused, true),
+        ];
+        let of = |id: &str| {
+            let book = q.book();
+            let i = &book.items[book.find(id).unwrap()];
+            (i.status, i.job.clone(), i.phase.clone(), i.attach)
+        };
+        let in_hand = (Some("7".to_string()), Some("installing".to_string()), true);
+        for id in ["again", "waits"] {
+            assert!(matches!(q.next_step(id).await, Step::Run(_)));
+        }
+        assert_eq!(of("again"), (Status::Running, None, None, false));
+        let (job, phase, attach) = in_hand.clone();
+        assert_eq!(of("waits"), (Status::Running, job, phase, attach));
+        after_restart(&mut q.book());
+        assert_eq!(of("again").0, Status::Interrupted);
+        assert_eq!(of("waits").0, Status::Queued);
+        // Resume: what ended starts anew, what was paused before it was followed is followed.
+        let mut st = crate::tests::state(None);
+        st.queue = q.clone();
+        for id in ["ended", "held"] {
+            let r = resume(State(st.clone()), UrlPath(id.into()), Bytes::new()).await;
+            assert_eq!(r.status(), StatusCode::OK);
+        }
+        assert_eq!(of("ended"), (Status::Queued, None, None, false));
+        let (job, phase, attach) = in_hand;
+        assert_eq!(of("held"), (Status::Queued, job, phase, attach));
     }
 
     #[test]

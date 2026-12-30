@@ -262,6 +262,12 @@ impl Row {
     fn is_there(&self) -> bool {
         self.status == "done" || self.code == "already_installed"
     }
+
+    /// Nobody knows how it ended (the engine stopped, the PS4 stopped answering about it): the PS4
+    /// may have it, or still be at it.
+    fn unknown(&self) -> bool {
+        self.status == "interrupted" || self.code == "install_lost"
+    }
 }
 
 /// What a folder holds for a PS4.
@@ -406,19 +412,19 @@ impl Job<'_> {
         r.unwrap_or_else(|e| *e)
     }
 
-    /// Until the PS4 has settled in rest mode, or [`FALLS_ASLEEP`] is over.
-    async fn asleep(&mut self) -> Result<(), Ended> {
+    /// Until the PS4 has settled in rest mode (true), or [`FALLS_ASLEEP`] is over.
+    async fn asleep(&mut self) -> Result<bool, Ended> {
         let t0 = self.w.now();
         while !self.w.settled().await {
             if self.stopped() {
                 return Err(bad("stopped", "").into());
             }
             if self.w.now().duration_since(t0) >= FALLS_ASLEEP {
-                break;
+                return Ok(false);
             }
             self.w.sleep(Duration::from_secs(5)).await;
         }
-        Ok(())
+        Ok(true)
     }
 
     async fn wake(&mut self) -> Result<StepResult, Ended> {
@@ -507,7 +513,8 @@ impl Job<'_> {
         })
     }
 
-    /// Moves what ended on the queue out of `queued`: on the PS4, or free to be tried again.
+    /// Moves what ended on the queue out of `queued`: on the PS4, or free to be tried again. What
+    /// may still be going on the PS4 stays.
     fn settle(&mut self) {
         if self.memory.queued.is_empty() {
             return;
@@ -516,8 +523,10 @@ impl Job<'_> {
         let before = self.memory.clone();
         let Memory { installed, queued } = &mut self.memory;
         queued.retain(|id, key| match rows.iter().find(|r| r.id == *id) {
-            // Someone paused it: it is theirs to start again, and never put on twice.
-            Some(r) if r.going() || r.status == "paused" => true,
+            // Someone paused it: it is theirs to start again, and never put on twice. The same for
+            // one whose end nobody knows: resumed, it is installed or found there, and once it is
+            // taken off the queue the next run looks at its package again.
+            Some(r) if r.going() || r.status == "paused" || r.unknown() => true,
             Some(r) if r.is_there() => {
                 installed.insert(std::mem::take(key));
                 false
@@ -626,8 +635,16 @@ impl Job<'_> {
         match self.w.rest().await {
             Ok(()) => {
                 // The run ends when the PS4 rests, so that nothing else starts on it before.
-                self.asleep().await?;
-                Ok(good("resting", ""))
+                if self.asleep().await? {
+                    return Ok(good("resting", ""));
+                }
+                // It took the order and stayed on: it still answers.
+                let mins = FALLS_ASLEEP.as_secs() / 60;
+                Err(bad(
+                    "no_rest",
+                    format!("its helper still answers after {mins} minutes"),
+                )
+                .into())
             }
             Err(no) => Err(bad("no_rest", no.text.clone()).because(&no).into()),
         }
@@ -833,6 +850,11 @@ impl Live<'_> {
 /// What this engine does on the PS4 now, as words for the log.
 fn own_work(st: &AppState, addr: &str) -> Vec<&'static str> {
     let mut out = crate::helper_send::running_on(st, addr);
+    // Between two items of its line nothing runs for a moment, and the next one starts right after.
+    // An upload that waits for its PS4 to answer goes on there too.
+    if out.is_empty() && (st.queue.queued_on(addr) || st.transfers.stuck_on(addr)) {
+        out.push("queue");
+    }
     if st.saves_auto.running_for(addr) || crate::console_backup::running_on(addr) {
         out.push("backup");
     }

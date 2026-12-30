@@ -334,12 +334,14 @@ async fn nothing_is_asked_of_a_ps4_that_falls_asleep() {
         ..Pretend::default()
     });
     assert_eq!(go(&f, &[Step::CleanupScan]).await.codes(), ["no_answer"]);
-    // One that never settles does not hold the run for ever.
+    // One that never settles does not hold the run for ever, and is not said to rest.
     let f = fake(Pretend {
         settles_after: 10_000,
         ..on()
     });
-    assert_eq!(go(&f, &[Step::Rest]).await.codes(), ["resting"]);
+    let r = go(&f, &[Step::Rest]).await;
+    assert_eq!((r.codes(), r.ok()), (vec!["no_rest"], false));
+    assert!(r.steps[0].words().contains("still answers after 2 minutes"));
     assert!(f.p().clock <= FALLS_ASLEEP + Duration::from_secs(10));
 }
 
@@ -444,7 +446,8 @@ async fn a_package_left_out_is_named() {
 #[tokio::test]
 async fn a_run_cut_off_by_a_restart_does_not_install_twice() {
     // The engine stopped while these were on its queue: one got installed, one still runs, one
-    // failed, and someone paused one.
+    // failed, and someone paused one. Of two more nobody knows how they ended: the PS4 may have gone
+    // on with them, so they are not put on the queue a second time.
     let row = |id: &str, status: &str| Row {
         id: id.into(),
         status: status.into(),
@@ -456,17 +459,32 @@ async fn a_run_cut_off_by_a_restart_does_not_install_twice() {
             ("b.pkg", "done", ""),
             ("c.pkg", "done", ""),
             ("d.pkg", "done", ""),
+            ("e.pkg", "done", ""),
+            ("f.pkg", "done", ""),
         ],
         rows: vec![
             row("1", "done"),
             row("2", "running"),
-            row("3", "interrupted"),
+            row("3", "failed"),
             row("4", "paused"),
+            row("5", "interrupted"),
+            Row {
+                code: "install_lost".into(),
+                ..row("6", "failed")
+            },
         ],
         ..on()
     });
     let mut memory = Memory::default();
-    for (id, key) in [("1", "a"), ("2", "b"), ("3", "c"), ("4", "d")] {
+    let on_queue = [
+        ("1", "a"),
+        ("2", "b"),
+        ("3", "c"),
+        ("4", "d"),
+        ("5", "e"),
+        ("6", "f"),
+    ];
+    for (id, key) in on_queue {
         memory.queued.insert(id.into(), format!("key-{key}.pkg"));
     }
     let r = go_with(&f, &AtomicBool::new(false), memory, &[folder()]).await;
@@ -479,7 +497,25 @@ async fn a_run_cut_off_by_a_restart_does_not_install_twice() {
         r.memory.installed,
         installed(&["key-a.pkg", "key-b.pkg", "key-c.pkg"]).installed
     );
-    assert_eq!(r.memory.queued.len(), 1, "the paused one is still theirs");
+    assert_eq!(
+        r.memory.queued.keys().collect::<Vec<_>>(),
+        ["4", "5", "6"],
+        "the paused one is still theirs, and so are those nobody knows about"
+    );
+    // The run says that not everything was installed, until someone looks at them.
+    assert_eq!(r.codes(), ["some_failed"]);
+    // One is resumed and the PS4 has it; the other is taken off the queue, and is tried again.
+    {
+        let mut p = f.p();
+        p.rows.retain(|r| r.id != "6");
+        let fifth = p.rows.iter_mut().find(|r| r.id == "5").unwrap();
+        (fifth.status, fifth.code) = ("failed".into(), "already_installed".into());
+        p.log.clear();
+    }
+    let r = go_with(&f, &AtomicBool::new(false), r.memory, &[folder()]).await;
+    assert_eq!(f.log(), ["install f.pkg"]);
+    assert!(r.memory.installed.contains("key-e.pkg") && r.memory.installed.contains("key-f.pkg"));
+    assert_eq!(r.memory.queued.len(), 1);
 }
 
 #[tokio::test]
