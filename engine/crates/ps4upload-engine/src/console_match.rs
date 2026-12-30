@@ -962,6 +962,7 @@ async fn send_saves(st: &AppState, copy: &Copied) -> Result<Vec<String>, Box<Res
                 .map_err(internal)?,
             safety: copy.folder.clone(),
             at_ms: crate::logs::now_ms(),
+            going_back: false,
             problem: None,
         });
     }

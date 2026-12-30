@@ -49,6 +49,7 @@ async fn pair(node: &TestNode) -> Pair {
         key: half("S.bin").await.unwrap(),
         safety: old.clone(),
         at_ms: crate::logs::now_ms(),
+        going_back: false,
         problem: None,
     }
 }
@@ -318,6 +319,27 @@ async fn the_old_image_goes_back_when_the_game_is_closed() {
     until("settled", || kept(&st).is_empty()).await;
 }
 
+/// The app stops after it said that the image from before goes back: the next one puts it back too,
+/// and does not finish the restore instead.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_old_image_goes_back_after_a_restart_too() {
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    cut_by_a_game(&node, &st, pair(&node).await).await;
+    until("going back", || going_back(&st).is_some()).await;
+    let left = kept(&st);
+
+    // (Another PS4 and engine as they were then: the first engine still runs here.)
+    let node = TestNode::start().await;
+    put(&node, b"backup image", b"own key");
+    let st = with_folder(&node);
+    save_pairs::put(st.data_dir.as_deref(), &left[0]).unwrap();
+    let _a = start(st.clone()).await;
+    until("settled", || kept(&st).is_empty()).await;
+    assert_eq!(on_ps4(&node), (b"own image".to_vec(), b"own key".to_vec()));
+}
+
 /// Neither half can go any more: it is said, and the game's saves are backed up again.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restore_stuck_while_the_engine_runs_is_said() {
@@ -396,4 +418,42 @@ async fn a_restore_in_the_middle_follows_its_ps4() {
     p.at_ms -= 2 * 3600 * 1000;
     save_pairs::put(dir.as_deref(), &p).unwrap();
     assert_eq!(save_pairs::cut_off(dir.as_deref())[0]["save"], "S");
+}
+
+/// A restore whose request ends early (the app was closed) has sent nothing yet, or everything with
+/// the watch that puts a save right: never some saves on their way with nobody looking after them.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restore_that_ends_early_leaves_no_save_unwatched() {
+    let node = TestNode::start().await;
+    put(&node, b"own image", b"own key");
+    node.put(&format!("{SAVE}/sdimg_T"), b"other image".to_vec());
+    node.put(&format!("{SAVE}/T.bin"), b"other key".to_vec());
+    let st = with_folder(&node);
+    let titles = crate::saves::collect_all(&node.client, PS4).await.unwrap();
+    let folder = node.scratch().join("b/CUSA00001/20261208-000000");
+    let stamp = "20261208-000000";
+    crate::saves::backup_titles(&node.client, PS4, "CUSA00001", &titles, &folder, stamp)
+        .await
+        .unwrap();
+    let ask = json!({"addr": PS4, "title_id": "CUSA00001", "folder": folder});
+    let ask = axum::Json(serde_json::from_value(ask).unwrap());
+    let restore = crate::saves::restore(axum::extract::State(st.clone()), ask);
+    tokio::pin!(restore);
+    // Looked at each time it waits for something.
+    let answer = std::future::poll_fn(|cx| {
+        let r = std::future::Future::poll(restore.as_mut(), cx);
+        if r.is_pending() {
+            let sent = st.transfers.list().len();
+            assert_eq!(sent, 0, "it waits with saves on their way");
+        }
+        r
+    })
+    .await;
+    assert_eq!(answer.status(), 200);
+    assert_eq!(st.transfers.list().len(), 4);
+    until("settled", || {
+        let all = st.transfers.list();
+        all.iter().all(|t| t.state == transfers::State::Done) && kept(&st).is_empty()
+    })
+    .await;
 }

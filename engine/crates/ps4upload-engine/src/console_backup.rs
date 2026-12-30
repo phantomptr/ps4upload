@@ -53,6 +53,14 @@ struct Job {
     ended: Option<std::time::Instant>,
 }
 
+impl Job {
+    /// Whether it runs now, on the PS4 at `host` (its address with a port or without).
+    fn runs_on(&self, host: &str) -> bool {
+        self.state == "running"
+            && ps4upload_ava1::client::host_of(&self.addr).eq_ignore_ascii_case(host)
+    }
+}
+
 /// How long a backup that ended can still be asked about.
 const KEEP_FINISHED: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
@@ -75,10 +83,7 @@ pub fn running_on(addr: &str) -> bool {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .values()
-        .any(|(j, _)| {
-            j.state == "running"
-                && ps4upload_ava1::client::host_of(&j.addr).eq_ignore_ascii_case(&host)
-        })
+        .any(|(j, _)| j.runs_on(&host))
 }
 
 /// Whether a backup of any PS4 runs now.
@@ -159,9 +164,8 @@ pub async fn start(State(st): State<AppState>, Json(b): Json<StartBody>) -> Resp
     {
         let mut m = jobs().lock().unwrap_or_else(|e| e.into_inner());
         prune(&mut m, KEEP_FINISHED);
-        if m.values()
-            .any(|(j, _)| j.addr == addr && j.state == "running")
-        {
+        let host = ps4upload_ava1::client::host_of(&addr);
+        if m.values().any(|(j, _)| j.runs_on(&host)) {
             return api_err(
                 StatusCode::CONFLICT,
                 "busy",
@@ -585,6 +589,29 @@ mod tests {
         assert!(!backup("cb-fine", 0).await);
         assert!(!backup("cb-once", 1).await, "it is asked again");
         assert!(backup("cb-never", 9).await);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn one_ps4_is_backed_up_once_however_its_address_is_written() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let st = crate::tests::state(Some(node.client.clone()));
+        let job = Job {
+            addr: "127.0.0.77:9130".into(),
+            state: "running",
+            ..Job::default()
+        };
+        let id = "cb-address";
+        jobs()
+            .lock()
+            .unwrap()
+            .insert(id.into(), (job, Arc::default()));
+        let ask = StartBody {
+            addr: Some("127.0.0.77".into()),
+            dest: Some(node.scratch().join("b").display().to_string()),
+        };
+        let r = start(State(st), Json(ask)).await;
+        jobs().lock().unwrap().remove(id);
+        assert_eq!(r.status(), StatusCode::CONFLICT);
     }
 
     #[tokio::test]

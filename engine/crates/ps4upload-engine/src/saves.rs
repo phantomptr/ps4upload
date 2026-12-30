@@ -57,9 +57,11 @@ pub fn is_user_dir(name: &str) -> bool {
     name.len() == 8 && name.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// A save name becomes part of two file names on the computer running the engine.
+/// A save name becomes part of two file names on the computer running the engine. What an upload
+/// that was cut off left (`sdimg_X.ava-part`, a part of an image) is no save.
 pub(crate) fn save_name_ok(name: &str) -> bool {
     if name.is_empty()
+        || name.ends_with(crate::cleanup::PART_SUFFIX)
         || name.ends_with(['.', ' '])
         || name
             .chars()
@@ -243,11 +245,61 @@ pub struct BackupBody {
 }
 
 /// How [`copy_file`] says that a file never stood still.
-const KEEPS_CHANGING: &str = "keeps changing while it is copied";
+const KEEPS_CHANGING: &str = "file_keeps_changing";
 
-/// Whether [`copy_file`] failed because something writes to the file, not for want of the PS4.
-pub(crate) fn keeps_changing(error: &str) -> bool {
-    error.contains(KEEPS_CHANGING)
+/// Why [`copy_file`] made no copy. Only a PS4 that did not answer is `unreachable`: taken for that,
+/// a full disk was "the PS4 was off", and nobody was told that no backup is made any more.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CopyFail {
+    pub status: StatusCode,
+    pub reason: &'static str,
+    pub message: String,
+}
+
+impl CopyFail {
+    /// The PS4's file `from` could not be read.
+    fn there(from: &str, e: &ava1::Ava1Error) -> Self {
+        let reason = ps4upload_ava1::classify(e).reason;
+        let status = if reason == ps4upload_ava1::client::REFUSED {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            StatusCode::BAD_GATEWAY
+        };
+        CopyFail {
+            status,
+            reason,
+            message: format!("{from}: {e}"),
+        }
+    }
+
+    /// `path` on this computer could not be written.
+    fn here(path: &Path, e: std::io::Error) -> Self {
+        use std::io::ErrorKind as K;
+        let (status, reason) = match e.kind() {
+            K::StorageFull | K::QuotaExceeded => (StatusCode::INSUFFICIENT_STORAGE, "no_room_here"),
+            K::PermissionDenied | K::ReadOnlyFilesystem => {
+                (StatusCode::INTERNAL_SERVER_ERROR, "read_only_here")
+            }
+            _ => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
+        };
+        CopyFail {
+            status,
+            reason,
+            message: format!("{}: {e}", path.display()),
+        }
+    }
+}
+
+impl From<CopyFail> for String {
+    fn from(e: CopyFail) -> String {
+        e.message
+    }
+}
+
+impl From<CopyFail> for Fail {
+    fn from(e: CopyFail) -> Fail {
+        (e.status, e.reason, e.message)
+    }
 }
 
 /// How often a file that is written to while it is copied is copied again.
@@ -267,14 +319,15 @@ pub(crate) async fn copy_file(
     to: &Path,
     incomplete: bool,
     progress: Option<&Progress>,
-) -> Result<Option<u64>, String> {
-    let here = |e: std::io::Error| format!("{}: {e}", to.display());
+) -> Result<Option<u64>, CopyFail> {
+    let here = |e: std::io::Error| CopyFail::here(to, e);
+    let there = |e: ava1::Ava1Error| CopyFail::there(from, &e);
     for again in 1..=COPY_TRIES {
         let stat = || waiting(COPY_WAITS, || c.fs_stat(addr, from));
         let (size, mtime) = match stat().await {
             Ok((s, _)) => (s.size, s.mtime),
             Err(e) if incomplete && crate::is_missing(&e) => return Ok(None),
-            Err(e) => return Err(format!("{from}: {e}")),
+            Err(e) => return Err(there(e)),
         };
         let mut file = tokio::fs::File::create_new(to).await.map_err(here)?;
         let mut off = 0u64;
@@ -283,7 +336,7 @@ pub(crate) async fn copy_file(
                 c.fs_read_flags(addr, from, off, gen::FS_READ_MAX, gen::FSR_UNSAFE)
             })
             .await
-            .map_err(|e| format!("{from}: {e}"))?;
+            .map_err(there)?;
             file.write_all(&r.data).await.map_err(here)?;
             off += r.data.len() as u64;
             if let Some(p) = progress {
@@ -295,11 +348,11 @@ pub(crate) async fn copy_file(
             }
         }
         // Also after a wait: the end of another file never goes behind the beginning of this one.
-        let (now, _) = stat().await.map_err(|e| format!("{from}: {e}"))?;
+        let (now, _) = stat().await.map_err(there)?;
         if off == size && (now.size, now.mtime) == (size, mtime) {
             // On the disk, not only handed to the system: a power cut must not leave a backup
             // that looks whole.
-            on_disk(&file).await.map_err(here)?;
+            finish(&mut file).await.map_err(here)?;
             return Ok(Some(off));
         }
         drop(file);
@@ -316,15 +369,19 @@ pub(crate) async fn copy_file(
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
     }
-    Err(format!(
-        "{from} {KEEPS_CHANGING}; close the game and try again"
-    ))
+    Err(CopyFail {
+        status: StatusCode::CONFLICT,
+        reason: KEEPS_CHANGING,
+        message: format!("{from} keeps changing while it is copied; close the game and try again"),
+    })
 }
 
 /// `POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:
 /// every save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`
 /// (`dest`: the backup folder of the automatic backups when left out),
-/// with `backup.json` describing it. Read-only on the PS4.
+/// with `backup.json` describing it. Read-only on the PS4. No copy: 502 `unreachable` only when the
+/// PS4 did not answer, 422 `refused` for a file it does not give, 409 `file_keeps_changing`, 507
+/// `no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder can't be written).
 pub async fn backup(State(st): State<AppState>, Json(b): Json<BackupBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -523,19 +580,29 @@ pub(crate) async fn backup_titles_counted(
     // Claim this backup before writing anything. An existing backup or link belongs to someone
     // else, including when two requests choose the same timestamp.
     std::fs::create_dir(folder).map_err(|e| backup_io(folder, e))?;
+    let mut unfinished = Unfinished(Some(folder));
     let result = write_backup(c, addr, tid, titles, folder, stamp, progress).await;
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(folder);
+    if result.is_ok() {
+        unfinished.0 = None;
     }
     result
 }
 
+/// A backup's folder while it is written: removed again unless the backup got whole. Also when
+/// its task is dropped in the middle of a file (a PS4's backup that was cancelled, a request
+/// nobody waits for any more): half a save in a dated folder looks like the newest backup.
+struct Unfinished<'a>(Option<&'a Path>);
+
+impl Drop for Unfinished<'_> {
+    fn drop(&mut self) {
+        if let Some(folder) = self.0 {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+}
+
 fn backup_io(path: &Path, error: std::io::Error) -> Fail {
-    (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "internal",
-        format!("{}: {error}", path.display()),
-    )
+    CopyFail::here(path, error).into()
 }
 
 async fn write_backup(
@@ -563,10 +630,7 @@ async fn write_backup(
                         }
                     }
                     Ok(None) => {}
-                    Err(e) if keeps_changing(&e) => {
-                        return Err((StatusCode::CONFLICT, "file_keeps_changing", e))
-                    }
-                    Err(e) => return Err((StatusCode::BAD_GATEWAY, "unreachable", e)),
+                    Err(e) => return Err(e.into()),
                 }
             }
         }
@@ -590,8 +654,15 @@ async fn write_backup(
     file.write_all(&manifest)
         .await
         .map_err(|e| backup_io(&path, e))?;
-    on_disk(&file).await.map_err(|e| backup_io(&path, e))?;
+    finish(&mut file).await.map_err(|e| backup_io(&path, e))?;
     Ok((files, bytes))
+}
+
+/// `file` written whole and on the disk ([`on_disk`]). The last write is still under way when
+/// `write_all` returns, and that it failed (the disk is full) only the flush says.
+async fn finish(file: &mut tokio::fs::File) -> std::io::Result<()> {
+    file.flush().await?;
+    on_disk(file).await
 }
 
 /// `file` flushed to the disk, also where the backup folder is a network share: a Mac says "not
@@ -639,8 +710,11 @@ pub fn backup_title(folder: &Path) -> Option<String> {
 const BEFORE_RESTORE: &str = "-before-restore";
 
 /// The backup in the folder that was picked: itself, or the newest one in it when it is a game's
-/// folder of a PS4 backup (`saves/<title>/`, with a folder for each date).
-fn backup_in(folder: PathBuf) -> PathBuf {
+/// folder of a PS4 backup (`saves/<title>/`, with a folder for each date). Only a whole one: its
+/// `backup.json` is written last, so a backup that was cut short (a Cancel, the app closed, a power
+/// cut) has none, and what it holds is half a save that must never go over a good one. None: no
+/// whole backup there.
+fn backup_in(folder: PathBuf) -> Option<PathBuf> {
     let folders = |dir: &Path| -> Vec<PathBuf> {
         std::fs::read_dir(dir)
             .into_iter()
@@ -656,16 +730,25 @@ fn backup_in(folder: PathBuf) -> PathBuf {
                 .is_some_and(|n| is_user_dir(&n.to_string_lossy()))
         })
     };
+    let whole = |dir: &Path| {
+        std::fs::read(dir.join("backup.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|m| m.is_object())
+    };
     if has_users(&folder) {
-        return folder;
+        return whole(&folder).then_some(folder);
     }
-    // Named by their date and time: the last name is the newest. The copies a restore makes of what
-    // it replaces are taken only when they are named themselves.
-    let newest = folders(&folder)
+    // Named by their date and time: the last name is the newest, but for one from a clock that was
+    // ahead. The copies a restore makes of what it replaces are taken only when they are named
+    // themselves.
+    folders(&folder)
         .into_iter()
-        .filter(|p| !p.to_string_lossy().ends_with(BEFORE_RESTORE) && has_users(p))
-        .max();
-    newest.unwrap_or(folder)
+        .filter(|p| !p.to_string_lossy().ends_with(BEFORE_RESTORE) && has_users(p) && whole(p))
+        .max_by_key(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            (!from_ahead(&name), p.clone())
+        })
 }
 
 /// The account ID of each user of a PS4 backup (`users.json` beside its `saves/`), by the name of
@@ -752,8 +835,9 @@ pub fn restorable_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,
-/// transfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the
+/// `POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, folder,
+/// safety_backup, transfers:[ids], users:[..], skipped:[{user, why}]}` (`folder`: the backup used,
+/// the newest whole one when a game's folder was named): puts a backup's saves back over the
 /// PS4's own saves of that title (each user folder that already has saves for it; a user of a PS4
 /// backup who has another folder since a reset is found by the account ID). First a
 /// safety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while
@@ -779,7 +863,13 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             "folder is a backup folder on this computer",
         );
     };
-    let folder = backup_in(folder);
+    let Some(folder) = backup_in(folder) else {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "wrong_title",
+            format!("there is no whole save backup of {tid} in this folder"),
+        );
+    };
     // Another game's saves would go into this game's save folder.
     match backup_title(&folder) {
         Some(t) if t.eq_ignore_ascii_case(&tid) => {}
@@ -897,69 +987,78 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
         );
     }
     crate::save_moments::note_later(&st, &addr, &tid, &now, &safety);
-    let mut ids = Vec::new();
-    let mut watched = Vec::new();
     let internal =
         |e: std::io::Error| api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string());
+    // Every file is read first: from here on nothing is waited for, so a request that ends early
+    // (the app was closed) never leaves saves on their way with nobody to put them right.
+    let mut ready = Vec::new();
     for (user, files) in plan {
         let dest = format!("{HOME}/{user}/savedata/{tid}");
         let kept = safety.join(&user);
         for (name, image, key) in save_pairs(files) {
-            let in_two = image.is_some() && key.is_some();
-            let mut halves = Vec::new();
-            for (f, n) in [
-                (image, format!("sdimg_{name}")),
-                (key, format!("{name}.bin")),
-            ] {
-                if let Some(f) = f {
-                    match pairs::half(f, kept.join(&n)).await {
-                        Ok(h) => halves.push((n, h)),
-                        Err(e) => return internal(e),
+            let (image_name, key_name) = (format!("sdimg_{name}"), format!("{name}.bin"));
+            let half = |f: Option<PathBuf>, n: &str| {
+                let old = kept.join(n);
+                async move {
+                    match f {
+                        Some(f) => pairs::half(f, old).await.map(Some),
+                        None => Ok(None),
                     }
                 }
-            }
-            if !in_two {
-                for (n, h) in halves {
-                    let guard = pairs::guard_file(&c, &addr, format!("{dest}/{n}"), h.clone());
-                    let (to, dest) = (addr.clone(), dest.clone());
-                    match st
-                        .transfers
-                        .add_guarded(Arc::clone(&c), to, h.new, dest, None, guard)
-                    {
-                        Ok(id) => ids.push(id),
-                        Err(e) => return internal(e),
-                    }
-                }
-                continue;
-            }
-            let (Some((_, key)), Some((_, image))) = (halves.pop(), halves.pop()) else {
-                continue;
             };
-            // The image first and its key only once the image is there: an image that does not
-            // arrive leaves the PS4's own save as it was, both halves.
-            let pair = pairs::Pair {
-                id: ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or_default()),
-                addr: addr.clone(),
-                title_id: tid.clone(),
-                user: user.clone(),
-                save: name,
-                dest: dest.clone(),
-                image,
-                key,
-                safety: safety.clone(),
-                at_ms: crate::logs::now_ms(),
-                problem: None,
+            let halves = match half(image, &image_name).await {
+                Ok(image) => half(key, &key_name).await.map(|key| (image, key)),
+                Err(e) => Err(e),
             };
-            match pairs::send(&st.transfers, &c, st.data_dir.as_deref(), pair) {
-                Ok(sent) => {
-                    ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
-                    watched.push(sent);
-                }
+            ready.push(match halves {
+                Ok((Some(image), Some(key))) => Ready::Pair(Box::new(pairs::Pair {
+                    id: ava1::hex::encode(&ava1::keys::random_bytes::<8>().unwrap_or_default()),
+                    addr: addr.clone(),
+                    title_id: tid.clone(),
+                    user: user.clone(),
+                    save: name,
+                    dest: dest.clone(),
+                    image,
+                    key,
+                    safety: safety.clone(),
+                    at_ms: crate::logs::now_ms(),
+                    going_back: false,
+                    problem: None,
+                })),
+                Ok((Some(image), None)) => Ready::Alone(dest.clone(), image_name, image),
+                Ok((None, Some(key))) => Ready::Alone(dest.clone(), key_name, key),
+                Ok((None, None)) => continue,
                 Err(e) => return internal(e),
-            }
+            });
         }
         users.push(user);
     }
+    let mut ids = Vec::new();
+    let mut watched = Vec::new();
+    let mut failed = None;
+    for r in ready {
+        let queued = match r {
+            // The image first and its key only once the image is there: an image that does not
+            // arrive leaves the PS4's own save as it was, both halves.
+            Ready::Pair(pair) => {
+                pairs::send(&st.transfers, &c, st.data_dir.as_deref(), *pair).map(|sent| {
+                    ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
+                    watched.push(sent);
+                })
+            }
+            Ready::Alone(dest, name, h) => {
+                let guard = pairs::guard_file(&c, &addr, format!("{dest}/{name}"), h.clone());
+                st.transfers
+                    .add_guarded(Arc::clone(&c), addr.clone(), h.new, dest, None, guard)
+                    .map(|id| ids.push(id))
+            }
+        };
+        if let Err(e) = queued {
+            failed = Some(e);
+            break;
+        }
+    }
+    // Those that were queued before one that could not be are watched all the same.
     if !watched.is_empty() {
         tokio::spawn(pairs::watch(
             Arc::clone(&st.transfers),
@@ -967,6 +1066,9 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
             st.data_dir.clone(),
             watched,
         ));
+    }
+    if let Some(e) = failed {
+        return internal(e);
     }
     ps4upload_core::clog!(
         Info,
@@ -978,12 +1080,20 @@ pub async fn restore(State(st): State<AppState>, Json(b): Json<RestoreBody>) -> 
     Json(json!({
         "ok": true,
         "title_id": tid,
+        "folder": folder.display().to_string(),
         "safety_backup": safety.display().to_string(),
         "transfers": ids,
         "users": users,
         "skipped": skipped,
     }))
     .into_response()
+}
+
+/// What a restore sends of one save, its files read.
+enum Ready {
+    Pair(Box<pairs::Pair>),
+    /// The backup has only this file of it: the folder on the PS4, the file's name there.
+    Alone(String, String, pairs::Half),
 }
 
 /// A user folder's save files by save: `(name, image, key)`, in name order.
@@ -1046,6 +1156,14 @@ pub(crate) fn chrono_like_stamp() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     stamp_at(secs)
+}
+
+/// Whether something dated `stamp` (a [`chrono_like_stamp`], or a name that begins with one) was
+/// made while the computer's clock was ahead: more than a day after now. It says nothing about which
+/// backup is the newest, and is the last to be taken for it.
+pub(crate) fn from_ahead(stamp: &str) -> bool {
+    let tomorrow = crate::logs::now_ms() / 1000 + 86_400;
+    *stamp > *stamp_at(tomorrow)
 }
 
 /// [`chrono_like_stamp`] for a given time (Unix seconds).
@@ -1115,13 +1233,42 @@ mod tests {
             assert_eq!(copied, Ok(Some(want.len() as u64)));
             assert!(std::fs::read(&to).unwrap() == want);
         }
-        // What waiting does not mend is said at once.
+        // What waiting does not mend is said at once, and is no PS4 that is away.
         let started = std::time::Instant::now();
         let to = node.scratch().join("none");
-        assert!(copy_file(&c, &addr, "/data/none", &to, false, None)
-            .await
-            .is_err());
+        let e = copy_file(&c, &addr, "/data/none", &to, false, None).await;
+        assert_eq!(e.unwrap_err().reason, "refused");
         assert!(started.elapsed() < COPY_WAITS / 2);
+        let to = node.scratch().join("no-folder").join("copy");
+        let e = copy_file(&c, &addr, "/data/save", &to, false, None).await;
+        assert_eq!(e.unwrap_err().reason, "internal");
+    }
+
+    #[test]
+    fn what_this_computer_could_not_write_is_not_the_ps4_that_is_away() {
+        use std::io::ErrorKind as K;
+        for (kind, reason) in [
+            (K::StorageFull, "no_room_here"),
+            (K::ReadOnlyFilesystem, "read_only_here"),
+            (K::PermissionDenied, "read_only_here"),
+            (K::Other, "internal"),
+        ] {
+            assert_eq!(CopyFail::here(Path::new("x"), kind.into()).reason, reason);
+            assert_eq!(backup_io(Path::new("x"), kind.into()).1, reason);
+        }
+        let away = ava1::Ava1Error::Io(K::TimedOut.into());
+        assert_eq!(CopyFail::there("/x", &away).reason, "unreachable");
+    }
+
+    /// The disk is full at the last piece of a file: no copy that looks whole.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_last_write_that_failed_is_said() {
+        let file = std::fs::File::options().write(true).open("/dev/full");
+        let mut file = tokio::fs::File::from_std(file.unwrap());
+        file.write_all(b"the last piece").await.unwrap();
+        let e = finish(&mut file).await.unwrap_err();
+        assert_eq!(e.kind(), std::io::ErrorKind::StorageFull);
     }
 
     /// The game saves while its save is copied: the copy is one of the two saves, whole.
@@ -1169,7 +1316,7 @@ mod tests {
                 assert_eq!(p.bytes_done.load(Ordering::Relaxed), size as u64);
                 assert!(std::fs::read(&to).unwrap() == vec![2; size]);
             } else {
-                assert!(keeps_changing(&copied.unwrap_err()));
+                assert_eq!(copied.unwrap_err().reason, "file_keeps_changing");
                 assert!(!to.exists());
             }
         }
@@ -1228,11 +1375,24 @@ mod tests {
             "20261203-100000-before-restore",
         ] {
             std::fs::create_dir_all(game.join(d).join("10000001")).unwrap();
+            std::fs::write(game.join(d).join("backup.json"), "{}").unwrap();
         }
-        let picked = |p: PathBuf| backup_in(p).file_name().unwrap().to_owned();
+        // Later ones that were cut short: before its backup.json, and in the middle of it.
+        for d in ["20261204-100000", "20261205-100000"] {
+            std::fs::create_dir_all(game.join(d).join("10000001")).unwrap();
+        }
+        std::fs::write(game.join("20261205-100000/backup.json"), "{\"tit").unwrap();
+        let picked = |p: PathBuf| backup_in(p).unwrap().file_name().unwrap().to_owned();
         assert_eq!(picked(game.clone()), "20261202-100000");
+        // One made while the clock was years ahead is not the newest, and still a backup.
+        let ahead = "20991201-100000";
+        std::fs::create_dir_all(game.join(ahead).join("10000001")).unwrap();
+        std::fs::write(game.join(ahead).join("backup.json"), "{}").unwrap();
+        assert_eq!(picked(game.clone()), "20261202-100000");
+        assert_eq!(picked(game.join(ahead)), ahead);
         let kept = "20261203-100000-before-restore";
         assert_eq!(picked(game.join(kept)), kept, "named itself");
+        assert_eq!(backup_in(game.join("20261204-100000")), None, "half a one");
         let _ = std::fs::remove_dir_all(&game);
     }
 
@@ -1261,6 +1421,7 @@ mod tests {
     fn groups_image_and_key() {
         let files = vec![
             ("sdimg_Settings".to_string(), 3_145_728),
+            ("sdimg_Settings.ava-part".to_string(), 1000),
             ("Settings.bin".to_string(), 96),
             ("sdimg_SAVE0".to_string(), 10),
             ("ORPHAN.bin".to_string(), 96),
@@ -1302,6 +1463,7 @@ mod tests {
             "CON",
             "LPT².txt",
             "trim.",
+            "SAVE0.ava-part",
         ] {
             assert!(!save_name_ok(name), "{name}");
         }

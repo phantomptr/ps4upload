@@ -19,6 +19,7 @@
 //!
 //! Not tried on a PS4 yet.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -243,18 +244,26 @@ pub(crate) async fn zip_to_drive(
     Ok(true)
 }
 
+/// [`crate::saves::from_ahead`] for a folder backup's stamp or file name.
+fn zip_from_ahead(stamp: &str) -> bool {
+    let plain: String = stamp.chars().filter(|c| *c != '-').collect();
+    crate::saves::from_ahead(&plain.replacen('_', "-", 1))
+}
+
 /// Of a folder's backup files `names`, the untagged ones older than the `keep` newest. `made`,
 /// the one just made, counts as the newest whatever the clock said when the others were made.
 fn past_keep(names: impl Iterator<Item = String>, keep: u32, made: &str) -> Vec<String> {
     let mut autos: Vec<String> = names
         .filter(|n| n != made && matches!(parse_zip_name(n), Some((_, None))))
         .collect();
-    autos.sort_by(|a, b| b.cmp(a));
+    autos.sort_by_cached_key(|n| (zip_from_ahead(n), Reverse(n.clone())));
     autos.split_off((keep.max(1) as usize - 1).min(autos.len()))
 }
 
-/// On the drive, keeps the `keep` newest automatic versions in the folder the one of `made` stands
-/// for (newest first by name: they start with their date and time), `made` itself always.
+/// On the drive, keeps the `keep` newest automatic versions of this PS4 in the folder the one of
+/// `made` stands for (newest first by name: they start with their date and time), `made` itself
+/// always. `mine` says whether a backup of the PS4 `console`, with the id it gives, is this one's: a
+/// drive that goes from PS4 to PS4 holds the others' versions too, and they stay.
 pub(crate) async fn prune_drive(
     c: &Client,
     addr: &str,
@@ -262,6 +271,7 @@ pub(crate) async fn prune_drive(
     dir: &Path,
     made: &Path,
     keep: u32,
+    mine: impl Fn(&str, Option<&str>) -> bool,
 ) {
     let Some(there) = made.parent().and_then(|t| drive_path(drive, dir, t)) else {
         return;
@@ -276,8 +286,32 @@ pub(crate) async fn prune_drive(
         .map(|e| e.name)
         .filter(|n| *n != made)
         .collect();
-    autos.sort_by(|a, b| b.cmp(a));
-    for old in autos.into_iter().skip(keep.max(1) as usize - 1) {
+    autos.sort_by_cached_key(|n| (crate::saves::from_ahead(n), Reverse(n.clone())));
+    let mut kept = 1;
+    for old in autos {
+        let says = format!("{there}/{old}/backup.json");
+        let whole = match c.fs_stat(addr, &says).await {
+            Ok(_) => {
+                let m = read_console_file(c, addr, &says).await.ok();
+                let m = m.and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+                // Whose it is cannot be told: it stays.
+                let Some(m) = m else { continue };
+                if !mine(
+                    m["console"].as_str().unwrap_or_default(),
+                    m["console_id"].as_str(),
+                ) {
+                    continue;
+                }
+                true
+            }
+            // A copy that was cut short: no version, and it goes with the old ones.
+            Err(e) if crate::is_missing(&e) => false,
+            Err(_) => continue,
+        };
+        if kept < keep.max(1) {
+            kept += u32::from(whole);
+            continue;
+        }
         let args = json!({ "path": format!("{there}/{old}") }).to_string();
         if let Err(e) = c.job_run(addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
             ps4upload_core::clog!(
@@ -379,7 +413,8 @@ fn parse_zip_name(name: &str) -> Option<(String, Option<String>)> {
     (stamp.len() == 17 && stamp.as_bytes()[10] == b'_').then_some((stamp, tag))
 }
 
-/// The backups of one folder in `at` (a folder on this computer), newest first.
+/// The backups of one folder in `at` (a folder on this computer), newest first; those from a clock
+/// that was ahead last.
 pub fn folder_backups(at: &Path) -> Vec<FolderBackup> {
     let mut out: Vec<FolderBackup> = std::fs::read_dir(at)
         .into_iter()
@@ -396,7 +431,10 @@ pub fn folder_backups(at: &Path) -> Vec<FolderBackup> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.stamp.cmp(&a.stamp).then(b.file.cmp(&a.file)));
+    out.sort_by_cached_key(|b| {
+        let ahead = zip_from_ahead(&b.stamp);
+        (ahead, Reverse((b.stamp.clone(), b.file.clone())))
+    });
     out
 }
 
@@ -1099,6 +1137,63 @@ mod tests {
         // Made after the clock was set back: the newest one all the same.
         let old = past_keep(names.iter().map(|n| n.to_string()), 1, names[0]);
         assert_eq!(old, ["2026-12-10_093000.zip", "2026-12-09_093000.zip"]);
+        // One from a clock that was years ahead is no reason for a good one to go.
+        let ahead = ["2099-01-01_000000.zip", names[0], names[1]];
+        let old = past_keep(ahead.iter().map(|n| n.to_string()), 2, names[1]);
+        assert_eq!(old, ["2099-01-01_000000.zip"]);
+    }
+
+    /// A drive two PS4s take turns with: each keeps its own versions there.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_drive_keeps_the_versions_of_another_ps4() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let there = "/mnt/usb0/ps4upload/save-backups/CUSA00001";
+        let at = |name: &str| format!("{there}/{name}-auto/backup.json");
+        for (name, id) in [
+            ("20261201-000000", "other"),
+            ("20261202-000000", "mine"),
+            ("20261203-000000", "mine"),
+            ("20261204-000000", "other"),
+            ("20261205-000000", "mine"),
+            ("20991201-000000", "mine"),
+        ] {
+            let says = json!({ "console": "127.0.0.1", "console_id": id });
+            node.put(&at(name), says.to_string().into_bytes());
+        }
+        // Copies cut short: one among those kept, one older than them.
+        for name in ["20261204-120000", "20261130-000000"] {
+            node.put(&format!("{there}/{name}-auto/10c8cf6e/A.bin"), vec![1]);
+        }
+        let dir = Path::new("/b");
+        let made = dir.join("CUSA00001/20261205-000000-auto");
+        let mine = |_: &str, id: Option<&str>| id == Some("mine");
+        prune_drive(&node.client, "127.0.0.1", "/mnt/usb0", dir, &made, 2, mine).await;
+        let left = || {
+            let mut l: Vec<String> = std::fs::read_dir(node.local_path(there))
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy()[..15].to_string())
+                .collect();
+            l.sort();
+            l
+        };
+        // (Deleting is a job of the PS4's.)
+        for _ in 0..100 {
+            if left().len() == 5 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        assert_eq!(
+            left(),
+            [
+                "20261201-000000",
+                "20261203-000000",
+                "20261204-000000",
+                "20261204-120000",
+                "20261205-000000"
+            ]
+        );
     }
 
     #[test]

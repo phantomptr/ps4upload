@@ -34471,7 +34471,7 @@
     },
     "/api/ps4/saves/backup": {
       "post": {
-        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4.",
+        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4. No copy: 502 `unreachable` only when the\nPS4 did not answer, 422 `refused` for a file it does not give, 409 `file_keeps_changing`, 507\n`no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder can't be written).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34515,14 +34515,6 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Engine error"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -34920,6 +34912,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35008,6 +35003,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35275,7 +35273,7 @@
     },
     "/api/ps4/saves/restore": {
       "post": {
-        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,\ntransfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
+        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, folder,\nsafety_backup, transfers:[ids], users:[..], skipped:[{user, why}]}` (`folder`: the backup used,\nthe newest whole one when a game's folder was named): puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35298,6 +35296,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35717,6 +35718,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35755,10 +35759,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -39676,6 +39676,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
