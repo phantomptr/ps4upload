@@ -6847,6 +6847,17 @@ const ptBR: Translations = {
   err_same_name: "Outro link desta lista já trouxe um arquivo com este nome.",
   err_no_packages: "Este arquivo compactado não tem nenhum .pkg.",
   err_package_incomplete: "Este pacote não está completo: falta uma parte dele ou o download foi interrompido.",
+  activity_kind_link_list: "Links de download",
+  linklist_open: "Abrir a lista",
+  archive_pw_title: "Senhas de arquivos salvas",
+  archive_pw_hint: "Quando um .rar precisa de senha, o PS4Upload tenta primeiro estas e só pergunta se nenhuma servir: no envio de arquivos compactados e nas listas de links de download. Um .zip ou .7z com senha não pode ser aberto. Elas ficam criptografadas no computador em que o PS4Upload está rodando e nunca mais são mostradas.",
+  archive_pw_count: "Salvas: {count} de {max}",
+  archive_pw_added: "Salva em {date}",
+  archive_pw_opened: "Último arquivo aberto: {name}",
+  archive_pw_remove_title: "Remover esta senha salva?",
+  archive_pw_remember: "Lembrar esta senha",
+  archive_pw_remember_hint: "Ela será tentada também em outros arquivos .rar. As senhas salvas estão em Configurações › Envios.",
+  err_archive_passwords_full: "Não dá para salvar mais senhas. Remova uma antes em Configurações › Envios.",
 };
 
 export default ptBR;

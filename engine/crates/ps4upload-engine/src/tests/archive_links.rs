@@ -492,4 +492,24 @@ async fn a_password_is_asked_for() {
     assert!(!l.to_string().contains("not it"));
     let kept = std::fs::read_to_string(s.dir.0.join(FILE)).unwrap();
     assert!(!kept.contains("not it"), "encrypted on disk");
+    // Typed with "Remember": kept only when it is the archive's own.
+    let right = "pässwörd RAR5";
+    for (typed, count) in [("nor this", 0), (right, 1)] {
+        let b = json!({ "password": typed, "remember": true });
+        let (code, v) = s.press(&id, "password", b).await;
+        assert_eq!(code, 200, "{v}");
+        let (_, v) = req(s.a, "GET", "/api/archive-passwords", b"").await;
+        assert_eq!(v["count"], count, "{v}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let next = if count == 0 {
+            "needs_password"
+        } else {
+            "failed"
+        };
+        s.until(&id, next).await;
+    }
+    // The next list with such an archive opens it without asking (it holds no package).
+    let id = s.add(&[host.link("x.rar")], json!({})).await;
+    let l = s.until(&id, "failed").await;
+    assert_eq!(l["units"][0]["code"], "no_packages", "{l}");
 }

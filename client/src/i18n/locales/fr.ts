@@ -6847,6 +6847,17 @@ const fr: Translations = {
   err_same_name: "Un autre lien de cette liste a déjà donné un fichier de ce nom.",
   err_no_packages: "Cette archive ne contient aucun fichier .pkg.",
   err_package_incomplete: "Ce paquet n'est pas complet : il en manque une partie, ou son téléchargement a été coupé.",
+  activity_kind_link_list: "Liens de téléchargement",
+  linklist_open: "Ouvrir la liste",
+  archive_pw_title: "Mots de passe d'archives enregistrés",
+  archive_pw_hint: "Quand un .rar demande un mot de passe, PS4Upload essaie d'abord ceux-ci et ne pose la question que si aucun ne convient : pour l'envoi d'archives et pour les listes de liens de téléchargement. Un .zip ou .7z avec mot de passe ne peut pas être ouvert. Ils sont gardés chiffrés sur l'ordinateur où tourne PS4Upload et ne sont plus jamais affichés.",
+  archive_pw_count: "Enregistrés : {count} sur {max}",
+  archive_pw_added: "Enregistré le {date}",
+  archive_pw_opened: "Dernière archive ouverte : {name}",
+  archive_pw_remove_title: "Retirer ce mot de passe enregistré ?",
+  archive_pw_remember: "Retenir ce mot de passe",
+  archive_pw_remember_hint: "Il sera aussi essayé pour d'autres archives .rar. Les mots de passe enregistrés sont dans Réglages › Envois.",
+  err_archive_passwords_full: "Impossible d'enregistrer d'autres mots de passe. Retirez-en d'abord un dans Réglages › Envois.",
 };
 
 export default fr;

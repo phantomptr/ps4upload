@@ -26,6 +26,7 @@
 pub mod excludes;
 pub mod rar;
 pub mod rar_helper;
+pub mod rar_password;
 pub mod sevenz;
 pub mod tar;
 pub mod time;

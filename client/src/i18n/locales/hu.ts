@@ -6847,6 +6847,17 @@ const hu: Translations = {
   err_same_name: "A lista egy másik hivatkozása már adott ilyen nevű fájlt.",
   err_no_packages: "Ebben az archívumban nincs .pkg fájl.",
   err_package_incomplete: "Ez a csomag nem teljes: hiányzik egy része, vagy megszakadt a letöltése.",
+  activity_kind_link_list: "Letöltési hivatkozások",
+  linklist_open: "Lista megnyitása",
+  archive_pw_title: "Mentett archívumjelszavak",
+  archive_pw_hint: "Ha egy .rar jelszót kér, a PS4Upload előbb ezeket próbálja, és csak akkor kérdez, ha egyik sem jó: archívumok feltöltésekor és a letöltési hivatkozások listáinál. Jelszavas .zip vagy .7z nem nyitható meg. Titkosítva maradnak azon a számítógépen, amelyen a PS4Upload fut, és soha többé nem jelennek meg.",
+  archive_pw_count: "Mentve: {count} / {max}",
+  archive_pw_added: "Mentve: {date}",
+  archive_pw_opened: "Utoljára ezt nyitotta meg: {name}",
+  archive_pw_remove_title: "Eltávolítod ezt a mentett jelszót?",
+  archive_pw_remember: "Jelszó megjegyzése",
+  archive_pw_remember_hint: "Ezután más .rar archívumoknál is kipróbálja. A mentett jelszavak itt vannak: Beállítások › Feltöltések.",
+  err_archive_passwords_full: "Több jelszó nem menthető. Előbb távolíts el egyet itt: Beállítások › Feltöltések.",
 };
 
 export default hu;

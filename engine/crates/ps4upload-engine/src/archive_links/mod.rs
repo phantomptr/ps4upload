@@ -835,10 +835,14 @@ fn host(addr: &str) -> String {
 }
 
 /// The key of the saved sources, which the links are encrypted with too.
-fn key_in(dir: &Path) -> Option<[u8; 32]> {
+pub(crate) fn key_in(dir: &Path) -> Option<[u8; 32]> {
     load_or_create_key(&dir.join("sources.key"))
         .map_err(|e| {
-            ps4upload_core::clog!(Warn, "links", "links are not kept over a restart: {e}");
+            ps4upload_core::clog!(
+                Warn,
+                "links",
+                "links and archive passwords are not kept over a restart: {e}"
+            );
         })
         .ok()
 }
@@ -1205,14 +1209,20 @@ impl Driver {
         let folder = self.folder();
         let u = self.snapshot(unit)?;
         let (path, base) = (folder.join(archive), u.base(&folder));
-        let password = self.with_list(|l| l.password.clone()).flatten();
         self.with_unit(unit, |u| u.stage = "unpack".to_string());
+        let own = self.with_list(|l| l.password.clone()).flatten();
+        let saved = Arc::clone(&self.st.archive_passwords);
         // What an earlier try left is unpacked again from the start.
         let (left, at) = (u.files.clone(), base.clone());
         let read = path.clone();
         let listed = self
             .blocking(unit, move |p| {
                 delete_own(&at, &left);
+                // The list's own first, then the saved ones.
+                let password = saved.first_that_opens(&read, own, &p.stop);
+                if p.stopped() {
+                    return Err(Failure::stopped());
+                }
                 unpack::list(&read, password, p)
             })
             .await?;
@@ -2083,16 +2093,35 @@ fn follow_again(links: &ArchiveLinks, id: &str, item: &str, src: Option<&str>) {
 #[derive(Deserialize)]
 pub struct PasswordBody {
     password: String,
+    /// Save it with the archive passwords too, unless every archive that asks refuses it.
+    #[serde(default)]
+    remember: bool,
 }
 
-/// `POST /api/archive-links/{id}/password {password}` → the list. For the `.rar`s of the list that
-/// ask for one: they go on with it, and ask again when it is not theirs.
+/// `POST /api/archive-links/{id}/password {password, remember?}` → the list. For the `.rar`s of the
+/// list that ask for one: they go on with it, and ask again when it is not theirs. With `remember`
+/// it is saved for other archives too (`/api/archive-passwords`), unless they all refuse it.
 pub async fn password(
     State(st): State<AppState>,
     UrlPath(id): UrlPath<String>,
     Json(b): Json<PasswordBody>,
 ) -> Response {
     let links = Arc::clone(&st.archive_links);
+    if b.remember {
+        let asking: Vec<PathBuf> = {
+            let mut book = links.book();
+            let list = book.list(&id);
+            list.map_or_else(Vec::new, |l| {
+                let asks = l.units.iter().filter(|u| u.status == Status::NeedsPassword);
+                asks.filter_map(|u| Some(l.folder.join(u.archive.as_ref()?)))
+                    .collect()
+            })
+        };
+        // The answer is the list: a password that was not saved is asked for the next time.
+        if !asking.is_empty() {
+            let _ = st.archive_passwords.remember(&b.password, asking).await;
+        }
+    }
     let sealed = links.seal(&b.password);
     let known = each(
         &links,

@@ -1,14 +1,14 @@
 /**
  * Upload & Install: links to archives, their parts and packages, which the engine downloads,
- * unpacks and installs by itself (engine archive_links). The page only shows its lists, the same
- * ones in every window.
+ * unpacks and installs by itself (engine archive_links). The page only shows its lists
+ * (state/linkLists.ts), the same ones in every window.
  */
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { FolderInput, ListChecks, RotateCcw, Trash2, X } from "lucide-react";
 import {
   addLinkList,
   cancelLinkList,
-  getLinkLists,
   passwordForLinkList,
   removeLinkList,
   retryLinkList,
@@ -21,8 +21,10 @@ import {
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
-import { anyActive, linkProblem, packageProblem, parseLinks, percentOf, unitProblem } from "../lib/linkLists";
+import { linkProblem, packageProblem, parseLinks, percentOf, unitProblem } from "../lib/linkLists";
 import { useTr } from "../state/lang";
+import { listsOf, refreshLinkLists, useLinkLists } from "../state/linkLists";
+import { RememberPassword } from "./ArchivePasswords";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { useConfirm } from "./ConfirmDialog";
@@ -34,34 +36,28 @@ import { Toggle } from "./Toggle";
 
 /** Example addresses, not words: nothing to translate. */
 const PLACEHOLDER = "https://example.com/game.part1.rar\nhttps://example.com/game.part2.rar";
-const FAST_MS = 2000;
-const SLOW_MS = 15_000;
+/** How long the card is kept in view while what is above it loads. */
+const SETTLE_MS = 400;
 
 export function LinkLists({ addr }: { addr: string }) {
   const tr = useTr();
-  const [lists, setLists] = useState<LinkList[]>([]);
+  const all = useLinkLists((s) => s.lists);
+  const lists = listsOf(all, addr);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setLists(await getLinkLists(addr, { quiet: true }));
-    } catch {
-      // The page keeps what it last knew.
-    }
-  }, [addr]);
-  const active = anyActive(lists);
   useEffect(() => {
-    let alive = true;
-    const look = () => {
-      if (alive) void load();
-    };
-    look();
-    const timer = setInterval(look, active ? FAST_MS : SLOW_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [load, active]);
+    void refreshLinkLists();
+  }, []);
+  // "/send#links", from a running list elsewhere in the app: to this card.
+  const box = useRef<HTMLDivElement>(null);
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (hash !== "#links") return;
+    const go = () => box.current?.scrollIntoView({ block: "start" });
+    go();
+    const timer = setTimeout(go, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [hash, key]);
 
   /** True when it was done. */
   const run = async (what: string, call: () => Promise<unknown>): Promise<boolean> => {
@@ -76,13 +72,13 @@ export function LinkLists({ addr }: { addr: string }) {
       return false;
     } finally {
       setBusy(false);
-      await load();
+      await refreshLinkLists();
     }
   };
 
   return (
     <Card title={tr("linklist_title")} icon={ListChecks}>
-      <div className="flex flex-col gap-4" data-testid="link-lists">
+      <div ref={box} className="flex scroll-mt-20 flex-col gap-4" data-testid="link-lists">
         <AddList busy={busy} onAdd={(list) => run(`${list.links.length} added`, () => addLinkList(addr, list))} />
         {error && (
           <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
@@ -192,6 +188,7 @@ function ListRow({ list, busy, run }: { list: LinkList; busy: boolean; run: Run 
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const again =
     list.code !== "" || [...list.links, ...list.units].some((x) => RETRYABLE.includes(x.status));
   const asks = list.units.find((u) => u.status === "needs_password");
@@ -261,12 +258,12 @@ function ListRow({ list, busy, run }: { list: LinkList; busy: boolean; run: Run 
       )}
       {asks && (
         <form
-          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             const typed = password;
             setPassword("");
-            void run("password", () => passwordForLinkList(list.id, typed));
+            void run("password", () => passwordForLinkList(list.id, typed, remember));
           }}
         >
           <Input
@@ -278,9 +275,12 @@ function ListRow({ list, busy, run }: { list: LinkList; busy: boolean; run: Run 
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="off"
           />
-          <Button type="submit" disabled={busy || !password}>
-            {tr("archive_continue")}
-          </Button>
+          <RememberPassword checked={remember} onChange={setRemember} />
+          <div>
+            <Button type="submit" disabled={busy || !password}>
+              {tr("archive_continue")}
+            </Button>
+          </div>
         </form>
       )}
       <ul className="flex flex-col gap-2">

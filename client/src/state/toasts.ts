@@ -62,6 +62,7 @@ const TOAST_KINDS: ReadonlySet<ActivityKind> = new Set([
   "download",
   "install",
   "install_file",
+  "link_list",
   "helper",
   "payload",
   // A reminder, or a task that ran at its time: said where the person is.

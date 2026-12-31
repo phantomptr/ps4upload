@@ -6854,6 +6854,17 @@ const en: Translations = {
   err_same_name: "Another link of this list already gave a file with this name.",
   err_no_packages: "This archive has no .pkg files in it.",
   err_package_incomplete: "This package isn't complete: a part of it is missing, or its download broke off.",
+  activity_kind_link_list: "Download links",
+  linklist_open: "Open the list",
+  archive_pw_title: "Saved archive passwords",
+  archive_pw_hint: "When a .rar needs a password, PS4Upload tries these first and asks only when none of them fits: for uploads of archives and for lists of download links. A .zip or .7z with a password can't be opened. They are kept encrypted on the computer PS4Upload runs on, and never shown again.",
+  archive_pw_count: "Saved: {count} of {max}",
+  archive_pw_added: "Saved {date}",
+  archive_pw_opened: "Last opened {name}",
+  archive_pw_remove_title: "Remove this saved password?",
+  archive_pw_remember: "Remember this password",
+  archive_pw_remember_hint: "It is then tried for other .rar archives too. Settings › Uploads has the saved ones.",
+  err_archive_passwords_full: "No more passwords can be saved. Remove one in Settings › Uploads first.",
 };
 
 export default en;

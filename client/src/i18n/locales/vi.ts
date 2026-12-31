@@ -6847,6 +6847,17 @@ const vi: Translations = {
   err_same_name: "Một liên kết khác trong danh sách này đã cho một tệp có tên này.",
   err_no_packages: "Trong tệp nén này không có tệp .pkg nào.",
   err_package_incomplete: "Gói này không đầy đủ: thiếu một phần, hoặc việc tải xuống bị ngắt giữa chừng.",
+  activity_kind_link_list: "Liên kết tải xuống",
+  linklist_open: "Mở danh sách",
+  archive_pw_title: "Mật khẩu tệp nén đã lưu",
+  archive_pw_hint: "Khi một tệp .rar cần mật khẩu, PS4Upload thử các mật khẩu này trước và chỉ hỏi khi không cái nào đúng: khi tải tệp nén lên và trong danh sách liên kết tải xuống. Không mở được tệp .zip hoặc .7z có mật khẩu. Chúng được mã hóa và lưu trên máy tính đang chạy PS4Upload, và không bao giờ hiện lại nữa.",
+  archive_pw_count: "Đã lưu: {count} trên {max}",
+  archive_pw_added: "Lưu lúc {date}",
+  archive_pw_opened: "Mở gần nhất: {name}",
+  archive_pw_remove_title: "Gỡ mật khẩu đã lưu này?",
+  archive_pw_remember: "Nhớ mật khẩu này",
+  archive_pw_remember_hint: "Sau đó nó cũng được thử với các tệp .rar khác. Các mật khẩu đã lưu nằm trong Cài đặt › Tải lên.",
+  err_archive_passwords_full: "Không thể lưu thêm mật khẩu. Hãy gỡ một mật khẩu trong Cài đặt › Tải lên trước.",
 };
 
 export default vi;

@@ -34,6 +34,32 @@ export function anyActive(lists: readonly LinkList[]): boolean {
   return lists.some((l) => l.active);
 }
 
+/** What a list does now, and how far: the download, else the archive or install it is at. */
+export function listProgress(l: LinkList): { name: string; done: number; total: number } {
+  const link = l.links.find((k) => k.status === "running");
+  if (link) return { name: link.name, done: link.written, total: link.total };
+  const unit = l.units.find((u) => u.status === "running");
+  const pkg = unit?.packages.find((p) => p.status === "running");
+  const name = (unit?.stage === "install" && (pkg?.title || pkg?.name)) || unit?.name || "";
+  return { name, done: unit?.doneBytes ?? 0, total: unit?.totalBytes ?? 0 };
+}
+
+/** How a list that no longer runs ended, for the history; null while it only waits. */
+export function listEnd(l: LinkList): { outcome: "done" | "failed" | "stopped"; errorKey?: string } | null {
+  switch (l.state) {
+    case "done":
+      return { outcome: "done" };
+    case "failed":
+      return { outcome: "failed" };
+    case "cancelled":
+      return { outcome: "stopped" };
+    case "needs_password":
+      return { outcome: "failed", errorKey: "err_archive_password_required" };
+    default:
+      return null;
+  }
+}
+
 export function linkProblem(tr: Tr, l: ListedLink): string {
   return plainText(tr, explainReason(l.code || undefined, l.error));
 }

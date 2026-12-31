@@ -781,8 +781,11 @@ pub async fn build(
         (
             "links.json".to_string(),
             red.text(
-                &serde_json::to_string_pretty(&crate::archive_links::diag_summary())
-                    .unwrap_or_default(),
+                &serde_json::to_string_pretty(&json!({
+                    "lists": crate::archive_links::diag_summary()["lists"],
+                    "saved_passwords": crate::archive_passwords::diag_summary(),
+                }))
+                .unwrap_or_default(),
             )
             .into_bytes(),
         ),

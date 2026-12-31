@@ -128,8 +128,9 @@ export function parseLinkList(v: unknown): LinkList {
   };
 }
 
-export async function getLinkLists(addr: string, opts?: RequestOptions): Promise<LinkList[]> {
-  const v = await request(`/api/archive-links?console=${encodeURIComponent(addr)}`, opts);
+/** The lists of one PS4, or of all. */
+export async function getLinkLists(addr?: string, opts?: RequestOptions): Promise<LinkList[]> {
+  const v = await request(`/api/archive-links${addr ? `?console=${encodeURIComponent(addr)}` : ""}`, opts);
   return rows(obj(v).lists).map(parseLinkList);
 }
 
@@ -152,6 +153,8 @@ async function press(id: string, what: string, json: unknown): Promise<void> {
 /** Stops the list, or one link or archive of it. */
 export const cancelLinkList = (id: string, item?: string) => press(id, "cancel", { item });
 export const retryLinkList = (id: string, item?: string) => press(id, "retry", { item });
-export const passwordForLinkList = (id: string, password: string) => press(id, "password", { password });
+/** `remember`: save it for other archives too, unless the archive refuses it. */
+export const passwordForLinkList = (id: string, password: string, remember: boolean) =>
+  press(id, "password", remember ? { password, remember } : { password });
 /** Forgets the list; with `files`, what it downloaded is deleted too. */
 export const removeLinkList = (id: string, files: boolean) => press(id, "remove", { files });

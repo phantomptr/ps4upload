@@ -2215,12 +2215,29 @@ pub async fn resume(
         }
     };
     let q = st.queue.clone();
+    // An archive whose typed password was not kept: one of the saved ones may open it.
+    let saved = match q
+        .item(&id)
+        .filter(|i| i.needs_password && i.password.is_none())
+    {
+        Some(i) => {
+            let archive = PathBuf::from(i.request["archive"].as_str().unwrap_or_default());
+            let on = std::sync::atomic::AtomicBool::new(false);
+            st.archive_passwords
+                .password_for(&archive, None, &Arc::new(on))
+                .await
+        }
+        None => None,
+    };
     let (view, console) = {
         let mut book = q.book();
         let Some(at) = book.find(&id) else {
             return no_such_item(&id);
         };
         let i = &mut book.items[at];
+        if i.password.is_none() {
+            i.password = saved;
+        }
         let from_ps4 = i.request["src"]
             .as_str()
             .is_some_and(crate::console_source::is_console);

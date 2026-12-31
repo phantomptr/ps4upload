@@ -6847,6 +6847,17 @@ const zhTW: Translations = {
   err_same_name: "此清單中的另一個連結已經提供了同名檔案。",
   err_no_packages: "此壓縮檔中沒有 .pkg 檔案。",
   err_package_incomplete: "此套件不完整：缺少一部分，或下載中斷了。",
+  activity_kind_link_list: "下載連結",
+  linklist_open: "開啟清單",
+  archive_pw_title: "已儲存的壓縮檔密碼",
+  archive_pw_hint: "當 .rar 需要密碼時，PS4Upload 會先嘗試這些密碼，都不對時才會詢問：上傳壓縮檔和下載連結清單都適用。設有密碼的 .zip 或 .7z 無法開啟。密碼加密儲存在執行 PS4Upload 的電腦上，之後不會再顯示。",
+  archive_pw_count: "已儲存：{count} / {max}",
+  archive_pw_added: "儲存於 {date}",
+  archive_pw_opened: "上次開啟：{name}",
+  archive_pw_remove_title: "移除這個已儲存的密碼？",
+  archive_pw_remember: "記住此密碼",
+  archive_pw_remember_hint: "之後也會對其他 .rar 壓縮檔嘗試它。已儲存的密碼在「設定 › 上傳」中。",
+  err_archive_passwords_full: "無法再儲存更多密碼。請先在「設定 › 上傳」中移除一個。",
 };
 
 export default zhTW;

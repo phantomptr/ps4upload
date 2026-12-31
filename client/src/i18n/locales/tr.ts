@@ -6847,6 +6847,17 @@ const tr: Translations = {
   err_same_name: "Bu listedeki başka bir bağlantı zaten bu adda bir dosya verdi.",
   err_no_packages: "Bu arşivde .pkg dosyası yok.",
   err_package_incomplete: "Bu paket tam değil: bir parçası eksik ya da indirmesi yarıda kesilmiş.",
+  activity_kind_link_list: "İndirme bağlantıları",
+  linklist_open: "Listeyi aç",
+  archive_pw_title: "Kayıtlı arşiv parolaları",
+  archive_pw_hint: "Bir .rar parola istediğinde PS4Upload önce bunları dener ve yalnızca hiçbiri uymazsa sorar: arşiv yüklemelerinde ve indirme bağlantısı listelerinde. Parolalı bir .zip veya .7z açılamaz. PS4Upload'ın çalıştığı bilgisayarda şifrelenmiş olarak saklanırlar ve bir daha asla gösterilmezler.",
+  archive_pw_count: "Kayıtlı: {count} / {max}",
+  archive_pw_added: "Kaydedildi: {date}",
+  archive_pw_opened: "Son açtığı: {name}",
+  archive_pw_remove_title: "Bu kayıtlı parola kaldırılsın mı?",
+  archive_pw_remember: "Bu parolayı hatırla",
+  archive_pw_remember_hint: "Bundan sonra başka .rar arşivlerinde de denenir. Kayıtlı olanlar Ayarlar › Yüklemeler bölümündedir.",
+  err_archive_passwords_full: "Daha fazla parola kaydedilemez. Önce Ayarlar › Yüklemeler bölümünde birini kaldırın.",
 };
 
 export default tr;

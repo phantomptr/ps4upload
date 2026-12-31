@@ -37,6 +37,7 @@ pub mod alerts;
 pub mod api;
 mod app_icon;
 pub mod archive_links;
+pub mod archive_passwords;
 pub mod archives;
 pub mod audit;
 mod automations;
@@ -264,6 +265,8 @@ pub struct AppState {
     pub queue: Arc<queue::Queue>,
     /// Lists of download links the engine works through (kept in the data folder).
     pub archive_links: Arc<archive_links::ArchiveLinks>,
+    /// Archive passwords the person saved, tried before one is asked for.
+    pub archive_passwords: Arc<archive_passwords::Saved>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
     /// How long each game was played, as the engine saw it (kept in the data folder).
@@ -349,6 +352,9 @@ impl AppState {
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
             archive_links: Arc::new(archive_links::ArchiveLinks::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            archive_passwords: Arc::new(archive_passwords::Saved::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
@@ -1167,6 +1173,17 @@ pub fn router(state: AppState) -> Router {
             "/api/archive-links/{id}/remove",
             post(archive_links::remove),
         )
+        // Archive passwords the person saved (archive_passwords.rs).
+        .route(
+            "/api/archive-passwords",
+            get(archive_passwords::list)
+                .post(archive_passwords::add)
+                .delete(archive_passwords::clear),
+        )
+        .route(
+            "/api/archive-passwords/{id}",
+            axum::routing::delete(archive_passwords::remove),
+        )
         .route("/api/audit", get(audit::list))
         .with_state(state);
     // Sharing with a friend (share/): the page and its socket are the friend's, reached from the
@@ -1527,6 +1544,9 @@ pub async fn serve_with(
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
     logs::restore_detailed(state.data_dir.as_deref());
+    // Saved archive passwords are tried by uploads that come without one.
+    state.transfers.use_passwords(&state.archive_passwords);
+    state.archive_passwords.report();
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());

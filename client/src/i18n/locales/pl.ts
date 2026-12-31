@@ -6847,6 +6847,17 @@ const pl: Translations = {
   err_same_name: "Inny link z tej listy dał już plik o tej nazwie.",
   err_no_packages: "W tym archiwum nie ma plików .pkg.",
   err_package_incomplete: "Ten pakiet nie jest kompletny: brakuje jego części albo pobieranie się urwało.",
+  activity_kind_link_list: "Linki do pobrania",
+  linklist_open: "Otwórz listę",
+  archive_pw_title: "Zapisane hasła archiwów",
+  archive_pw_hint: "Gdy .rar wymaga hasła, PS4Upload najpierw próbuje tych i pyta dopiero, gdy żadne nie pasuje: przy wysyłaniu archiwów i na listach linków do pobrania. Pliku .zip ani .7z z hasłem nie da się otworzyć. Są przechowywane w postaci zaszyfrowanej na komputerze, na którym działa PS4Upload, i nigdy więcej nie są pokazywane.",
+  archive_pw_count: "Zapisane: {count} z {max}",
+  archive_pw_added: "Zapisano {date}",
+  archive_pw_opened: "Ostatnio otwarte archiwum: {name}",
+  archive_pw_remove_title: "Usunąć to zapisane hasło?",
+  archive_pw_remember: "Zapamiętaj to hasło",
+  archive_pw_remember_hint: "Będzie wtedy próbowane także przy innych archiwach .rar. Zapisane hasła są w Ustawienia › Przesyłanie.",
+  err_archive_passwords_full: "Nie można zapisać więcej haseł. Najpierw usuń jedno w Ustawienia › Przesyłanie.",
 };
 
 export default pl;

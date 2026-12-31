@@ -6847,6 +6847,17 @@ const de: Translations = {
   err_same_name: "Ein anderer Link dieser Liste hat schon eine Datei mit diesem Namen geliefert.",
   err_no_packages: "In diesem Archiv sind keine .pkg-Dateien.",
   err_package_incomplete: "Dieses Paket ist nicht vollständig: Ein Teil fehlt, oder der Download ist abgebrochen.",
+  activity_kind_link_list: "Download-Links",
+  linklist_open: "Liste öffnen",
+  archive_pw_title: "Gespeicherte Archiv-Passwörter",
+  archive_pw_hint: "Wenn ein .rar ein Passwort braucht, probiert PS4Upload zuerst diese und fragt nur, wenn keines passt: beim Hochladen von Archiven und bei Listen mit Download-Links. Ein .zip oder .7z mit Passwort lässt sich nicht öffnen. Sie liegen verschlüsselt auf dem Computer, auf dem PS4Upload läuft, und werden nie wieder angezeigt.",
+  archive_pw_count: "Gespeichert: {count} von {max}",
+  archive_pw_added: "Gespeichert am {date}",
+  archive_pw_opened: "Zuletzt geöffnet: {name}",
+  archive_pw_remove_title: "Dieses gespeicherte Passwort entfernen?",
+  archive_pw_remember: "Dieses Passwort merken",
+  archive_pw_remember_hint: "Es wird dann auch bei anderen .rar-Archiven probiert. Die gespeicherten stehen unter Einstellungen › Uploads.",
+  err_archive_passwords_full: "Es können keine weiteren Passwörter gespeichert werden. Entferne zuerst eines unter Einstellungen › Uploads.",
 };
 
 export default de;

@@ -6847,6 +6847,17 @@ const zhCN: Translations = {
   err_same_name: "此列表中的另一个链接已经提供了同名文件。",
   err_no_packages: "此压缩包中没有 .pkg 文件。",
   err_package_incomplete: "此软件包不完整：缺少一部分，或下载中断了。",
+  activity_kind_link_list: "下载链接",
+  linklist_open: "打开列表",
+  archive_pw_title: "已保存的压缩包密码",
+  archive_pw_hint: "当 .rar 需要密码时，PS4Upload 会先尝试这些密码，都不对时才会询问：上传压缩包和下载链接列表都适用。设有密码的 .zip 或 .7z 无法打开。密码加密保存在运行 PS4Upload 的电脑上，之后不会再显示。",
+  archive_pw_count: "已保存：{count} / {max}",
+  archive_pw_added: "保存于 {date}",
+  archive_pw_opened: "上次打开：{name}",
+  archive_pw_remove_title: "移除这个已保存的密码？",
+  archive_pw_remember: "记住此密码",
+  archive_pw_remember_hint: "之后也会对其他 .rar 压缩包尝试它。已保存的密码在“设置 › 上传”中。",
+  err_archive_passwords_full: "无法再保存更多密码。请先在“设置 › 上传”中移除一个。",
 };
 
 export default zhCN;

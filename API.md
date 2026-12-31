@@ -1502,6 +1502,22 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `interrupted`. An upload that is `done` has `code` `changed_while_sent` when some of its files were written to
 while they were being sent; `error` names them, and the PS4 may have a mix of old and new.
 
+## Saved archive passwords
+
+| Route | Answer |
+|---|---|
+| `GET /api/archive-passwords` | `{"count","max","passwords":[{"id","added_at_ms","opened"}]}`: never a password, nor anything of one; `opened` is the last archive it opened, or null |
+| `POST /api/archive-passwords` `{"password","archive"?}` | the list, with `added` (false: it was saved already); 422 `archive_password_wrong` when `archive` (the `.rar` it was typed for) refuses it, 409 `archive_passwords_full` |
+| `DELETE /api/archive-passwords/{id}` | the list without it; 404 `not_found` |
+| `DELETE /api/archive-passwords` | the empty list |
+
+They are tried when a `.rar` needs a password and none was given for it: by uploads of archives (their
+check, the queue and a resume included) and by the lists of links below. `archive_password_required`
+comes only when none of them fits, or when the archive cannot tell a wrong password before it is
+unpacked. A `.rar` is the only kind of archive that opens with a password here. They are kept in
+`archive-passwords.json` in the data folder, encrypted with the key of the saved sources, and are in no
+settings backup.
+
 ## Lists of download links
 
 | Route | Answer |
@@ -1510,7 +1526,7 @@ while they were being sent; `error` names them, and the PS4 may have a mix of ol
 | `POST /api/archive-links` `{"addr","links":[..],"install"?:bool,"password"?,"keep"?:bool,"folder"?}` | 201 with the list; 400 `bad_link` (named by its place) or `bad_request`, 404 `not_found` (`folder`) |
 | `POST /api/archive-links/{id}/cancel` `{"item"?}` | the list: one link or unit is stopped, or all of it |
 | `POST /api/archive-links/{id}/retry` `{"item"?}` | the list: what failed or was cancelled runs again |
-| `POST /api/archive-links/{id}/password` `{"password"}` | the list: the `.rar`s that ask for one go on with it |
+| `POST /api/archive-links/{id}/password` `{"password","remember"?:bool}` | the list: the `.rar`s that ask for one go on with it (`remember`: saved for other archives too, unless they all refuse it) |
 | `POST /api/archive-links/{id}/remove` `{"files"?:bool}` | `{"removed":true,"id","folder","files_left"}`; 409 `list_running` (cancel it first), 409 `in_use` |
 
 The engine works through a list by itself: it downloads the links (to archives, to every part of a

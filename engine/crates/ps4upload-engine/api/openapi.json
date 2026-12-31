@@ -4542,6 +4542,10 @@
         "properties": {
           "password": {
             "type": "string"
+          },
+          "remember": {
+            "description": "Save it with the archive passwords too, unless every archive that asks refuses it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8135,6 +8139,25 @@
         ],
         "type": "object"
       },
+      "engine.archive_passwords.AddBody": {
+        "description": "No `Debug`: it holds the password.",
+        "properties": {
+          "archive": {
+            "description": "The `.rar` it was typed for (its first part, on this computer).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
       "engine.bugreport.Request": {
         "description": "What the request asked for.",
         "properties": {
@@ -10410,7 +10433,7 @@
     },
     "/api/archive-links/{id}/password": {
       "post": {
-        "description": "`POST /api/archive-links/{id}/password {password}` → the list. For the `.rar`s of the list that\nask for one: they go on with it, and ask again when it is not theirs.",
+        "description": "`POST /api/archive-links/{id}/password {password, remember?}` → the list. For the `.rar`s of the\nlist that ask for one: they go on with it, and ask again when it is not theirs. With `remember`\nit is saved for other archives too (`/api/archive-passwords`), unless they all refuse it.",
         "parameters": [
           {
             "in": "path",
@@ -10592,6 +10615,150 @@
         "summary": "Run what failed or was stopped in a list of links again",
         "tags": [
           "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-passwords": {
+      "delete": {
+        "description": "`DELETE /api/archive-passwords` → the empty list: all of them are removed.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove every saved archive password",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "get": {
+        "description": "`GET /api/archive-passwords` → `{count, max, passwords: [{id, added_at_ms, opened}]}`: how many\narchive passwords are saved, never one of them. `opened` is the last archive it opened, or null.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How many archive passwords are saved, never one of them",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/archive-passwords {password, archive?}` → the list, with `added` (false: it was saved\nalready). A `.rar` upload or list of links that needs a password tries it before asking for one.\nWith `archive`, one which that `.rar` says for certain is not its own is refused (422\n`archive_password_wrong`). 409 `archive_passwords_full` at the limit.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.archive_passwords.AddBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save an archive password, tried before one is asked for",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-passwords/{id}": {
+      "delete": {
+        "description": "`DELETE /api/archive-passwords/{id}` → the list without it; 404 `not_found` when there is none.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove one saved archive password",
+        "tags": [
+          "transfers"
         ],
         "x-ps4upload": {
           "access": "loopback",

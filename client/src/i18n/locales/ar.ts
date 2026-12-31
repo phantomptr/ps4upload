@@ -6847,6 +6847,17 @@ const ar: Translations = {
   err_same_name: "أعطى رابط آخر في هذه القائمة ملفًا بهذا الاسم من قبل.",
   err_no_packages: "لا توجد ملفات ‎.pkg في هذا الأرشيف.",
   err_package_incomplete: "هذه الحزمة غير مكتملة: جزء منها مفقود، أو انقطع تنزيلها.",
+  activity_kind_link_list: "روابط التنزيل",
+  linklist_open: "فتح القائمة",
+  archive_pw_title: "كلمات مرور الأرشيفات المحفوظة",
+  archive_pw_hint: "عندما يحتاج ملف ‎.rar إلى كلمة مرور، يجرّب PS4Upload هذه أولًا ولا يسأل إلا إذا لم تناسب أي منها: عند رفع الأرشيفات وفي قوائم روابط التنزيل. لا يمكن فتح ‎.zip أو ‎.7z له كلمة مرور. تُحفظ مشفّرة على الكمبيوتر الذي يعمل عليه PS4Upload ولا تُعرض مرة أخرى أبدًا.",
+  archive_pw_count: "المحفوظة: {count} من {max}",
+  archive_pw_added: "حُفظت في {date}",
+  archive_pw_opened: "آخر ما فتحته: {name}",
+  archive_pw_remove_title: "هل تريد إزالة كلمة المرور المحفوظة هذه؟",
+  archive_pw_remember: "تذكّر كلمة المرور هذه",
+  archive_pw_remember_hint: "ستُجرَّب بعدها مع أرشيفات ‎.rar أخرى أيضًا. تجد المحفوظة في الإعدادات › عمليات الرفع.",
+  err_archive_passwords_full: "لا يمكن حفظ المزيد من كلمات المرور. أزل واحدة من الإعدادات › عمليات الرفع أولًا.",
 };
 
 export default ar;

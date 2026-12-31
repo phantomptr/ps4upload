@@ -6847,6 +6847,17 @@ const ja: Translations = {
   err_same_name: "このリストの別のリンクから、同じ名前のファイルをすでに受け取っています。",
   err_no_packages: "このアーカイブに .pkg ファイルはありません。",
   err_package_incomplete: "このパッケージは完全ではありません。一部が足りないか、ダウンロードが途中で切れています。",
+  activity_kind_link_list: "ダウンロードリンク",
+  linklist_open: "リストを開く",
+  archive_pw_title: "保存したアーカイブのパスワード",
+  archive_pw_hint: ".rar にパスワードが必要なとき、PS4Upload はまずここにあるものを試し、どれも合わないときだけ入力を求めます。アーカイブのアップロードとダウンロードリンクのリストで使われます。パスワード付きの .zip と .7z は開けません。PS4Upload が動作しているコンピューターに暗号化して保存され、二度と表示されません。",
+  archive_pw_count: "保存済み: {count} / {max}",
+  archive_pw_added: "保存日時: {date}",
+  archive_pw_opened: "最後に開いたもの: {name}",
+  archive_pw_remove_title: "この保存したパスワードを削除しますか?",
+  archive_pw_remember: "このパスワードを記憶する",
+  archive_pw_remember_hint: "ほかの .rar アーカイブでも試されます。保存したものは「設定 › アップロード」にあります。",
+  err_archive_passwords_full: "これ以上パスワードを保存できません。先に「設定 › アップロード」で 1 つ削除してください。",
 };
 
 export default ja;

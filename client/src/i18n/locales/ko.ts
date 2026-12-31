@@ -6847,6 +6847,17 @@ const ko: Translations = {
   err_same_name: "이 목록의 다른 링크가 이미 같은 이름의 파일을 주었습니다.",
   err_no_packages: "이 압축 파일에는 .pkg 파일이 없습니다.",
   err_package_incomplete: "이 패키지는 완전하지 않습니다. 일부가 없거나 다운로드가 중간에 끊겼습니다.",
+  activity_kind_link_list: "다운로드 링크",
+  linklist_open: "목록 열기",
+  archive_pw_title: "저장된 압축 파일 비밀번호",
+  archive_pw_hint: ".rar에 비밀번호가 필요하면 PS4Upload가 먼저 이 비밀번호들을 시도하고, 맞는 것이 없을 때만 묻습니다. 압축 파일 업로드와 다운로드 링크 목록에 쓰입니다. 비밀번호가 있는 .zip이나 .7z는 열 수 없습니다. PS4Upload가 실행되는 컴퓨터에 암호화해 보관하며 다시는 표시하지 않습니다.",
+  archive_pw_count: "저장됨: {max}개 중 {count}개",
+  archive_pw_added: "저장: {date}",
+  archive_pw_opened: "마지막으로 연 파일: {name}",
+  archive_pw_remove_title: "이 저장된 비밀번호를 제거할까요?",
+  archive_pw_remember: "이 비밀번호 기억하기",
+  archive_pw_remember_hint: "다른 .rar 압축 파일에도 시도합니다. 저장된 비밀번호는 설정 › 업로드에 있습니다.",
+  err_archive_passwords_full: "비밀번호를 더 저장할 수 없습니다. 먼저 설정 › 업로드에서 하나를 제거하세요.",
 };
 
 export default ko;

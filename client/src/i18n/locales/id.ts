@@ -6847,6 +6847,17 @@ const id: Translations = {
   err_same_name: "Tautan lain di daftar ini sudah memberi file dengan nama ini.",
   err_no_packages: "Tidak ada file .pkg di arsip ini.",
   err_package_incomplete: "Paket ini tidak lengkap: ada bagian yang hilang, atau unduhannya terputus.",
+  activity_kind_link_list: "Tautan unduhan",
+  linklist_open: "Buka daftarnya",
+  archive_pw_title: "Kata sandi arsip tersimpan",
+  archive_pw_hint: "Saat sebuah .rar butuh kata sandi, PS4Upload mencoba yang ini dulu dan hanya bertanya jika tidak ada yang cocok: untuk unggahan arsip dan untuk daftar tautan unduhan. File .zip atau .7z yang memakai kata sandi tidak bisa dibuka. Semuanya disimpan terenkripsi di komputer tempat PS4Upload berjalan, dan tidak pernah ditampilkan lagi.",
+  archive_pw_count: "Tersimpan: {count} dari {max}",
+  archive_pw_added: "Disimpan {date}",
+  archive_pw_opened: "Terakhir membuka {name}",
+  archive_pw_remove_title: "Hapus kata sandi tersimpan ini?",
+  archive_pw_remember: "Ingat kata sandi ini",
+  archive_pw_remember_hint: "Kata sandi ini lalu dicoba juga untuk arsip .rar lain. Yang tersimpan ada di Pengaturan › Unggahan.",
+  err_archive_passwords_full: "Tidak bisa menyimpan kata sandi lagi. Hapus satu dulu di Pengaturan › Unggahan.",
 };
 
 export default id;

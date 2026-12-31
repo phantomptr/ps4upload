@@ -6847,6 +6847,17 @@ const es: Translations = {
   err_same_name: "Otro enlace de esta lista ya dio un archivo con este nombre.",
   err_no_packages: "Este archivo comprimido no contiene ningún .pkg.",
   err_package_incomplete: "Este paquete no está completo: le falta una parte o su descarga se cortó.",
+  activity_kind_link_list: "Enlaces de descarga",
+  linklist_open: "Abrir la lista",
+  archive_pw_title: "Contraseñas de archivos guardadas",
+  archive_pw_hint: "Cuando un .rar necesita contraseña, PS4Upload prueba primero estas y solo pregunta si ninguna sirve: al subir archivos comprimidos y en las listas de enlaces de descarga. Un .zip o .7z con contraseña no se puede abrir. Se guardan cifradas en el equipo donde se ejecuta PS4Upload y no se vuelven a mostrar nunca.",
+  archive_pw_count: "Guardadas: {count} de {max}",
+  archive_pw_added: "Guardada el {date}",
+  archive_pw_opened: "Lo último que abrió: {name}",
+  archive_pw_remove_title: "¿Quitar esta contraseña guardada?",
+  archive_pw_remember: "Recordar esta contraseña",
+  archive_pw_remember_hint: "Así se probará también con otros .rar. Las guardadas están en Ajustes › Subidas.",
+  err_archive_passwords_full: "No se pueden guardar más contraseñas. Quita antes una en Ajustes › Subidas.",
 };
 
 export default es;
