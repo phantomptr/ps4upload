@@ -2,7 +2,7 @@
  *  install what it lacks, find its files. The selected PS4 first. */
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { Download, FolderOpen, Monitor, RefreshCw, Search } from "lucide-react";
+import { Download, Monitor, RefreshCw, Search } from "lucide-react";
 import { getCollectionTitle } from "../../api/collection";
 import { Badge, Button, Card } from "../../components";
 import { errorText } from "../../lib/errorText";
@@ -142,7 +142,6 @@ function Row({
   };
   // Nothing to install on the selected PS4 is known; on another one it is found out when asked.
   const offer = canInstall && (here ? here.next.length > 0 : !selected);
-  const folder = version != null && here?.location !== "extended" ? `/user/app/${titleId}` : null;
   return (
     <li className="py-3 last:pb-0" data-testid={`game-console-${c.addr}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -175,25 +174,16 @@ function Row({
               {here ? tr("collection_install_next", { count: here.next.length }) : tr("library_install")}
             </Button>
           )}
-          {selected && folder && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={tr("game_show_in_files")}
-                title={`${tr("game_show_in_files")}: ${folder}`}
-                leftIcon={<FolderOpen size={13} aria-hidden />}
-                onClick={() => void navigate(`/files?path=${encodeURIComponent(folder)}`)}
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={tr("game_search_files")}
-                title={tr("game_search_files")}
-                leftIcon={<Search size={13} aria-hidden />}
-                onClick={() => void navigate(`/files?view=search&title=${encodeURIComponent(titleId)}`)}
-              />
-            </>
+          {/* Its folders are named on the card of this PS4, where they were looked up. */}
+          {selected && version != null && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={tr("game_search_files")}
+              title={tr("game_search_files")}
+              leftIcon={<Search size={13} aria-hidden />}
+              onClick={() => void navigate(`/files?view=search&title=${encodeURIComponent(titleId)}`)}
+            />
           )}
           <Button
             size="sm"

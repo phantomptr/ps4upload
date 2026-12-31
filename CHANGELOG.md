@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A game's page says where the game is stored:** the drive and full path of the game, its update and its add-ons,
+  to copy or to open in Files. When the app can't find the place, it says so. Not tested on a PS4 yet.
+- **Clean Up for one game.** A game's page can look for that game's leftover package files, unfinished uploads and
+  empty folders, and delete the ones you pick. Clean Up can also list everything by game, and the question before
+  deleting now names every file. Not tested on a PS4 yet.
 - **A .rar with a part missing says which part**, now also for sets named `.r00`, `.r01` and so on. A complete set
   that is damaged is no longer blamed on a part that never existed.
 

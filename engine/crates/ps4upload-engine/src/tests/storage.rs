@@ -518,6 +518,10 @@ async fn cleanup_says_which_game_a_leftover_belongs_to() {
     let node = TestNode::start().await;
     let pkg = crate::library::fixture::bytes(&crate::library::fixture::Pkg::default());
     node.put("/data/pkg/any name.pkg", pkg.clone());
+    // A package in parts, and a later part whose first one is in another folder.
+    node.put("/data/pkg/Big_0.pkg", pkg.clone());
+    node.put("/data/pkg/Big_1.pkg", data(5_000));
+    node.put("/data/pkg/old/Big_1.pkg", data(5_000));
     node.put("/data/pkg/UP0000-CUSA00001_00-GAMEONE000000000.pkg", pkg);
     let second_part = "/data/pkg/UP0000-CUSA00002_00-GAMETWO000000000_1.pkg";
     node.put(second_part, data(4_000));
@@ -545,6 +549,8 @@ async fn cleanup_says_which_game_a_leftover_belongs_to() {
         found,
         [
             (unfinished, Some("CUSA00004")),
+            ("/data/pkg/Big_0.pkg", Some("CUSA33878")),
+            ("/data/pkg/Big_1.pkg", Some("CUSA33878")),
             ("/data/pkg/CUSA00003.pkg", None),
             (
                 "/data/pkg/UP0000-CUSA00001_00-GAMEONE000000000.pkg",
@@ -552,6 +558,7 @@ async fn cleanup_says_which_game_a_leftover_belongs_to() {
             ),
             (second_part, Some("CUSA00002")),
             ("/data/pkg/any name.pkg", Some("CUSA33878")),
+            ("/data/pkg/old/Big_1.pkg", None),
         ],
         "{v}"
     );

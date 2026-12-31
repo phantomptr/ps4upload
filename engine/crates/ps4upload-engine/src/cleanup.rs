@@ -453,7 +453,7 @@ async fn name_games(
     stop: impl Fn() -> bool,
 ) {
     let until = tokio::time::Instant::now() + READ_FOR;
-    for i in items {
+    for i in items.iter_mut() {
         i.title_id = title_in_name(i.path.rsplit('/').next().unwrap_or_default());
         if i.kind != Kind::Package || stop() || tokio::time::Instant::now() >= until {
             continue;
@@ -463,6 +463,33 @@ async fn name_games(
             if crate::games::title_id_ok(&p.title_id) {
                 i.title_id = Some(p.title_id);
             }
+        }
+    }
+    // The later parts of a package in parts have no header: they are their first part's.
+    // Only when every header was read, as one with a header of its own is a package of its own.
+    if stop() || tokio::time::Instant::now() >= until {
+        return;
+    }
+    let firsts: Vec<(String, String)> = items
+        .iter()
+        .filter_map(|i| Some((i.path.clone(), i.title_id.clone()?)))
+        .collect();
+    for i in items {
+        let Some((dir, name)) = i.path.rsplit_once('/') else {
+            continue;
+        };
+        if i.kind != Kind::Package
+            || i.title_id.is_some()
+            || !crate::split_pkg::named_as_later_part(name)
+        {
+            continue;
+        }
+        let mut of = firsts.iter().filter(|(p, _)| {
+            p.rsplit_once('/')
+                .is_some_and(|(d, first)| d == dir && crate::split_pkg::named_with(first, name))
+        });
+        if let (Some((_, title)), None) = (of.next(), of.next()) {
+            i.title_id = Some(title.clone());
         }
     }
 }
