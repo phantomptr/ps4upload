@@ -4330,6 +4330,8 @@ const en: Translations = {
   update_apk_busy_title: "Stop what's running and update?",
   update_apk_busy: "A transfer or install is still running. Installing the update closes the app, and that stops it.",
   update_apk_busy_confirm: "Update anyway",
+  update_unsure_title: "Update now?",
+  update_unsure: "The app's engine doesn't answer, so the app can't tell whether anything is running. Installing the update closes the app, and that would stop a transfer or install.",
   update_row_helper_newer: "Your PS4 runs helper v{helper}, newer than this app (v{app}). Update this app to match it.",
   update_toast_downloaded: "Update downloaded",
   update_toast_failed: "Update download failed",

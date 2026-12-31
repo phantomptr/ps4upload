@@ -7,7 +7,8 @@ What's new in PS4Upload, written for humans.
 ## Unreleased
 
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
-  VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app.
+  VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app. If you have this problem,
+  **Install and restart** in Settings brings you the new version: press OK on Windows' message, then **Update anyway**.
 - **A sharper picture in Play, up to 4K.** **Play › Settings › Picture** starts with two choices now. **Sharpest**
   brings the picture up to your screen's own size with a small neural network on your graphics card; **As it comes**
   leaves it alone. PS4Upload times your graphics card first, takes the best way it has time for, and drops a late

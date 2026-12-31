@@ -4323,6 +4323,8 @@ const ja: Translations = {
   update_apk_busy_title: "実行中の処理を止めて更新しますか？",
   update_apk_busy: "転送またはインストールがまだ実行中です。更新をインストールするとアプリが閉じ、処理は止まります。",
   update_apk_busy_confirm: "それでも更新",
+  update_unsure_title: "今すぐ更新しますか？",
+  update_unsure: "アプリのエンジンが応答しないため、実行中の処理があるかどうか分かりません。更新をインストールするとアプリが閉じ、転送やインストールの途中であれば止まります。",
   update_row_helper_newer: "PS4 ではこのアプリ（v{app}）より新しいヘルパー v{helper} が動いています。合わせてこのアプリを更新してください。",
   update_toast_downloaded: "アップデートをダウンロードしました",
   update_toast_failed: "アップデートのダウンロードに失敗しました",

@@ -4323,6 +4323,8 @@ const vi: Translations = {
   update_apk_busy_title: "Dừng việc đang chạy và cập nhật?",
   update_apk_busy: "Một lần truyền hoặc cài đặt vẫn đang chạy. Cài bản cập nhật sẽ đóng ứng dụng và dừng việc này.",
   update_apk_busy_confirm: "Vẫn cập nhật",
+  update_unsure_title: "Cập nhật ngay bây giờ?",
+  update_unsure: "Bộ máy của ứng dụng không phản hồi, nên ứng dụng không biết có việc gì đang chạy hay không. Cài bản cập nhật sẽ đóng ứng dụng, và việc truyền hoặc cài đặt đang diễn ra sẽ bị dừng.",
   update_row_helper_newer: "PS4 của bạn đang chạy trình hỗ trợ v{helper}, mới hơn ứng dụng này (v{app}). Hãy cập nhật ứng dụng này cho khớp.",
   update_toast_downloaded: "Đã tải bản cập nhật",
   update_toast_failed: "Tải bản cập nhật thất bại",

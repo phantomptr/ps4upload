@@ -4323,6 +4323,8 @@ const ptBR: Translations = {
   update_apk_busy_title: "Parar o que está em andamento e atualizar?",
   update_apk_busy: "Uma transferência ou instalação ainda está em andamento. Instalar a atualização fecha o app, e isso interrompe.",
   update_apk_busy_confirm: "Atualizar mesmo assim",
+  update_unsure_title: "Atualizar agora?",
+  update_unsure: "O motor do app não responde, então o app não sabe se há algo em andamento. Instalar a atualização fecha o app, e isso interromperia uma transferência ou instalação.",
   update_row_helper_newer: "Seu PS4 executa o assistente v{helper}, mais novo que este app (v{app}). Atualize este app para combinar.",
   update_toast_downloaded: "Atualização baixada",
   update_toast_failed: "Falha ao baixar a atualização",

@@ -103,9 +103,14 @@ function loadAutoInstall(): boolean {
  *  stream (a Play Room's friends with it) or broadcast. Not sure (the engine does not answer)
  *  counts as busy. */
 export async function appIdle(): Promise<boolean> {
-  if (useActivity.getState().entries.some((e) => e.outcome === "running")) return false;
+  return (await appWork()) === "idle";
+}
+
+/** What closing the app would cut short: nothing, something, or not known (no answer from the engine). */
+export async function appWork(): Promise<"idle" | "busy" | "unknown"> {
+  if (useActivity.getState().entries.some((e) => e.outcome === "running")) return "busy";
   // A friend's game this app is in.
-  if (useJoinPresence.getState().leave) return false;
+  if (useJoinPresence.getState().leave) return "busy";
   const quiet = { quiet: true };
   try {
     const [transfers, queue, live, ...streams] = await Promise.all([
@@ -114,14 +119,14 @@ export async function appIdle(): Promise<boolean> {
       goLiveStatus(quiet),
       ...useConsolesStore.getState().consoles.map((c) => rpStatus(c.addr, quiet)),
     ]);
-    return (
+    const idle =
       !transfers.some((t) => t.state === "queued" || t.state === "running") &&
       !queue.items.some((i) => i.status === "queued" || i.status === "running") &&
       !isLive(live.live) &&
-      streams.every((r) => r.session === "idle")
-    );
+      streams.every((r) => r.session === "idle");
+    return idle ? "idle" : "busy";
   } catch {
-    return false;
+    return "unknown";
   }
 }
 

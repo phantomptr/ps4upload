@@ -4323,6 +4323,8 @@ const zhCN: Translations = {
   update_apk_busy_title: "停止正在进行的任务并更新？",
   update_apk_busy: "传输或安装仍在进行。安装更新会关闭应用，这会使它停止。",
   update_apk_busy_confirm: "仍要更新",
+  update_unsure_title: "现在更新吗？",
+  update_unsure: "应用的引擎没有响应，因此应用无法得知是否有任务正在运行。安装更新会关闭应用，正在进行的传输或安装也会因此停止。",
   update_row_helper_newer: "你的 PS4 运行的助手是 v{helper}，比此应用（v{app}）更新。请更新此应用以与之匹配。",
   update_toast_downloaded: "更新已下载",
   update_toast_failed: "更新下载失败",

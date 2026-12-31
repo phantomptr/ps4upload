@@ -16,7 +16,7 @@ vi.mock("../api/remotePlay", () => ({ rpStatus: async () => ({ session: engine.s
 
 import { useActivity } from "./activity";
 import { useConsolesStore } from "./consoles";
-import { appIdle } from "./update";
+import { appIdle, appWork } from "./update";
 
 describe("appIdle", () => {
   beforeEach(() => {
@@ -50,5 +50,9 @@ describe("appIdle", () => {
   it("is not idle when the engine can't say", async () => {
     engine.down = true;
     await idle().toBe(false);
+    // Not the same as something running: the question before an update says which it is.
+    expect(await appWork()).toBe("unknown");
+    useActivity.setState({ entries: [{ outcome: "running" }] } as never);
+    expect(await appWork()).toBe("busy");
   });
 });

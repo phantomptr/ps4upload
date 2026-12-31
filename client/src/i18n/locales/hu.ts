@@ -4323,6 +4323,8 @@ const hu: Translations = {
   update_apk_busy_title: "Leállítod, ami fut, és frissítesz?",
   update_apk_busy: "Egy átvitel vagy telepítés még fut. A frissítés telepítése bezárja az alkalmazást, és ez leállítja.",
   update_apk_busy_confirm: "Frissítés mégis",
+  update_unsure_title: "Frissítesz most?",
+  update_unsure: "Az alkalmazás motorja nem válaszol, ezért az alkalmazás nem tudja, hogy fut-e valami. A frissítés telepítése bezárja az alkalmazást, és ez leállítaná a folyamatban lévő átvitelt vagy telepítést.",
   update_row_helper_newer: "A PS4-ed a v{helper} segédet futtatja, amely újabb ennél az alkalmazásnál (v{app}). Frissítsd az alkalmazást, hogy egyezzen vele.",
   update_toast_downloaded: "A frissítés letöltve",
   update_toast_failed: "A frissítés letöltése sikertelen",

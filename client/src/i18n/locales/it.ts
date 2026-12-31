@@ -4323,6 +4323,8 @@ const it: Translations = {
   update_apk_busy_title: "Fermare ciò che è in corso e aggiornare?",
   update_apk_busy: "Un trasferimento o un'installazione è ancora in corso. Installare l'aggiornamento chiude l'app, e questo lo ferma.",
   update_apk_busy_confirm: "Aggiorna comunque",
+  update_unsure_title: "Aggiornare ora?",
+  update_unsure: "Il motore dell'app non risponde, quindi l'app non può sapere se c'è qualcosa in corso. Installare l'aggiornamento chiude l'app, e questo fermerebbe un trasferimento o un'installazione.",
   update_row_helper_newer: "La tua PS4 usa l'assistente v{helper}, più recente di questa app (v{app}). Aggiorna questa app per allinearla.",
   update_toast_downloaded: "Aggiornamento scaricato",
   update_toast_failed: "Download dell'aggiornamento non riuscito",

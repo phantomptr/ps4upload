@@ -4323,6 +4323,8 @@ const fr: Translations = {
   update_apk_busy_title: "Arrêter ce qui est en cours et mettre à jour ?",
   update_apk_busy: "Un transfert ou une installation est encore en cours. Installer la mise à jour ferme l'app, ce qui l'arrête.",
   update_apk_busy_confirm: "Mettre à jour quand même",
+  update_unsure_title: "Mettre à jour maintenant ?",
+  update_unsure: "Le moteur de l'app ne répond pas : l'app ne peut donc pas savoir si quelque chose est en cours. Installer la mise à jour ferme l'app, ce qui arrêterait un transfert ou une installation.",
   update_row_helper_newer: "Votre PS4 exécute l'assistant v{helper}, plus récent que cette application (v{app}). Mettez à jour cette application pour qu'elle corresponde.",
   update_toast_downloaded: "Mise à jour téléchargée",
   update_toast_failed: "Échec du téléchargement de la mise à jour",

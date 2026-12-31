@@ -4323,6 +4323,8 @@ const pl: Translations = {
   update_apk_busy_title: "Zatrzymać to, co trwa, i zaktualizować?",
   update_apk_busy: "Przesyłanie lub instalacja nadal trwa. Instalacja aktualizacji zamyka aplikację, a to zatrzyma tę operację.",
   update_apk_busy_confirm: "Zaktualizuj mimo to",
+  update_unsure_title: "Zaktualizować teraz?",
+  update_unsure: "Silnik aplikacji nie odpowiada, więc aplikacja nie wie, czy coś jest w toku. Instalacja aktualizacji zamyka aplikację, a to przerwałoby przesyłanie lub instalację.",
   update_row_helper_newer: "Twoje PS4 ma pomocnika v{helper}, nowszego niż ta aplikacja (v{app}). Zaktualizuj aplikację, aby pasowała.",
   update_toast_downloaded: "Aktualizacja pobrana",
   update_toast_failed: "Pobieranie aktualizacji nie powiodło się",

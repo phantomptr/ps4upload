@@ -4323,6 +4323,8 @@ const id: Translations = {
   update_apk_busy_title: "Hentikan yang sedang berjalan dan perbarui?",
   update_apk_busy: "Transfer atau instalasi masih berjalan. Memasang pembaruan menutup aplikasi, dan itu menghentikannya.",
   update_apk_busy_confirm: "Tetap perbarui",
+  update_unsure_title: "Perbarui sekarang?",
+  update_unsure: "Mesin aplikasi tidak merespons, jadi aplikasi tidak tahu apakah ada yang sedang berjalan. Memasang pembaruan akan menutup aplikasi, dan itu akan menghentikan transfer atau pemasangan yang sedang berlangsung.",
   update_row_helper_newer: "PS4 Anda menjalankan helper v{helper}, lebih baru dari aplikasi ini (v{app}). Perbarui aplikasi ini agar sesuai.",
   update_toast_downloaded: "Pembaruan diunduh",
   update_toast_failed: "Gagal mengunduh pembaruan",

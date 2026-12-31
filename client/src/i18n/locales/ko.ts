@@ -4323,6 +4323,8 @@ const ko: Translations = {
   update_apk_busy_title: "실행 중인 작업을 멈추고 업데이트할까요?",
   update_apk_busy: "전송 또는 설치가 아직 실행 중입니다. 업데이트를 설치하면 앱이 닫히고 작업이 멈춥니다.",
   update_apk_busy_confirm: "그래도 업데이트",
+  update_unsure_title: "지금 업데이트할까요?",
+  update_unsure: "앱의 엔진이 응답하지 않아 실행 중인 작업이 있는지 알 수 없습니다. 업데이트를 설치하면 앱이 닫히며, 전송이나 설치가 진행 중이었다면 중단됩니다.",
   update_row_helper_newer: "PS4에서 이 앱(v{app})보다 최신인 헬퍼 v{helper}이(가) 실행 중입니다. 이 앱을 업데이트해 맞추세요.",
   update_toast_downloaded: "업데이트를 다운로드했습니다",
   update_toast_failed: "업데이트 다운로드 실패",

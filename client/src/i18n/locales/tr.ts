@@ -4323,6 +4323,8 @@ const tr: Translations = {
   update_apk_busy_title: "Çalışanı durdurup güncellensin mi?",
   update_apk_busy: "Bir aktarım veya yükleme hâlâ çalışıyor. Güncellemeyi yüklemek uygulamayı kapatır ve bu işlemi durdurur.",
   update_apk_busy_confirm: "Yine de güncelle",
+  update_unsure_title: "Şimdi güncellensin mi?",
+  update_unsure: "Uygulamanın motoru yanıt vermiyor, bu yüzden uygulama çalışan bir işlem olup olmadığını bilemiyor. Güncellemeyi yüklemek uygulamayı kapatır; bu da süren bir aktarımı veya yüklemeyi durdurur.",
   update_row_helper_newer: "PS4'ünüz bu uygulamadan (v{app}) daha yeni olan v{helper} yardımcısını çalıştırıyor. Uyması için bu uygulamayı güncelleyin.",
   update_toast_downloaded: "Güncelleme indirildi",
   update_toast_failed: "Güncelleme indirilemedi",
