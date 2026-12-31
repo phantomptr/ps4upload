@@ -3,7 +3,7 @@
 //! sees a secret except the connector that signs in with it; the API reports `has_secret` only.
 //!
 //! Cloud drives are kept the same way in a file of their own beside it, `sources-cloud.json`:
-//! versions before 14.0.21 set a `sources.json` with a protocol they do not know aside whole, with
+//! versions before 14.0.22 set a `sources.json` with a protocol they do not know aside whole, with
 //! every server in it, so that file only ever holds what they can read.
 
 use std::path::{Path, PathBuf};

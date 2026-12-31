@@ -196,3 +196,81 @@ test("a file on a source goes to the PS4 in one upload, with no copy made here f
   expect(asked).not.toContain("/api/sources/fetch");
   expect(errors).toEqual([]);
 });
+
+test("a cloud drive is added with a key of one's own, and signed in to with the pasted address", async ({ page, context }) => {
+  const { errors } = watchErrors(page);
+  await context.route("https://accounts.google.com/**", (r) => r.fulfill({ body: "sign in here" }));
+  const drive = (signIn: string, account = "") => ({
+    id: "my-drive-3c4d",
+    name: "My Drive",
+    protocol: "gdrive",
+    host: "",
+    port: 443,
+    share: "",
+    user: "client-id.example",
+    has_secret: true,
+    cloud: { sign_in: signIn, account },
+  });
+  let saved: { source?: Record<string, unknown>; client_secret?: string } | null = null;
+  let signedIn = false;
+  let pasted: unknown = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/sources/cloud")
+      return {
+        body: {
+          services: [
+            { id: "gdrive", name: "Google Drive", available: true, key: "id_and_secret", sign_in: "browser", app_folder: false },
+            { id: "onedrive", name: "OneDrive", available: true, key: "id", sign_in: "code", app_folder: false },
+            { id: "baidu", name: "Baidu Pan", available: true, key: "id_and_secret", sign_in: "qr", app_folder: true },
+            { id: "dropbox", name: "Dropbox", available: false, key: "none", sign_in: "paste", app_folder: false },
+          ],
+        },
+      };
+    if (path === "/api/sources" && req.method() === "POST") {
+      saved = JSON.parse(req.postData() ?? "{}");
+      return { body: drive("none") };
+    }
+    if (path === "/api/sources") return { body: { sources: saved ? [drive(signedIn ? "ok" : "none", signedIn ? "me@example.test" : "")] : [] } };
+    if (path === "/api/sources/my-drive-3c4d/sign-in/finish") {
+      pasted = (JSON.parse(req.postData() ?? "{}") as { pasted?: string }).pasted;
+      signedIn = true;
+      return { body: { status: "done", account: "me@example.test" } };
+    }
+    if (path === "/api/sources/my-drive-3c4d/sign-in")
+      return {
+        body: {
+          status: "waiting",
+          kind: "browser",
+          url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
+          user_code: "",
+          qr: "",
+          paste: true,
+          expires_in: 600,
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/shared-folders", "Shared Folders");
+  await page.getByRole("button", { name: "Add a server" }).click();
+  await page.getByLabel("Kind of server").selectOption("gdrive");
+  // One that this version does not offer is not in the list.
+  await expect(page.locator("option", { hasText: "Dropbox" })).toHaveCount(0);
+  await page.getByLabel("Name", { exact: true }).fill("My Drive");
+  await page.getByLabel("Client ID").fill("client-id.example");
+  await page.getByLabel("Client secret").fill("not-a-real-secret");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cloud-form.png`, fullPage: true });
+  await page.getByRole("dialog").getByRole("button", { name: "Sign in", exact: true }).click();
+
+  await expect(page.getByTestId("cloud-sign-in")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cloud-signin.png`, fullPage: true });
+  await page.getByTestId("cloud-paste").fill("http://127.0.0.1:1/?code=abc");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("me@example.test").first()).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cloud-list.png`, fullPage: true });
+
+  expect(pasted).toBe("http://127.0.0.1:1/?code=abc");
+  expect((saved as { source?: Record<string, unknown> } | null)?.source?.protocol).toBe("gdrive");
+  // The page keeps no secret once it is saved.
+  expect(await page.content()).not.toContain("not-a-real-secret");
+  expect(errors).toEqual([]);
+});

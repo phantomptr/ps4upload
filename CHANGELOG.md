@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Google Drive, OneDrive and Baidu Netdisk as sources.** Add your drive under **Shared Folders**, sign in on the
+  service's own page, and install or upload from it as from a NAS. PS4Upload only reads there. You need a free key
+  of your own from the service; the FAQ says how to get one. Tested with stand-ins only, not with real accounts yet.
 - **A game's page says where the game is stored:** the drive and full path of the game, its update and its add-ons,
   to copy or to open in Files. When the app can't find the place, it says so. Not tested on a PS4 yet.
 - **Clean Up for one game.** A game's page can look for that game's leftover package files, unfinished uploads and

@@ -339,6 +339,44 @@ If the install stays at 0% or the PS4 stops answering, the PS4 may not reach thi
 PS4Upload through your firewall (port 19311) and check that both are on the same network.
 If the install still fails, use Bug Report to save the logs for your report.
 
+## Can I use Google Drive, OneDrive or Baidu Netdisk as a source?
+
+Yes, to read from: add the drive under **Shared Folders** and install or upload from it as from a NAS. PS4Upload
+never writes, renames or deletes anything there. You make a small "app" (a key) of your own at the service once.
+Tested with stand-ins only, not with real accounts yet: tell us if a step looks different.
+
+**Google Drive**
+
+1. Open <https://console.cloud.google.com/auth/overview/personal>, choose **Desktop app**, and copy the client ID
+   and client secret. The secret is shown only once.
+2. Turn on the Google Drive API for that project:
+   <https://console.cloud.google.com/apis/library/drive.googleapis.com>
+3. Enter both in PS4Upload and sign in. If PS4Upload runs in Docker or on another computer, the last page can't
+   open: copy its address and paste it.
+
+Google Docs and Sheets have no file to download and aren't shown. For a folder somebody shared with you, make a
+shortcut to it in My Drive. Signing out also ends the sign-in wherever else the same Google project is used with
+that account.
+
+**OneDrive**
+
+1. You need a Microsoft Azure account (a free one will do). In <https://entra.microsoft.com> open **App
+   registrations › New registration** and choose **Any Entra ID Tenant + Personal Microsoft accounts**.
+2. Under **Authentication**, set **Allow public client flows** to **Yes**.
+3. Copy the **Application (client) ID** into PS4Upload and type the code it shows on Microsoft's page. There is no
+   secret.
+
+**Baidu Netdisk**
+
+1. Baidu checks your real name first: <https://pan.baidu.com/union>. Create an app of the type software, for
+   personal use (个人使用).
+2. Copy its AppKey, SecretKey and exact name into PS4Upload.
+3. Scan the QR code, and leave the permission for your drive (网盘) ticked.
+
+Only the app's own folder, 我的应用数据/<app name>, can be opened: move your files there. Baidu may allow only 10
+requests an hour, and every folder opened is one. PS4Upload keeps a folder's list for 10 minutes; press Refresh to
+see new files. The file itself may come from Baidu's servers unencrypted; your sign-in never does.
+
 ## Uploads are slow. What can I do?
 
 First see what your speed means. The app counts in MB/s: a gigabit network gives up to about 110 MB/s,
