@@ -45,6 +45,9 @@ What's new in PS4Upload, written for humans.
 - **Remote Play on Windows names the firewall.** When the PS4 doesn't answer, the app now also says to choose Allow
   if Windows asks whether PS4Upload may use the network.
 - **Long answers from the engine are no longer cut off now and then**, which could make a list fail to load.
+- **The picture can follow a 120 Hz screen in the Mac and Linux apps.** They drew at most 60 times a second, also on a
+  faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
+  screen yet.
 
 ## 14.0.21
 
