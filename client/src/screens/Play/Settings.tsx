@@ -302,7 +302,7 @@ export function ResFpsSetting({ running }: { running: boolean }) {
   const setPrefs = useRemotePlayStore((s) => s.setPrefs);
   const later = running ? tr("rp_set_applies_next", undefined, "Applies when you start again") : undefined;
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2">
       <Select
         label={tr("rp_quality", undefined, "Picture")}
         value={res}
