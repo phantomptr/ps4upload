@@ -536,6 +536,17 @@ async function loadSupporters() {
       if (li) heart.light([...wall.children].indexOf(li));
     };
     wall.onpointerleave = () => heart.light(null);
+    // What moves by itself can be stopped.
+    const button = document.getElementById("thanks-pause");
+    let paused = false;
+    const label = () => (button.textContent = paused ? t("thanks.resume", "Resume") : t("thanks.pause", "Pause"));
+    label();
+    button.hidden = still;
+    button.onclick = () => {
+      paused = !paused;
+      heart.pause(paused);
+      label();
+    };
   } catch {
     /* the support ways still show */
   }

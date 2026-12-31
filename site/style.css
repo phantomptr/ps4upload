@@ -1033,6 +1033,8 @@ code {
 .thanks-sky { --font-display: Unbounded, sans-serif; }
 .thanks-sky p { margin: 10px auto 0; max-width: 640px; color: inherit; opacity: 0.88; }
 .thanks-sky .star-heart { margin-top: 18px; }
+.thanks-sky .btn { color: inherit; border-color: rgb(255 240 223 / 0.35); background: transparent; }
+.thanks-sky .btn:hover { background: rgb(255 240 223 / 0.12); }
 .thanks-sky .star-heart-name { margin: 0; max-width: none; opacity: 1; }
 .thanks-sub { margin: 40px 0 14px; font-size: 18px; }
 .thanks-ways { display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
