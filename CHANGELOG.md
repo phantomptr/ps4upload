@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.22
 
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
   VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app. If you have this problem,
