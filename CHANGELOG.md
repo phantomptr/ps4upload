@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Add your NAS, computer or phone without knowing its protocol.** Under **Shared Folders › Add a place**, pick what
+  you have and type its address: PS4Upload finds out how to connect, or says what to turn on there. A wrong password
+  is tried only once, so your NAS doesn't lock you out. Not tested with real devices yet.
 - **Paste a list of download links.** Upload & Install takes links to archives, to all parts of a split one, or to
   packages. PS4Upload downloads them, unpacks them and installs everything, also after a restart. Not tested on a
   PS4 yet.
