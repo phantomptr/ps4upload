@@ -28,7 +28,7 @@ class FakePort {
 let ctxs: FakeAudioContext[] = [];
 let nodes: FakeWorkletNode[] = [];
 let workers: FakeWorker[] = [];
-/** Every animation frame asked for, so none outlives its test. */
+/** Every animation frame asked for and every socket about to close, so none outlives its test. */
 const frames = new Set<ReturnType<typeof setTimeout>>();
 let sockets: FakeSocket[] = [];
 
@@ -116,7 +116,7 @@ class FakeSocket {
   }
   close() {
     this.readyState = 3;
-    setTimeout(() => this.onclose?.(), 0);
+    frames.add(setTimeout(() => this.onclose?.(), 0));
   }
 }
 

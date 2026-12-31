@@ -200,6 +200,7 @@ impl McpState {
         let label = format!("{method} {path}");
         let hide_links = catalog_routes::is_share_read(method.as_str(), path);
         let hide_sign_in = catalog_routes::may_hold_sign_in(path);
+        let hide_cloud_sign_in = catalog_routes::may_hold_cloud_sign_in(path);
         let request = self.request(caller, method, path, query, body)?;
         let response = self
             .0
@@ -246,6 +247,10 @@ impl McpState {
             }
             Ok(mut v) if hide_sign_in => {
                 catalog_routes::without_sign_in_links(&mut v);
+                Bytes::from(v.to_string())
+            }
+            Ok(mut v) if hide_cloud_sign_in => {
+                catalog_routes::without_cloud_sign_in(path, &mut v);
                 Bytes::from(v.to_string())
             }
             _ if hide_links || hide_sign_in => Bytes::new(),

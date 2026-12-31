@@ -16,6 +16,7 @@ import { Card, PageHeader, StatusDot } from "../components/Card";
 import { ProgressBar } from "../components/ProgressBar";
 import { SpeedLimitCard } from "../components/SpeedLimitCard";
 import { QueueCard } from "../components/QueueCard";
+import { RunningLinkLists, useRunning } from "../components/RunningJobs";
 import { formatBytes, formatDuration, formatSpeed, percent, secondsLeft } from "../lib/format";
 import { explainReason, plainText } from "../lib/errorText";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
@@ -96,6 +97,7 @@ export function UploadList({ addr }: { addr: string }) {
 function TransfersView({ only }: { only?: string }) {
   const tr = useTr();
   const { state, cancel, retry, pause, resume, sendNow, refresh } = useTransfers();
+  const linkLists = useRunning().filter((e) => e.kind === "link_list");
   const consoles = useConsolesStore((s) => s.consoles);
   // Finished uploads cleared here: out of this device's list (the engine keeps its last ones, for
   // a retry and for the jobs that still look at them).
@@ -176,7 +178,9 @@ function TransfersView({ only }: { only?: string }) {
         </p>
       )}
 
-      {state.loaded && items.length === 0 && !state.pollError && (
+      {!only && <RunningLinkLists entries={linkLists} />}
+
+      {state.loaded && items.length === 0 && linkLists.length === 0 && !state.pollError && (
         <Card title={tr("transfers_empty_title")}>
           <p className="text-sm text-[var(--color-muted)]">{tr("transfers_empty_body")}</p>
           <Link

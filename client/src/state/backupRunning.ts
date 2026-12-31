@@ -11,7 +11,7 @@ import { tr } from "./lang";
 const IDLE_MS = 15_000;
 const RUNNING_MS = 3_000;
 
-const shown = () => useActivity.getState().entries.find((e) => e.engineRun && e.outcome === "running");
+const shown = () => useActivity.getState().entries.find((e) => e.kind === "save_backup" && e.engineRun && e.outcome === "running");
 
 /** The entry for the last run as it is now. True while it runs. Exported for tests. */
 export function noteBackupRun(last: { host: string; summary: BackupRunSummary } | null): boolean {

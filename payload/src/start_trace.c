@@ -62,7 +62,10 @@ static void put_line(const char *line, size_t len, int may_roll) {
     close(fd);
 }
 
-static void write_line(const char *line, size_t len) {
+static int (*g_hold)(const char *line, size_t len); /* __atomic */
+void start_trace_hold(int (*hold)(const char *line, size_t len)) { __atomic_store_n(&g_hold, hold, __ATOMIC_RELEASE); }
+
+void start_trace_raw(const char *line, size_t len) {
     int locked = line_lock();
     put_line(line, len, locked);
     if (locked) pthread_mutex_unlock(&g_line_mu);
@@ -88,7 +91,10 @@ void start_trace(const char *stage) {
         unsigned char c = (unsigned char)line[i];
         if (c < 0x20 || c == 0x7f) line[i] = '?';
     }
-    write_line(line, (size_t)n);
+    {
+        int (*hold)(const char *, size_t) = __atomic_load_n(&g_hold, __ATOMIC_ACQUIRE);
+        if (!hold || !hold(line, (size_t)n)) start_trace_raw(line, (size_t)n);
+    }
 out:
     errno = saved;
 }

@@ -54,6 +54,24 @@
           "url": "https://login.tailscale.com/*"
         },
         {
+          "url": "https://accounts.google.com/*"
+        },
+        {
+          "url": "https://www.microsoft.com/*"
+        },
+        {
+          "url": "https://microsoft.com/*"
+        },
+        {
+          "url": "https://login.microsoftonline.com/*"
+        },
+        {
+          "url": "https://login.microsoft.com/*"
+        },
+        {
+          "url": "https://openapi.baidu.com/*"
+        },
+        {
           "url": "http://*:9133/*"
         },
         {

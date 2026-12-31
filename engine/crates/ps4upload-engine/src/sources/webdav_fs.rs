@@ -683,6 +683,9 @@ fn run_dav<B: ureq::AsSendBody>(
     if resp.status().as_u16() == 401 && auth.renew(challenges(&resp)) {
         resp = agent.run(make(url)?).map_err(|e| map_err(host, e))?;
     }
+    if resp.status().is_success() {
+        auth.accepted();
+    }
     if !matches!(resp.status().as_u16(), 301 | 302 | 307 | 308) {
         return Ok(resp);
     }
@@ -1448,6 +1451,54 @@ mod tests {
         let e = partial_answers(Some("bytes 0-99/1000"), 100, "nas").unwrap_err();
         assert!(e.to_string().contains("answered from 0"), "{e}");
         assert!(partial_answers(Some("pages 1-2"), 100, "nas").is_err());
+    }
+
+    /// A NAS locks out whoever sends a wrong password too often. One that gives a new nonce with
+    /// every answer got it twice.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_wrong_password_is_sent_once() {
+        use std::io::{Read, Write};
+        for scheme in ["Basic realm=\"r\"", "Digest realm=\"r\", qop=\"auth\""] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = listener.local_addr().unwrap().port();
+            let signed = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let count = Arc::clone(&signed);
+            std::thread::spawn(move || {
+                for (n, s) in listener.incoming().enumerate() {
+                    let mut s = s.unwrap();
+                    let mut got = Vec::new();
+                    let mut piece = [0u8; 4096];
+                    while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read(&mut piece) {
+                            Ok(read) if read > 0 => got.extend_from_slice(&piece[..read]),
+                            _ => break,
+                        }
+                    }
+                    let head = String::from_utf8_lossy(&got).to_ascii_lowercase();
+                    if head.contains("authorization:") {
+                        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    let _ = write!(
+                        s,
+                        "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {scheme}, nonce=\"n{n}\"\r\n\
+                         Content-Length: 0\r\nConnection: close\r\n\r\n"
+                    );
+                    // Closed with the request's body unread, the connection is reset, and the answer
+                    // can be lost with it.
+                    let _ = s.shutdown(std::net::Shutdown::Write);
+                    while matches!(s.read(&mut piece), Ok(n) if n > 0) {}
+                }
+            });
+            let mut conn = crate::sources::store::conn("t", Protocol::Webdav);
+            (conn.host, conn.port) = ("127.0.0.1".into(), port);
+            let wrong = Secret::Password {
+                password: "wrong".into(),
+            };
+            let e = WebdavFs::connect(&conn, &wrong).await.err();
+            assert!(matches!(e, Some(RemoteError::Auth(_))), "{scheme}: {e:?}");
+            let sent = signed.load(std::sync::atomic::Ordering::SeqCst);
+            assert_eq!(sent, 1, "{scheme}");
+        }
     }
 
     #[test]

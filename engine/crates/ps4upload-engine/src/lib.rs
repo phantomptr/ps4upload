@@ -36,6 +36,8 @@ mod alert_watch;
 pub mod alerts;
 pub mod api;
 mod app_icon;
+pub mod archive_links;
+pub mod archive_passwords;
 pub mod archives;
 pub mod audit;
 mod automations;
@@ -261,6 +263,10 @@ pub struct AppState {
     pub experimental: Arc<experimental::Experimental>,
     /// The engine's own queue of uploads and installs, per PS4 (kept in the data folder).
     pub queue: Arc<queue::Queue>,
+    /// Lists of download links the engine works through (kept in the data folder).
+    pub archive_links: Arc<archive_links::ArchiveLinks>,
+    /// Archive passwords the person saved, tried before one is asked for.
+    pub archive_passwords: Arc<archive_passwords::Saved>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
     /// How long each game was played, as the engine saw it (kept in the data folder).
@@ -345,6 +351,12 @@ impl AppState {
             scans: Arc::default(),
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
+            archive_links: Arc::new(archive_links::ArchiveLinks::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
+            archive_passwords: Arc::new(archive_passwords::Saved::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
@@ -1143,6 +1155,35 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/resume", post(queue::resume))
         .route("/api/queue/{id}/remove", post(queue::remove))
         .route("/api/queue/{id}/move", post(queue::move_item))
+        // Lists of download links: downloaded, unpacked and installed by the engine.
+        .route(
+            "/api/archive-links",
+            get(archive_links::list).post(archive_links::add),
+        )
+        .route(
+            "/api/archive-links/{id}/cancel",
+            post(archive_links::cancel),
+        )
+        .route("/api/archive-links/{id}/retry", post(archive_links::retry))
+        .route(
+            "/api/archive-links/{id}/password",
+            post(archive_links::password),
+        )
+        .route(
+            "/api/archive-links/{id}/remove",
+            post(archive_links::remove),
+        )
+        // Archive passwords the person saved (archive_passwords.rs).
+        .route(
+            "/api/archive-passwords",
+            get(archive_passwords::list)
+                .post(archive_passwords::add)
+                .delete(archive_passwords::clear),
+        )
+        .route(
+            "/api/archive-passwords/{id}",
+            axum::routing::delete(archive_passwords::remove),
+        )
         .route("/api/audit", get(audit::list))
         .with_state(state);
     // Sharing with a friend (share/): the page and its socket are the friend's, reached from the
@@ -1198,6 +1239,25 @@ pub fn router(state: AppState) -> Router {
             post(sources::api::shares_form_handler),
         )
         .route("/api/sources/browse", post(sources::api::list_dir_handler))
+        // Cloud drives (sources/cloud): which there are, and signing in to one.
+        .route(
+            "/api/sources/cloud",
+            get(sources::api::cloud_services_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-in",
+            get(sources::api::sign_in_status_handler)
+                .post(sources::api::sign_in_start_handler)
+                .delete(sources::api::sign_in_cancel_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-in/finish",
+            post(sources::api::sign_in_finish_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-out",
+            post(sources::api::sign_out_handler),
+        )
         .route(
             "/api/sources/{id}",
             axum::routing::put(sources::api::update_handler).delete(sources::api::delete_handler),
@@ -1427,6 +1487,36 @@ pub fn router(state: AppState) -> Router {
         .layer(cors())
 }
 
+/// The largest body [`take_small_body`] takes in. Every ordinary call of the app is far below.
+const SMALL_BODY: usize = 64 * 1024;
+
+/// Takes a small body in before the route runs. A route that has no use for a body never reads one:
+/// the connection is then closed with the body still waiting, the system answers with a reset, and
+/// what was not yet delivered of a long answer is lost (seen with PS5Upload's engine). A larger
+/// body, or one of unknown length, is left to its route.
+async fn take_small_body(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let small = req
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok()?.parse::<usize>().ok())
+        .is_some_and(|n| (1..=SMALL_BODY).contains(&n));
+    if !small {
+        return next.run(req).await;
+    }
+    let (parts, body) = req.into_parts();
+    match axum::body::to_bytes(body, SMALL_BODY).await {
+        Ok(b) => {
+            next.run(axum::extract::Request::from_parts(
+                parts,
+                axum::body::Body::from(b),
+            ))
+            .await
+        }
+        // The client went away in the middle of it.
+        Err(_) => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
 /// `ps4upload-engine mcp [--url ...]`: bridges an MCP client's stdio to the running engine's
 /// `/mcp`. Returns the process exit code.
 pub fn run_mcp_bridge(args: Vec<String>) -> i32 {
@@ -1484,6 +1574,9 @@ pub async fn serve_with(
     cfg: net::NetConfig,
 ) -> std::io::Result<()> {
     logs::restore_detailed(state.data_dir.as_deref());
+    // Saved archive passwords are tried by uploads that come without one.
+    state.transfers.use_passwords(&state.archive_passwords);
+    state.archive_passwords.report();
     // The engine's own timers: automatic save backups.
     state.saves_auto.start(state.clone());
     state.schedules.start(state.clone());
@@ -1502,6 +1595,8 @@ pub async fn serve_with(
         // Installs an earlier engine was in the middle of go on.
         state.pkg_host.go_on(state.client.as_ref()).await;
         install_runs::go_on(&state);
+        // And lists of links.
+        archive_links::ArchiveLinks::go_on(&state).await;
         // Saves it was in the middle of putting back are finished, or undone.
         save_pairs::go_on(&state);
         keep_awake::start(state.clone());
@@ -1626,6 +1721,8 @@ pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
         net::guard,
     ))
     .merge(pages)
+    // Around everything, so that no answer comes before a small body is in.
+    .layer(axum::middleware::from_fn(take_small_body))
 }
 
 /// `GET /api/version`

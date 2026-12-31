@@ -6,6 +6,8 @@
  */
 import { EngineError } from "../api/engine";
 import { PACKAGE_REASON_KEYS } from "./packageBuild";
+import { isMobile, isWindows } from "./platform";
+import { isTauriEnv } from "./tauriEnv";
 
 export type Params = Record<string, string | number>;
 
@@ -129,6 +131,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   archive_password_wrong: "err_archive_password_wrong",
   archive_part_missing: "err_archive_part_missing",
   archive_rar_missing: "err_archive_rar_missing",
+  archive_passwords_full: "err_archive_passwords_full",
   archive_empty: "err_archive_empty",
   // Making a package on this computer (lib/packageBuild.ts).
   ...PACKAGE_REASON_KEYS,
@@ -139,11 +142,47 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   // The server answered: it won't (source_refused), or its answer was no use (source_error).
   source_refused: "err_source_failed",
   source_error: "err_source_failed",
+  // Cloud drives (engine sources/api.rs cloud_status). Where the app has no words of its own, the
+  // engine's say what to do.
+  cloud_unreachable: "err_cloud_unreachable",
+  cloud_signed_out: "err_cloud_signed_out",
+  cloud_not_signed_in: "err_cloud_signed_out",
+  cloud_denied: "err_cloud_denied",
+  cloud_expired: "err_cloud_expired",
+  cloud_code_used: "err_cloud_expired",
+  cloud_bad_key: "err_cloud_bad_key",
+  cloud_key_missing: "err_cloud_bad_key",
+  cloud_rate_limited: "err_cloud_limited",
+  cloud_quota: "err_cloud_limited",
+  cloud_read_only: "err_cloud_read_only",
+  cloud_refused: "err_source_failed",
+  cloud_wrong_address: "err_source_failed",
+  cloud_unavailable: "err_source_failed",
+  cloud_app_folder_missing: "err_source_failed",
+  cloud_permission_missing: "err_source_failed",
+  cloud_redirect_mismatch: "err_source_failed",
+  cloud_public_client_off: "err_source_failed",
+  cloud_account_types: "err_source_failed",
+  cloud_api_off: "err_source_failed",
+  cloud_app_users: "err_source_failed",
+  cloud_outside_app_folder: "err_source_failed",
+  cloud_no_download: "err_source_failed",
+  cloud_harmful: "err_source_failed",
+  cloud_service_trouble: "err_source_failed",
   too_many: "err_too_many",
   // Install from a link
   link_unreachable: "err_link_unreachable",
   link_refused: "err_link_refused",
   link_no_pieces: "err_link_no_pieces",
+  // A list of download links (the engine's archive_links).
+  link_failed: "err_link_unreachable",
+  link_gone: "err_link_refused",
+  link_home: "err_link_home",
+  link_page: "err_link_page",
+  link_not_kept: "err_link_not_kept",
+  same_name: "err_same_name",
+  no_packages: "err_no_packages",
+  incomplete: "err_package_incomplete",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
   // GitHub's limit on requests from one network: the engine's words say for how long.
@@ -184,12 +223,21 @@ const RP_END_KEYS: Readonly<Record<string, string>> = {
   lost: "rp_end_lost",
 };
 
+/** The sentence for `key`. Until its firewall question is answered, Windows lets no answer to the
+ *  search for the PS4 in, while everything else with the PS4 works. Said in the Windows app only: in
+ *  a browser the engine may be on another computer. */
+function rpEndSentence(tr: Tr, key: string): string {
+  const asks = key === "rp_end_unreachable" && isTauriEnv() && isWindows();
+  return asks ? `${tr(key)} ${tr("rp_end_unreachable_windows")}` : tr(key);
+}
+
 /** Why a Remote Play session ended: the app's sentence for the engine's `code`, with the raw text
  *  on a details line; the raw text alone for a code it has no sentence for. */
 export function rpEndText(tr: Tr, code: string | null | undefined, error: string): string {
   const key = code ? RP_END_KEYS[code] : undefined;
   if (!key) return tr("rp_ended_error", { error });
-  return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+  const text = rpEndSentence(tr, key);
+  return error ? `${text}\n${tr("err_details", { details: error })}` : text;
 }
 
 /** What ended a stream, under a "The stream ended." title: the app's sentence for the engine's
@@ -197,7 +245,7 @@ export function rpEndText(tr: Tr, code: string | null | undefined, error: string
  *  nothing is known. */
 export function rpEndReason(tr: Tr, code: string | null | undefined, error: string): string {
   const key = code ? RP_END_KEYS[code] : undefined;
-  if (key) return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+  if (key) return rpEndText(tr, code, error);
   return error ? tr("err_details", { details: error }) : "";
 }
 
@@ -330,12 +378,21 @@ export function partName(message: string): string {
 }
 
 /** A failure the engine reported by its reason token and text (a call's body, a transfer). */
+const CONNECTION_REASONS: ReadonlySet<string> = new Set(["unreachable", "helper_not_running", "loader_closed"]);
+const BLOCKED_HERE = /\(os error (?:1|13|10013)\)/;
+
 export function explainReason(
   reason: string | undefined,
   message = "",
   code?: string,
 ): PlainError {
   const details = joinDetails(reason, code, message);
+  // The system here refused to open the connection: nothing left this computer, so nothing about
+  // the PS4 is the reason. Windows' number is 10013; on macOS and Linux it is 1 or 13, which are a
+  // file's errors too, so it counts only where a connection failed. In the phone apps the same
+  // number is a missing permission.
+  if (reason && CONNECTION_REASONS.has(reason) && BLOCKED_HERE.test(message) && !isMobile())
+    return { key: "err_connection_blocked_here", details };
   // The app's own data folder (the engine's lib.rs): only its words name the folder and what to
   // do, and what they hold ("no space", an errno) is not about the PS4.
   if (reason === "data_folder" && message) return { key: "err_details", params: { details: message }, details: "" };

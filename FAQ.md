@@ -339,6 +339,57 @@ If the install stays at 0% or the PS4 stops answering, the PS4 may not reach thi
 PS4Upload through your firewall (port 19311) and check that both are on the same network.
 If the install still fails, use Bug Report to save the logs for your report.
 
+## Can PS4Upload download from links by itself?
+
+Yes. On **Upload & Install**, paste direct links under **Download links**, one per line, with every part of a split
+archive. The computer needs room for the downloads and for what is unpacked. The files are deleted once the PS4 has
+everything installed, unless you choose to keep them. Links to devices in your own network are not opened there; use
+**Install from a link** for those. Not tested on a PS4 yet.
+
+## Can PS4Upload remember archive passwords?
+
+Yes, for .rar files. Tick **Remember this password** when it asks, or add one in **Settings › Uploads**. They are kept
+encrypted on the computer PS4Upload runs on and are never shown again. A .zip or .7z with a password can't be opened:
+extract it first.
+
+## Can I use Google Drive, OneDrive or Baidu Netdisk as a source?
+
+Yes, to read from: add the drive under **Shared Folders** and install or upload from it as from a NAS. PS4Upload
+never writes, renames or deletes anything there. You make a small "app" (a key) of your own at the service once.
+Tested with stand-ins only, not with real accounts yet: tell us if a step looks different.
+
+**Google Drive**
+
+1. Open <https://console.cloud.google.com/auth/overview/personal>, choose **Desktop app**, and copy the client ID
+   and client secret. The secret is shown only once.
+2. Turn on the Google Drive API for that project:
+   <https://console.cloud.google.com/apis/library/drive.googleapis.com>
+3. Enter both in PS4Upload and sign in. If PS4Upload runs in Docker or on another computer, the last page can't
+   open: copy its address and paste it.
+
+Google Docs and Sheets have no file to download and aren't shown. For a folder somebody shared with you, make a
+shortcut to it in My Drive. Signing out also ends the sign-in wherever else the same Google project is used with
+that account.
+
+**OneDrive**
+
+1. You need a Microsoft Azure account (a free one will do). In <https://entra.microsoft.com> open **App
+   registrations › New registration** and choose **Any Entra ID Tenant + Personal Microsoft accounts**.
+2. Under **Authentication**, set **Allow public client flows** to **Yes**.
+3. Copy the **Application (client) ID** into PS4Upload and type the code it shows on Microsoft's page. There is no
+   secret.
+
+**Baidu Netdisk**
+
+1. Baidu checks your real name first: <https://pan.baidu.com/union>. Create an app of the type software, for
+   personal use (个人使用).
+2. Copy its AppKey, SecretKey and exact name into PS4Upload.
+3. Scan the QR code, and leave the permission for your drive (网盘) ticked.
+
+Only the app's own folder, 我的应用数据/<app name>, can be opened: move your files there. Baidu may allow only 10
+requests an hour, and every folder opened is one. PS4Upload keeps a folder's list for 10 minutes; press Refresh to
+see new files. The file itself may come from Baidu's servers unencrypted; your sign-in never does.
+
 ## Uploads are slow. What can I do?
 
 First see what your speed means. The app counts in MB/s: a gigabit network gives up to about 110 MB/s,
@@ -415,6 +466,19 @@ pairing form asks you for it.
 - This app is paired: press **Pair**, and the PS4 makes the number by itself. If that doesn't work: on the PS4, Settings › Remote Play Connection Settings › Add Device shows a PIN. Enter it on the Play screen.
 
 Pairing with one press is tested on a PS4 Pro with firmware 9.00.
+
+## Play's picture: Sharpest, or As it comes?
+
+Both are at the top of **Play › Settings › Picture**:
+
+- **Sharpest (recommended)**: your graphics card brings the picture up to your screen's own size, up to 4K, with a small neural network. The first time, while the PS4 starts the stream, PS4Upload times how long your graphics card needs, and picks the best way that is quick enough: one of two networks (ArtCNN, Anime4K), or the lighter AMD FSR 1. If a picture takes too long later, it goes one step down and stays there. A late picture is dropped, never shown late. What was found is kept for this device; press **Sharpest** again to have it timed anew. When the picture is shown no larger than it comes, there is nothing to do.
+- **As it comes**: the picture as the PS4 sends it.
+
+A new install on a computer starts with Sharpest where the graphics card is quick enough; a phone starts with As it comes. What you had set before stays as it was. While you play, turn on **Compare** there: left of the line is what the PS4 sent.
+
+**Set it up yourself** has the rest: how the picture is enlarged and sharpened, Brightness, Contrast, Colour, Smooth dark backgrounds, Crop to 21:9 and Sharp pixels, applied at once. **Smooth dark backgrounds** takes the visible steps out of a night sky or fog; very faint texture can go with them, so it is off until you turn it on.
+
+A PS4 Pro sends at most 1080p, every other PS4 720p. The app for Linux has no upscaling while its safe graphics are on. Not tested on a PS4 yet.
 
 ## Can I use my PS4 away from home?
 

@@ -31,6 +31,8 @@ export type ActivityKind =
   | "source_fetch"
   /** Install from a link: the PS4 downloads the package from the web. */
   | "install_link"
+  /** A list of download links the engine works through. */
+  | "link_list"
   /** A cheat file from a community repository, added to GoldHEN's folder. */
   | "cheat_download"
   /** A payload release downloaded to this computer from a payload source. */
@@ -81,6 +83,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   "make_package",
   "source_fetch",
   "install_link",
+  "link_list",
   "cheat_download",
   "payload_download",
   "schedule",
@@ -109,7 +112,8 @@ export type ActivityOutcome = "running" | "done" | "failed" | "stopped";
 export interface ActivityEntry {
   id: string;
   kind: ActivityKind;
-  /** The engine's own run this entry shows while it runs (state/backupRunning.ts). */
+  /** The engine's own run this entry shows while it runs (state/backupRunning.ts,
+   *  state/linkLists.ts). */
   engineRun?: string;
   /** What it was about: a file name, a game, a PS4's name. */
   label: string;
@@ -197,6 +201,7 @@ const KIND_GROUP: Record<ActivityKind, Exclude<KindFilter, "all">> = {
   make_package: "packages",
   source_fetch: "download",
   install_link: "install",
+  link_list: "download",
   cheat_download: "upload",
   payload_download: "download",
   schedule: "schedule",

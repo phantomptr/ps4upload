@@ -367,6 +367,11 @@ fn shown(arguments: &Map<String, Value>) -> String {
 }
 
 fn line(name: &str, value: &Value) -> String {
+    // The question goes back to the AI app: a password in the call is not said again.
+    let field = name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase();
+    if field.ends_with("password") || field.ends_with("passphrase") {
+        return format!("{}: (not shown)", shorten(name));
+    }
     let value = match value {
         Value::String(s) => shorten(s),
         other => shorten(&other.to_string()),
@@ -451,6 +456,15 @@ mod tests {
 
     fn yes() -> Value {
         json!({"action": "accept", "content": {"confirm": true}})
+    }
+
+    #[test]
+    fn a_password_in_the_call_is_not_in_the_question() {
+        let a = json!({"method": "POST", "path": "/api/archive-passwords",
+                       "body": {"password": "hunter2"}, "password": "hunter3"});
+        let said = message("Call", a.as_object().unwrap());
+        assert!(!said.contains("hunter"), "{said}");
+        assert!(said.contains("body.password: (not shown)"), "{said}");
     }
 
     #[test]

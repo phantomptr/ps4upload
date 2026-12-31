@@ -66,6 +66,9 @@ pub async fn plan(
                 continue;
             }
             Err(e) => {
+                if matches!(e, RemoteError::Cloud { .. }) {
+                    item.state = "not_allowed";
+                }
                 item.why = e.to_string();
                 out.push(item);
                 continue;
@@ -130,12 +133,17 @@ pub async fn plan(
     out
 }
 
+/// Whether the owner lets package files of this source be renamed. Nobody can on a cloud drive.
 fn allowed(id: &str) -> Result<bool, RemoteError> {
     let r = pool::global()?;
-    r.store
+    let (conn, _) = r
+        .store
         .get(id)
-        .map(|(c, _)| c.allow_rename)
-        .ok_or_else(|| RemoteError::UnknownConnection(id.to_string()))
+        .ok_or_else(|| RemoteError::UnknownConnection(id.to_string()))?;
+    match conn.protocol.cloud() {
+        Some(service) => Err(super::cloud::read_only(service)),
+        None => Ok(conn.allow_rename),
+    }
 }
 
 /// Every name in a folder of a source (all pages).

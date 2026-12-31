@@ -26,7 +26,7 @@
 //!
 //! What has not ended is kept in `<data dir>/transfers.json`: after a restart of the engine it
 //! is back, paused, and a resume goes on from what the PS4 holds. (The engine's queue keeps its
-//! own; an archive's password is not kept.)
+//! own; an archive's typed password is not kept, a saved one is looked up again.)
 //!
 //! A copy (`add_copy`) reads its files from another PS4 instead of this computer
 //! (`console_copy` module); its console is the one copied to.
@@ -409,6 +409,8 @@ pub struct Transfers {
     settings: Mutex<Settings>,
     settings_file: Option<PathBuf>,
     kept_file: Option<PathBuf>,
+    /// The archive passwords a person saved, for a `.rar` that comes without one.
+    passwords: std::sync::OnceLock<Arc<crate::archive_passwords::Saved>>,
     /// What the file says now, without the figures.
     kept: Mutex<KeptFile>,
     /// What the file held that this version cannot read: written back as it was, for the one that
@@ -426,6 +428,11 @@ impl Transfers {
             tuning,
             ..Transfers::default()
         }
+    }
+
+    /// The saved archive passwords. Only the first call counts.
+    pub(crate) fn use_passwords(&self, saved: &Arc<crate::archive_passwords::Saved>) {
+        let _ = self.passwords.set(Arc::clone(saved));
     }
 
     /// Keeps the settings in `file` (read now, written on each change).
@@ -1451,7 +1458,12 @@ impl Transfers {
                     )
                     .await
                 }
-                (Some(opts), _) => {
+                (Some(mut opts), _) => {
+                    // One of an earlier engine has none: a typed one is not kept, a saved one is
+                    // looked up again.
+                    if let Some(saved) = self.passwords.get() {
+                        opts.password = saved.password_for(src, opts.password, &cancel).await;
+                    }
                     upload_archive(
                         client,
                         addr,

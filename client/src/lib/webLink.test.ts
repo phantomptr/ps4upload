@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import capabilities from "../../src-tauri/capabilities/default.json?raw";
 import catalog from "../../../engine/crates/ps4upload-engine/src/payload_catalog.rs?raw";
 import { AGENTS } from "../screens/McpApi/model";
+import { CLOUD_KEY_GUIDE, CLOUD_SIGN_IN_PAGES } from "./cloudDrives";
 import { useToasts } from "../state/toasts";
 import { DISCORD_URL, GITHUB_URL, KOFI_URL, SITE_URL, X_URL } from "./support";
 
@@ -54,6 +55,11 @@ describe("the pages the app may open", () => {
 
   it("has the page of every agent that can be set up", () => {
     for (const a of AGENTS) expect(opens(a.installUrl), a.installUrl).toBe(true);
+  });
+
+  it("has the cloud drives' own sign-in pages, and where the way to a key is described", () => {
+    for (const url of [...CLOUD_SIGN_IN_PAGES, CLOUD_KEY_GUIDE]) expect(opens(url), url).toBe(true);
+    expect(opens("https://accounts.google.com.example.com/")).toBe(false);
   });
 
   it("has nothing else", () => {

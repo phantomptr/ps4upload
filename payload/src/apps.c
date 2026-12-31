@@ -37,6 +37,7 @@
 #include "proc_list.h"
 #include "power_tick.h"
 #include "start_trace.h"
+#include "rest_quiet.h"
 #include "wake.h"
 
 int sceUserServiceInitialize(void *params);
@@ -357,6 +358,7 @@ int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *o
     if (strcmp(op, "rest") == 0 || strcmp(op, "reboot") == 0 || strcmp(op, "off") == 0) wake_note_rest();
     pthread_mutex_lock(&g_sony);
     start_tracef("SONY power %s begin", op);
+    if (strcmp(op, "rest") == 0) rest_quiet_begin(); /* from here on nothing of ours goes to the drive */
     if (strcmp(op, "reboot") == 0) rc = sceSystemServiceRequestReboot();
     else if (strcmp(op, "off") == 0) rc = sceSystemServiceRequestPowerOff();
     else if (strcmp(op, "rest") == 0) rc = sceSystemStateMgrEnterStandby();

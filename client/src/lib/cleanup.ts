@@ -14,6 +14,26 @@ export function groupLeftovers(items: CleanupItem[]): { kind: CleanupKind; items
   }).filter((g) => g.items.length > 0);
 }
 
+/** The leftovers of one game; `titleId` null: those of no game for certain. */
+export interface LeftoverGroup {
+  titleId: string | null;
+  items: CleanupItem[];
+  bytes: number;
+}
+
+/** The leftovers by the game they belong to, the most space first, and last the ones the engine
+ *  could not say a game of. */
+export function leftoversByGame(items: CleanupItem[]): LeftoverGroup[] {
+  const by = new Map<string | null, CleanupItem[]>();
+  for (const i of items) {
+    const id = i.titleId ?? null;
+    by.set(id, [...(by.get(id) ?? []), i]);
+  }
+  return [...by]
+    .map(([titleId, of]) => ({ titleId, items: of, bytes: of.reduce((n, i) => n + i.size, 0) }))
+    .sort((a, b) => Number(a.titleId === null) - Number(b.titleId === null) || b.bytes - a.bytes);
+}
+
 /** How many are picked and the space they take. */
 export function pickedTotal(items: CleanupItem[], picked: ReadonlySet<string>): { count: number; bytes: number } {
   let count = 0;

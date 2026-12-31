@@ -805,6 +805,26 @@
         ],
         "type": "object"
       },
+      "CloudView": {
+        "description": "A cloud drive's sign-in as the app shows it.",
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sign_in": {
+            "description": "`none`, `ok`, or `again` when it expired or was withdrawn.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sign_in",
+          "account"
+        ],
+        "type": "object"
+      },
       "CommsBody": {
         "properties": {
           "addr": {
@@ -930,6 +950,20 @@
       },
       "ConnectionBody": {
         "properties": {
+          "client_secret": {
+            "description": "Cloud drives: the secret of the person's own app there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host_key": {
+            "description": "A source not saved yet: the server key the person accepted for it (\"SHA256:…\"), as a try\nof it answered. A saved one's is accepted with `/host-key`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "description": "Editing a saved connection: a form without a new secret borrows the saved one.",
             "type": [
@@ -978,6 +1012,7 @@
             "type": "boolean"
           },
           "host": {
+            "description": "The server's address. A cloud drive has none; every other protocol needs it.",
             "type": "string"
           },
           "insecure_tls": {
@@ -1009,8 +1044,7 @@
         },
         "required": [
           "name",
-          "protocol",
-          "host"
+          "protocol"
         ],
         "type": "object"
       },
@@ -1018,6 +1052,17 @@
         "allOf": [
           {
             "properties": {
+              "cloud": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CloudView"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cloud drives only."
+              },
               "has_secret": {
                 "type": "boolean"
               }
@@ -3495,6 +3540,10 @@
           },
           "path": {
             "type": "string"
+          },
+          "refresh": {
+            "description": "Asks a cloud drive anew where a listing is kept for some minutes.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4496,6 +4545,21 @@
         ],
         "type": "object"
       },
+      "PasswordBody": {
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "remember": {
+            "description": "Save it with the archive passwords too, unless every archive that asks refuses it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
       "PasswordReq": {
         "properties": {
           "addr": {
@@ -4528,6 +4592,17 @@
         },
         "required": [
           "drive"
+        ],
+        "type": "object"
+      },
+      "PastedBody": {
+        "properties": {
+          "pasted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pasted"
         ],
         "type": "object"
       },
@@ -4820,7 +4895,11 @@
           "sftp",
           "webdav",
           "webdavs",
-          "nfs"
+          "nfs",
+          "gdrive",
+          "onedrive",
+          "baidu",
+          "dropbox"
         ],
         "type": "string"
       },
@@ -6460,6 +6539,19 @@
         },
         "type": "object"
       },
+      "SignInBody": {
+        "properties": {
+          "done_text": {
+            "description": "What the browser's tab says at the end, in the person's language.",
+            "type": "string"
+          },
+          "failed_text": {
+            "description": "What it says when the sign-in was not completed: refused there, or not taken.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SigninBody": {
         "properties": {
           "addr": {
@@ -8005,6 +8097,72 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "engine.archive_links.AddBody": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "console",
+              "host"
+            ]
+          },
+          "folder": {
+            "description": "A folder on this computer to download into (the list makes one of its own there). Left out:\nthe engine's data folder.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "install": {
+            "description": "Unpack and install as well.",
+            "type": "boolean"
+          },
+          "keep": {
+            "description": "The files stay on this computer once everything is installed.",
+            "type": "boolean"
+          },
+          "links": {
+            "description": "http(s) links: to archives, to every part of one, or to packages.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "password": {
+            "description": "A `.rar`'s password.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "links"
+        ],
+        "type": "object"
+      },
+      "engine.archive_passwords.AddBody": {
+        "description": "No `Debug`: it holds the password.",
+        "properties": {
+          "archive": {
+            "description": "The `.rar` it was typed for (its first part, on this computer).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
         "type": "object"
       },
       "engine.bugreport.Request": {
@@ -10088,6 +10246,533 @@
         }
       }
     },
+    "/api/archive-links": {
+      "get": {
+        "description": "`GET /api/archive-links?console=` → `{lists}`: the lists of links of one PS4, or of all, each\n`{id, console, added_at_ms, install, keep, folder, has_files, state, active, code?, links,\nunits}`. `state` is `running`, `waiting_console`, `needs_password`, `failed`, `cancelled` or\n`done`. A link is `{id, name?, status, written, total, error?, code?, deleted}`: the address\nitself is never given out. A unit is an archive, or the packages that came as links of their own\n(without a name): `{id, name?, status, stage, done_bytes, total_bytes, packages: [{name, title,\ntitle_id, kind, version, size, files, status, message?, code?, ps4_code?, warned}], error?, code?}`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "console",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "addr",
+              "host"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "lists": {
+                      "items": {},
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The lists of download links, and how far each is",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "addr",
+              "host"
+            ],
+            "in": "query",
+            "name": "console",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/archive-links {addr, links, install?, password?, keep?, folder?}` → 201 with the new\nlist. The engine downloads the links one after another and, with `install`, unpacks the archives\non this computer and installs the packages, waiting for the PS4 when it is off. Without `keep`\nwhat it downloaded is deleted once the PS4 has it installed. Links lead to the internet only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.archive_links.AddBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "201": {
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error",
+            "description": "Unavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Download a list of links, unpack the archives and install the packages",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "console",
+              "host"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-links/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/archive-links/{id}/cancel {item?}` → the list. Stops one link or archive, or the\nwhole list. What a download had fetched stays for a retry until the list is removed; finished\nfiles stay. An archive whose missing part is cancelled goes on without it. An install the PS4 is\nbusy with is not stopped, only what comes after it, also over a restart.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a list of links, or one entry of it",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-links/{id}/password": {
+      "post": {
+        "description": "`POST /api/archive-links/{id}/password {password, remember?}` → the list. For the `.rar`s of the\nlist that ask for one: they go on with it, and ask again when it is not theirs. With `remember`\nit is saved for other archives too (`/api/archive-passwords`), unless they all refuse it.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Give the password of a list's .rar archives",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-links/{id}/remove": {
+      "post": {
+        "description": "`POST /api/archive-links/{id}/remove {files?}` → `{removed: true, id, folder, files_left}`.\nForgets a list nothing works on (else 409 `list_running`). What an unfinished download of it left\ngoes; its finished files stay in `folder`, or are deleted with `files: true` (409 `in_use` while\nan upload or install still reads one).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "files_left": {},
+                    "folder": {
+                      "type": "string"
+                    },
+                    "id": {},
+                    "removed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Forget a list of links, with or without its files",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/archive-links/{id}/retry": {
+      "post": {
+        "description": "`POST /api/archive-links/{id}/retry {item?}` → the list. What failed or was cancelled runs again:\none link or archive, or all of them. Downloads go on from what arrived; installed packages stay\nas they are, and so do those that were handed to the PS4 without being seen installed.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "contentEncoding": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Run what failed or was stopped in a list of links again",
+        "tags": [
+          "queue"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-passwords": {
+      "delete": {
+        "description": "`DELETE /api/archive-passwords` → the empty list: all of them are removed.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove every saved archive password",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "get": {
+        "description": "`GET /api/archive-passwords` → `{count, max, passwords: [{id, added_at_ms, opened}]}`: how many\narchive passwords are saved, never one of them. `opened` is the last archive it opened, or null.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How many archive passwords are saved, never one of them",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/archive-passwords {password, archive?}` → the list, with `added` (false: it was saved\nalready). A `.rar` upload or list of links that needs a password tries it before asking for one.\nWith `archive`, one which that `.rar` says for certain is not its own is refused (422\n`archive_password_wrong`). 409 `archive_passwords_full` at the limit.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/engine.archive_passwords.AddBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Save an archive password, tried before one is asked for",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/archive-passwords/{id}": {
+      "delete": {
+        "description": "`DELETE /api/archive-passwords/{id}` → the list without it; 404 `not_found` when there is none.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Remove one saved archive password",
+        "tags": [
+          "transfers"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
     "/api/audit": {
       "get": {
         "description": "`GET /api/audit?limit=`",
@@ -11075,7 +11760,7 @@
     },
     "/api/collection/rename": {
       "get": {
-        "description": "`GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,\ncanonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused\n(409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,\n`not_allowed` (renaming is off for its server), `offline`.",
+        "description": "`GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,\ncanonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused\n(409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,\n`not_allowed` (renaming is off for its server), `read_only` (a cloud drive), `offline`.",
         "parameters": [
           {
             "in": "query",
@@ -23213,7 +23898,7 @@
     },
     "/api/ps4/cheats/remove": {
       "post": {
-        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`. A patch goes only when named.",
+        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`; the switches of its other files\nstay as they are. A patch goes only when named. 409 `cheats_on`, and nothing is deleted, while\none of their cheats is on in the running game: switch it off first, or close the game.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -23252,6 +23937,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -40369,7 +41058,7 @@
     },
     "/api/sources": {
       "get": {
-        "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
+        "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret, cloud?:{sign_in, account}}]}`. Never a password.",
         "responses": {
           "200": {
             "content": {
@@ -40403,7 +41092,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/sources {source:{name, protocol, host, port?, share?, user?, start_path?,\nfrom_root?, insecure_tls?}, password?, key_pem?, key_passphrase?}` → the saved source.",
+        "description": "`POST /api/sources {source:{name, protocol, host, port?, share?, user?, start_path?,\nfrom_root?, insecure_tls?}, password?, key_pem?, key_passphrase?, client_secret?}` → the saved\nsource. A cloud drive has no `host`: `user` is the client ID, `share` Baidu's app name.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -40442,7 +41131,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS); its password is stored encrypted",
+        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS, or a cloud drive); its password is stored encrypted",
         "tags": [
           "sources"
         ],
@@ -40454,7 +41143,7 @@
     },
     "/api/sources/browse": {
       "post": {
-        "description": "`POST /api/sources/browse {path: \"remote://<id>/<folder>\", cursor?}` → `{entries:[{name,\nis_dir, size, mtime}], next_cursor}`.",
+        "description": "`POST /api/sources/browse {path: \"remote://<id>/<folder>\", cursor?, refresh?}` → `{entries:[{name,\nis_dir, size, mtime}], next_cursor}`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -40490,6 +41179,42 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/cloud": {
+      "get": {
+        "description": "`GET /api/sources/cloud` → `{services:[{id, name, available, key, sign_in, app_folder}]}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "services": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The cloud drives this version offers, and what each needs",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -41004,6 +41729,242 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-in": {
+      "delete": {
+        "description": "`DELETE /api/sources/{id}/sign-in`: stops the one under way.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a cloud drive's sign-in under way",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "get": {
+        "description": "`GET /api/sources/{id}/sign-in` → `{status:\"none\"}`, the waiting sign-in, `{status:\"done\",\naccount}` or `{status:\"denied\"|\"expired\"|\"failed\", error, reason, hint?}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a cloud drive's sign-in is going",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-in {done_text?, failed_text?}`: starts a cloud drive's sign-in, in\nthe place of one under way → `{status:\"waiting\", kind, url, user_code, qr, paste, expires_in}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start signing in to a cloud drive",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-in/finish": {
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-in/finish {pasted}`: the address the browser stopped at.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Finish a cloud drive's sign-in with the address the browser stopped at",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-out": {
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-out` → the source without its sign-in.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Sign out of a cloud drive; its app's keys stay saved",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -43577,7 +44538,7 @@
       "name": "shared-folders"
     },
     {
-      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
+      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS; cloud drives, read only): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
       "name": "sources"
     },
     {

@@ -78,7 +78,7 @@ jobs:
           set -euo pipefail
           mkdir -p build/host
           clang -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -Wall -Wextra -Werror -Isrc \
-            -o build/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
+            -o build/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c src/notify.c -lpthread
 
       # Budgets (seconds): the four sets take at most ~9 minutes together.
       - name: Hunt

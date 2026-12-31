@@ -165,9 +165,11 @@ fn move_all(st: &AppState, from: &str, to: &str, checked: bool) -> Response {
     done(
         "queue",
         stays,
-        st.queue.has_unfinished(from) || runs,
+        st.queue.has_unfinished(from) || runs || st.archive_links.has_unfinished(from),
         &|| {
             st.queue.move_console(from, to);
+            // What they have left to install goes on that line.
+            st.archive_links.move_console(from, to);
             Ok(())
         },
     );

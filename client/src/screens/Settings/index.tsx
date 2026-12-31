@@ -39,6 +39,8 @@ import { PlayAppInstall } from "../Play/PlayAppInstall";
 import { ConsoleSwitchSetting, LanguagePicker, StartFolder, TextSizePicker, ThemePicker, WakeToggle } from "./AppSections";
 import { Connecting, NoPs4, OnOtherScreens, OwnPs4, Ps4Name, Ps4TailscaleSection, RemovePs4Upload, RestMode } from "./Ps4Sections";
 import { SecureConnection } from "./SecureConnection";
+import { isPhoneApp } from "../../lib/pickedFiles";
+import { ArchivePasswords } from "../../components/ArchivePasswords";
 import { ArtworkCache, FolderSizesSetting, SystemFiles, UploadBehavior } from "./UploadSections";
 import { GroupHeading, Section } from "./SettingsLayout";
 import { settingsConsole, settingsPlace, type SettingsTab } from "./settingsTabs";
@@ -268,6 +270,18 @@ function appGroups(several: boolean): Group[] {
           node: <UploadBehavior />,
         },
         { id: "speed", titleKey: "settings_card_upload_speed", words: ["upload", "speed", "limit"], full: true, node: <SpeedLimit /> },
+        // A phone's own engine opens no .rar.
+        ...(isPhoneApp()
+          ? []
+          : [
+              {
+                id: "archive_passwords",
+                titleKey: "archive_pw_title",
+                words: ["archive", "rar", "password", "unpack", "links"],
+                full: true,
+                node: <ArchivePasswords />,
+              },
+            ]),
       ],
     },
     {

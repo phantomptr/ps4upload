@@ -1,0 +1,11 @@
+# For every Cargo run in this repository (engine/ and client/src-tauri/): Cargo reads this file from
+# the folders above the one it runs in.
+#
+# Windows: Microsoft's C++ runtime goes into our programs. Without this they need VCRUNTIME140.dll
+# (the RAR helper also MSVCP140.dll), which a fresh Windows does not have: up to 14.0.21 the engine
+# did not start there. publish.yml checks the finished files (scripts/release/windows-runtime.mjs).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

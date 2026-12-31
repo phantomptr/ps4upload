@@ -93,6 +93,8 @@ pub enum Code {
     BadPassword,
     BadData,
     BadArchive,
+    /// A file could not be opened: the archive, or its next part.
+    EOpen,
     UnknownFormat,
     ERead,
     EReference,
@@ -113,6 +115,7 @@ impl Code {
             "BadArchive" => Self::BadArchive,
             "UnknownFormat" => Self::UnknownFormat,
             "ERead" => Self::ERead,
+            "EOpen" => Self::EOpen,
             "EReference" => Self::EReference,
             "LargeDict" => Self::LargeDict,
             _ => Self::Other,

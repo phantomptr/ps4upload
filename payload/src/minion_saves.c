@@ -1368,8 +1368,8 @@ static const char *game_path(const char *tid, char out[GAME_PATH_CAP]) {
     return out;
 }
 
-/* What these pages add to the style every page has: low rows, and on a phone less around them and
- * nothing wider than the screen. Plain rules, for the PS4's old browser. */
+/* What these pages add to the style every page has (minion.css): low rows. Plain rules, for the PS4's
+ * old browser. */
 static const char SAVES_STYLE[] =
     "<style>"
     "span.btn{-webkit-box-sizing:border-box;box-sizing:border-box;line-height:30px;vertical-align:middle}"
@@ -1382,13 +1382,6 @@ static const char SAVES_STYLE[] =
     ".sv-list .row{background:none;border-width:0 0 2px 0;border-radius:0;margin:0;padding:2px 0}"
     ".sv-do{white-space:nowrap}"
     "@media (max-width:640px){"
-    ".main{padding:8px 12px 30px 12px}"
-    ".main p,.main .muted{font-size:17px}"
-    ".main .card{padding:10px 12px}"
-    ".main .grow{min-width:0;-webkit-flex:1 1 180px;flex:1 1 180px;padding:0 8px}"
-    ".main .name{font-size:20px}"
-    ".main .icon{width:56px;height:56px}"
-    ".main .btn,.main button{min-width:0;min-height:44px;padding:5px 14px;font-size:18px}"
     ".sv-list .row{font-size:17px}"
     ".sv-list .grow{padding:0;-webkit-flex:1 1 120px;flex:1 1 120px}"
     ".sv-list .btn{margin-top:2px;margin-bottom:2px;padding:5px 10px;font-size:17px}"

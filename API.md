@@ -1126,7 +1126,7 @@ on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
-| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed; nor is one under the folder an extract this engine started on the PS4 still unpacks into (its `.zip-<16 hex>.ava-part` files), nor a `.pkg` that an install this engine follows reads now or that an install waiting in the queue will read. An `.ava-part` written to in the last ten minutes is not listed either: this app may be uploading it from another computer. A partial folder's `mtime` is the last write anywhere in it |
+| `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime","title_id"?}],"total_bytes"`. `title_id` is the game a leftover belongs to, only where that is certain: the package's own header says it, or a content id in the name of the file or folder. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed; nor is one under the folder an extract this engine started on the PS4 still unpacks into (its `.zip-<16 hex>.ava-part` files), nor a `.pkg` that an install this engine follows reads now or that an install waiting in the queue will read. An `.ava-part` written to in the last ten minutes is not listed either: this app may be uploading it from another computer. A partial folder's `mtime` is the last write anywhere in it |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
 | `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload or an extract on the PS4 is still using (or the folder it goes into), an `.ava-part` written to in the last ten minutes, or a `.pkg` an install reads or waits for; `changed` a folder that is not empty any more. `busy`: an upload, an extract or an install still needs it; `later`: the PS4 was still busy with the ones before it (it keeps 32 jobs), ask for it again |
 
@@ -1184,15 +1184,21 @@ Copying from one PS4 to another directly is not in this version.
 
 | Route | Answer |
 |---|---|
-| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret"}]}`: never a password |
-| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?}` | The saved source (as listed); no name or server: 400 `bad_request` |
-| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed) |
-| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too |
+| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret","cloud"?:{"sign_in":"none"\|"ok"\|"again","account"}}]}`: never a password. `cloud` for cloud drives only |
+| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?,"client_secret"?,"host_key"?}` | The saved source (as listed), with the server key the person accepted for it (`host_key`, as a try answered it); no name or server: 400 `bad_request`. A cloud drive has no `host` (see below) |
+| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed). A server cannot become a cloud drive, or a cloud drive a server: 400 |
+| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too, and a cloud drive's sign-in |
+| `GET /api/sources/cloud` | `{"services":[{"id","name","available","key":"none"\|"id"\|"id_and_secret","sign_in":"browser"\|"code"\|"qr"\|"paste","app_folder"}]}`: the cloud drives, and what each needs |
+| `POST /api/sources/{id}/sign-in` `{"done_text"?,"failed_text"?}` | `{"status":"waiting","kind","url","user_code","qr","paste","expires_in"}`: starts a cloud drive's sign-in, in the place of one under way. The person opens `url` (and types `user_code` there); the texts are what the browser's tab says at the end |
+| `GET /api/sources/{id}/sign-in` | The same, `{"status":"none"}`, `{"status":"done","account"}` or `{"status":"denied"\|"expired"\|"failed","reason","error","hint"}` |
+| `POST /api/sources/{id}/sign-in/finish` `{"pasted"}` | The sign-in's status: the address the browser stopped at, for an engine on another computer or in Docker. Not of this sign-in: 400 `cloud_wrong_address`, and it goes on waiting |
+| `DELETE /api/sources/{id}/sign-in` | `{"ok":true}`: stops the one under way |
+| `POST /api/sources/{id}/sign-out` | The source (as listed), without its sign-in; its keys stay |
 | `POST /api/sources/{id}/test` | `{"ok":true}` or `{"ok":false,"error","reason","hint"?,"host_key"?}` |
-| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
+| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, one sign-in at most, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
 | `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
 | `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
-| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page |
+| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?,"refresh"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page. `refresh`: a cloud drive's list kept from before is asked for anew |
 | `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists`; two names in the folder that differ only in capital letters, on a disk that keeps just one of them: 409 `name_clash`, nothing copied; a folder whose list the server sent could not be read in full: 400 `unsupported`, nothing copied |
 | `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
 | `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
@@ -1214,9 +1220,20 @@ and the copy (`local_path`) queued with `POST /api/transfers/archive`. A copy in
 (a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
 earlier run, at engine start when it is more than a day old.
 
+Cloud drives are sources too, with `protocol` `gdrive`, `onedrive` or `baidu` (`dropbox` is known but not
+offered), and only read from: a rename, a save backup or a game folder written there is refused with
+`cloud_read_only`. `user` is the client ID of an app of the person's own at the service,
+`client_secret` its secret (Google, Baidu) and `share` Baidu's app name: only that app's folder can
+be opened. Saved first, then signed in to. Their failures have reasons of their own: `cloud_signed_out`
+and `cloud_not_signed_in`, `cloud_rate_limited` and `cloud_quota` (429; never tried again by itself),
+`cloud_unreachable`, and others that begin with `cloud_`, whose `error` says what to do. Agents (MCP)
+never get a sign-in's page, code or account. Tested with stand-ins only, not with real accounts.
+
 Passwords and SSH keys are stored in the data folder's `sources.json`, each encrypted (AES-256-GCM)
 with a key made for this install (`sources.key`, readable by this user only); the API, the logs and
 the bug report never show one, and a server's error that echoes one has it replaced by `***`.
+A cloud drive's client secret and sign-in are kept the same way in `sources-cloud.json`, a file
+older versions leave alone.
 SFTP host keys and FTPS (and pinned WebDAV) certificates are trusted on first use: an unknown or
 changed one fails with reason `source_host_key` and its `host_key` fingerprint to accept. Other
 failures: `source_auth` (sign-in refused), `source_unreachable` (no answer), `source_refused` (it
@@ -1459,7 +1476,7 @@ that waits, else the first one added that waits.
 
 An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
 "finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
-"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
+"position"?,"tag"?}` (`tag`: a list of links added it). `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
 gets its own `job_id`; `POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
 said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
@@ -1484,6 +1501,63 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`. An upload that is `done` has `code` `changed_while_sent` when some of its files were written to
 while they were being sent; `error` names them, and the PS4 may have a mix of old and new.
+
+## Saved archive passwords
+
+| Route | Answer |
+|---|---|
+| `GET /api/archive-passwords` | `{"count","max","passwords":[{"id","added_at_ms","opened"}]}`: never a password, nor anything of one; `opened` is the last archive it opened, or null |
+| `POST /api/archive-passwords` `{"password","archive"?}` | the list, with `added` (false: it was saved already); 422 `archive_password_wrong` when `archive` (the `.rar` it was typed for) refuses it, 409 `archive_passwords_full` |
+| `DELETE /api/archive-passwords/{id}` | the list without it; 404 `not_found` |
+| `DELETE /api/archive-passwords` | the empty list |
+
+They are tried when a `.rar` needs a password and none was given for it: by uploads of archives (their
+check, the queue and a resume included) and by the lists of links below. `archive_password_required`
+comes only when none of them fits, or when the archive cannot tell a wrong password before it is
+unpacked. A `.rar` is the only kind of archive that opens with a password here. They are kept in
+`archive-passwords.json` in the data folder, encrypted with the key of the saved sources, and are in no
+settings backup.
+
+## Lists of download links
+
+| Route | Answer |
+|---|---|
+| `GET /api/archive-links?console=` | `{"lists":[..]}`; leave `console` out for every PS4 |
+| `POST /api/archive-links` `{"addr","links":[..],"install"?:bool,"password"?,"keep"?:bool,"folder"?}` | 201 with the list; 400 `bad_link` (named by its place) or `bad_request`, 404 `not_found` (`folder`) |
+| `POST /api/archive-links/{id}/cancel` `{"item"?}` | the list: one link or unit is stopped, or all of it |
+| `POST /api/archive-links/{id}/retry` `{"item"?}` | the list: what failed or was cancelled runs again |
+| `POST /api/archive-links/{id}/password` `{"password","remember"?:bool}` | the list: the `.rar`s that ask for one go on with it (`remember`: saved for other archives too, unless they all refuse it) |
+| `POST /api/archive-links/{id}/remove` `{"files"?:bool}` | `{"removed":true,"id","folder","files_left"}`; 409 `list_running` (cancel it first), 409 `in_use` |
+
+The engine works through a list by itself: it downloads the links (to archives, to every part of a
+multi-part `.rar`, or to packages) one after another to the computer it runs on, and with `install`
+unpacks the archives' packages there and installs every package over the PS4's queue, a game before
+its updates and add-ons. A package in parts (`Game_0.pkg`, `Game_1.pkg`) goes in as one. Lists are
+kept in `archive-links.json` in the data folder, with the links and the password encrypted; no
+answer has them. Downloads need no PS4, and an install waits until the PS4's helper answers. After a
+restart a download goes on from what arrived. An install whose end nobody saw is never started again
+by itself.
+
+A list is `{"id","console","added_at_ms","install","keep","folder","has_files","state","active",
+"code"?,"links","units"}`; `state` is `running`, `waiting_console`, `needs_password`, `failed`,
+`cancelled` or `done`, `code` is `no_first_part` or `nothing_to_install`. A link is
+`{"id","name"?,"status","written","total","error"?,"code"?,"deleted"}`. A unit (an archive, or the
+packages that came as links, then without a `name`) is `{"id","name"?,"status","stage":"unpack"|
+"check"|"install","done_bytes","total_bytes","packages":[{"name","title","title_id","kind",
+"version","size","files","status","message"?,"code"?,"ps4_code"?,"warned"}],"error"?,"code"?}`. A package's
+`status` can also be `skipped` (the PS4 has it already) or `unverified` (the PS4 took it, and its
+folder was not seen there); `warned` lists the checks before the install that only warn (`space`,
+`firmware`).
+
+- **Where the files go:** a folder of the list's own, in the data folder or in `folder`. A download
+  or an unpack that does not fit is not begun (`no_room_here`). Once every package of an archive is
+  seen installed, its files are deleted, unless `keep` is set. A list deletes only files it wrote.
+- **Where links lead:** to the internet only, at every redirect: a link to this computer or the home
+  network ends `link_home`. `PS4UPLOAD_ALLOW_LOCAL_LINKS=1` turns that off. These downloads use no proxy.
+- **Other codes of a link:** `link_page` (a web page, not a file), `link_gone`, `link_refused`,
+  `link_failed` (tried three times), `link_not_kept`, `same_name`, `disk`. Of a unit: the archive
+  reasons above, `no_packages`, `not_installed`. Of a package: `already_installed`,
+  `game_not_installed`, `incomplete`, `later_part`, `not_a_package`, `not_verified`, or the queue's.
 
 ## Alerts on the owner's phone
 

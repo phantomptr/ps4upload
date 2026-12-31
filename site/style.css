@@ -1029,34 +1029,13 @@ code {
 }
 
 /* ── Thanks & Support ───────────────────────────────────────────────────── */
-.thanks-hero {
-  position: relative;
-  text-align: center;
-  padding: 48px 24px 40px;
-}
-.thanks-hero h2 { margin-top: 12px; }
-.thanks-hero .section-lead { margin-inline: auto; max-width: 640px; }
-.thanks-heart {
-  display: inline-flex;
-  width: 56px;
-  height: 56px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: #fff;
-  font-size: 26px;
-  background: linear-gradient(135deg, #ff3d6e, #ff9a3c);
-  box-shadow: 0 10px 30px -8px rgb(255 61 110 / 0.7);
-}
-.thanks-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-.thanks-counts span {
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card-2);
-  font-size: 13px;
-  font-weight: 600;
-}
+.thanks-sky h2 { color: inherit; }
+.thanks-sky { --font-display: Unbounded, sans-serif; }
+.thanks-sky p { margin: 10px auto 0; max-width: 640px; color: inherit; opacity: 0.88; }
+.thanks-sky .star-heart { margin-top: 18px; }
+.thanks-sky .btn { color: inherit; border-color: rgb(255 240 223 / 0.35); background: transparent; }
+.thanks-sky .btn:hover { background: rgb(255 240 223 / 0.12); }
+.thanks-sky .star-heart-name { margin: 0; max-width: none; opacity: 1; }
 .thanks-sub { margin: 40px 0 14px; font-size: 18px; }
 .thanks-ways { display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 @media (max-width: 860px) { .thanks-ways { grid-template-columns: 1fr; } }
@@ -1117,15 +1096,6 @@ code {
   user-select: all;
 }
 .coin-warn { color: var(--warn); font-size: 13px; }
-.thanks-wall ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.thanks-wall li {
-  padding: 6px 14px;
-  border: 1px solid rgb(255 61 110 / 0.35);
-  border-radius: 999px;
-  background: rgb(255 61 110 / 0.08);
-  font-size: 14px;
-}
-.thanks-anon { margin-top: 18px; text-align: center; }
 .thanks-note { text-align: center; }
 
 /* ── Play Rooms: the hero's "New" pill, then its own section ──────────────── */
@@ -2233,42 +2203,6 @@ button[data-hero-pause]:not([data-state]) {
   }
 }
 
-/* The sun of the hero is up behind the thanks. */
-.thanks-hero {
-  isolation: isolate;
-  overflow: hidden;
-  padding: 56px 24px 210px;
-  border-radius: var(--radius-big);
-  color: #f3f9ff;
-  background: linear-gradient(to top, #0c1c2c, #0a2f3f 64px, #ffb26b 65px, #0d4672 230px, #06122b 78%);
-}
-.thanks-hero::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  bottom: 65px;
-  width: min(252px, 70%);
-  aspect-ratio: 2 / 1;
-  translate: -50% 0;
-  border-radius: 999px 999px 0 0;
-  background: linear-gradient(#fffbe0, #ffc26b 60%, #ff8a3d);
-  -webkit-mask-image: repeating-linear-gradient(#000 0 15px, transparent 15px 19px);
-  mask-image: repeating-linear-gradient(#000 0 15px, transparent 15px 19px);
-  opacity: 0.9;
-}
-.thanks-hero .section-lead {
-  color: #d3e3f2;
-}
-.thanks-hero .thanks-heart {
-  background: rgb(255 255 255 / 0.14);
-  box-shadow: none;
-}
-.thanks-hero .thanks-counts span {
-  border-color: rgb(255 255 255 / 0.25);
-  background: rgb(6 18 43 / 0.55);
-  color: #fff;
-}
 .together-steps .num {
   background: var(--accent-fill);
 }

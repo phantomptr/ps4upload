@@ -27,6 +27,7 @@ import { hostRoom } from "../lib/room/hostRoom";
 import { chordKey } from "../lib/room/padChords";
 import { backgroundPadsAvailable, dedupeAppPads, gamepadsOf, padsLive } from "../lib/nativePad";
 import { deadzonesFor, profileFor } from "../lib/padProfiles";
+import { isMobile } from "../lib/platform";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { holdAwake } from "../lib/holdAwake";
 import { setGameMode } from "../lib/gameMode";
@@ -36,7 +37,7 @@ import { padMotion, padPsHeld, padTouchState, setPadTouchpad } from "../lib/padT
 import { nativePadStats, padOutputCapable, PadLight, PadRumble } from "../lib/padOutput";
 import { currentMotion } from "../lib/rpMotion";
 import { applyControls } from "../lib/gameControls";
-import { DEFAULT_PICTURE, readPicture, type PictureTools } from "../lib/rpPicture";
+import { DEFAULT_PICTURE, firstPicture, readPicture, type PictureTools } from "../lib/rpPicture";
 import { SwipePlayer } from "../lib/padSwipe";
 import { DEFAULT_BUTTON_MAP, readButtonMap, remapPad, swipesHeld, type ButtonMap } from "../lib/rpButtonMap";
 import { comboToPs } from "../lib/psButton";
@@ -152,7 +153,7 @@ export const DEFAULT_RP_PREFS: RpPrefs = {
   autoQuality: true,
   mic: false,
   replayS: 0,
-  picture: DEFAULT_PICTURE,
+  picture: firstPicture(isMobile()),
   toPhotos: true,
   decoding: "auto",
   bitrateKbps: 0,
@@ -221,7 +222,8 @@ export function loadRpPrefs(): RpPrefs {
   try {
     dropOldPortalPad();
     const raw = safeGetItem(PREFS_KEY);
-    const p = { ...DEFAULT_RP_PREFS, ...(raw ? (JSON.parse(raw) as Partial<RpPrefs>) : readOldRpPrefs()) };
+    const saved = raw ? (JSON.parse(raw) as Partial<RpPrefs>) : readOldRpPrefs();
+    const p = { ...DEFAULT_RP_PREFS, ...saved };
     const bitrateKbps = RP_BITRATES.includes(p.bitrateKbps) ? p.bitrateKbps : 0;
     // A value this version has no use for (hand-edited, a restored backup) falls back: `res` is
     // split into numbers for the session, so a bad one would fail every stream.
@@ -234,7 +236,8 @@ export function loadRpPrefs(): RpPrefs {
       touchSize: one(p.touchSize, ["s", "m", "l"], DEFAULT_RP_PREFS.touchSize),
       decoding: one(p.decoding, ["auto", "software", "mse"], DEFAULT_RP_PREFS.decoding),
       bitrateKbps,
-      picture: readPicture(p.picture),
+      // Saved before there were picture tools: as the PS4 sends it, as then.
+      picture: !saved.picture && (raw || Object.keys(saved).length > 0) ? DEFAULT_PICTURE : readPicture(p.picture),
       buttonMap: readButtonMap(p.buttonMap),
       psCombo: p.psCombo === true,
       padInBackground: p.padInBackground === true,
@@ -308,6 +311,10 @@ interface RpState {
   sessionQuality: SessionQuality | null;
   /** What the last start asked for (kept after it ends): "Restart with the same settings". */
   lastQuality: SessionQuality | null;
+  /** Compare (Settings › Picture tools): left of this part of the picture (0-1) it shows as the PS4
+   *  sent it. Null: not comparing. Never saved, and over with the session. */
+  compare: number | null;
+  setCompare: (at: number | null) => void;
   /** This session's picture on this device: off, nothing is decoded or played here. */
   pictureHere: boolean;
   /** Turn it off or back on for this session (Settings keep what the next one starts with). */
@@ -466,6 +473,11 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
   pipWindow: null,
   sessionQuality: null,
   lastQuality: null,
+  compare: null,
+  setCompare(at) {
+    set({ compare: at });
+    get().stream?.setCompare(at);
+  },
   pictureHere: true,
   setPictureHere(on) {
     const stream = get().stream;
@@ -524,9 +536,13 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
       decoding: prefs.decoding,
       bitrateKbps: (quality?.bitrateKbps ?? prefs.bitrateKbps) || undefined,
       onPictureOff: (why) =>
+        // Nobody chose what a new install starts with: nothing to tell when a device has no time for it.
+        get().prefs.picture.auto ||
         pushNotice(
-          "warn",
-          why === "slow"
+          why === "lighter" ? "info" : "warn",
+          why === "lighter"
+            ? trStatic("rp_picture_off_lighter", "Smart upscaling takes too long on this device, so the picture uses the lighter one (FSR 1).")
+            : why === "slow"
             ? trStatic("rp_picture_off_slow", "Picture tools turned off: this device could not keep up.")
             : why === "linux"
               ? trStatic(
@@ -553,7 +569,7 @@ export const useRemotePlayStore = create<RpState>((set, get) => ({
           noteEnded(t.host);
           padRumble?.stop();
           rpInput.held.clear();
-          set({ stream: null, light: null, keyboard: null, passcode: null, sessionQuality: null });
+          set({ stream: null, compare: null, light: null, keyboard: null, passcode: null, sessionQuality: null });
         }
       },
       onStats: (st) => get().stream === stream && set({ stats: st }),

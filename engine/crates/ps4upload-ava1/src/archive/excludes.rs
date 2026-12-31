@@ -16,6 +16,9 @@
 //!   - Allow-list:           "!*.pkg"          INVERTED: when any `!` pattern is present, a path is
 //!     excluded unless it matches at least one of them (case-insensitively). Lets a caller say
 //!     "only these" with the same grammar; `*.pkg` unpacks only packages from a RAR.
+//!   - Parts of packages:    "!*.pkg.#"        an allow entry for the numbered parts of a package:
+//!     `.pkg.` and digits ([`PKG_PARTS_ALLOW`]). Only this one entry has `#`: anywhere else it is
+//!     the character it is.
 //!   - Chosen entry:         "=Game/base.pkg"  an allow entry (like `!`) naming one path inside an
 //!     archive exactly as its listing gives it (case kept): that file, everything under it when
 //!     it is a folder, and the folders on the way to it.
@@ -38,6 +41,18 @@ pub const DEFAULT_EXCLUDES: &[&str] = &[
     "*.esbak",
     ".git/**",
 ];
+
+/// Keeps the parts of a package that is cut in pieces (`Game.pkg.0`, `Game.pkg.001`).
+pub const PKG_PARTS_ALLOW: &str = "!*.pkg.#";
+
+/// `name` ends in `.pkg.` and digits, in any case.
+fn is_pkg_part(name: &str) -> bool {
+    let Some((lead, number)) = name.rsplit_once('.') else {
+        return false;
+    };
+    let digits = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    digits && lead.len() > 4 && lead.to_ascii_lowercase().ends_with(".pkg")
+}
 
 /// Returns true when `path` matches any of the supplied patterns.
 ///
@@ -70,6 +85,11 @@ pub fn is_excluded(path: &Path, patterns: &[&str]) -> bool {
                 let rel = joined.get_or_insert_with(|| relative_path(path));
                 allowed = chosen_covers(chosen, rel);
             }
+            continue;
+        }
+        if *raw == PKG_PARTS_ALLOW {
+            has_allow = true;
+            allowed = allowed || is_pkg_part(basename);
             continue;
         }
         if let Some(allow) = raw.strip_prefix('!') {
@@ -199,6 +219,28 @@ fn matches_pattern(pat: &str, basename: &str, components: &[&str]) -> bool {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn packages_and_their_numbered_parts_are_kept_and_nothing_else() {
+        let keep: &[&str] = &["!*.pkg", PKG_PARTS_ALLOW];
+        for kept in [
+            "G/Game.pkg",
+            "G/Game.pkg.0",
+            "G/Game.PKG.12",
+            "G/Game_1.pkg",
+        ] {
+            assert!(!is_excluded(&p(kept), keep), "{kept}");
+        }
+        for left in [
+            "G/Game.pkg.txt",
+            "G/Game.pkg.",
+            "G/Game.pkg.1a",
+            "G/.pkg.1",
+            "G/a.rar.1",
+        ] {
+            assert!(is_excluded(&p(left), keep), "{left}");
+        }
+    }
 
     fn p(s: &str) -> PathBuf {
         PathBuf::from(s)

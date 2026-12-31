@@ -39,6 +39,11 @@ export function RunningRow({ entry, compact = false }: { entry: ActivityEntry; c
             )}
           </p>
         </div>
+        {entry.kind === "link_list" && !compact && (
+          <Link to="/send#links" className="text-xs font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
+            {tr("linklist_open")}
+          </Link>
+        )}
         {canStop ? (
           <Button
             variant="ghost"
@@ -57,6 +62,20 @@ export function RunningRow({ entry, compact = false }: { entry: ActivityEntry; c
       </div>
       <ProgressBar label={entry.label || what} value={total > 0 ? percent(done, total) : null} />
     </div>
+  );
+}
+
+/** Tasks › Now: the lists of download links that run, beside the uploads. */
+export function RunningLinkLists({ entries }: { entries: readonly ActivityEntry[] }) {
+  if (entries.length === 0) return null;
+  return (
+    <ul className="flex flex-col gap-3" data-testid="running-link-lists">
+      {entries.map((e) => (
+        <li key={e.id} className="surface-panel p-4">
+          <RunningRow entry={e} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

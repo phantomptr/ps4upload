@@ -92,6 +92,11 @@ export const REUSED = [
   "cleanup_delete_failed_name",
   "cleanup_activity_label",
   "delete",
+  // One cheat file of a game: the app's question and its words.
+  "remove",
+  "cheats_file_remove_title",
+  "cheats_file_remove_body",
+  "cheats_err_file_on",
   // A failed install's line, taken off the list.
   "dismiss",
 ];

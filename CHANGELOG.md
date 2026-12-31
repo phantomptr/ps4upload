@@ -6,6 +6,75 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
+  VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app. If you have this problem,
+  **Install and restart** in Settings brings you the new version: press OK on Windows' message, then **Update anyway**.
+- **A sharper picture in Play, up to 4K.** **Play › Settings › Picture** starts with two choices now. **Sharpest**
+  brings the picture up to your screen's own size with a small neural network on your graphics card; **As it comes**
+  leaves it alone. PS4Upload times your graphics card first, takes the best way it has time for, and drops a late
+  picture instead of showing it late. New installs on a computer start with Sharpest where the card is quick enough;
+  what you had set stays, under **Set it up yourself**. Not tested on a PS4 yet.
+- **Compare what the picture tools do.** Turn on **Compare** in **Play › Settings › Picture** while you play: left of
+  the line is what the PS4 sent, right of it is your picture. Move the line where you like. Not tested on a PS4 yet.
+- **Smooth dark backgrounds.** A new switch in the picture tools takes the visible steps out of a night sky or fog.
+  Text and film grain stay; very faint texture can go with it, so it is off until you turn it on. Not tested on a PS4
+  yet.
+- **Play's stats show what arrives beside what the PS4 aims for,** and, with upscaling on, the size the picture is
+  drawn at and how long your graphics card takes for it. Not tested on a PS4 yet.
+- **Add your NAS, computer or phone without knowing its protocol.** Under **Shared Folders › Add a place**, pick what
+  you have and type its address: PS4Upload finds out how to connect, or says what to turn on there. A wrong password
+  is tried only once, so your NAS doesn't lock you out. Not tested with real devices yet.
+- **Paste a list of download links.** Upload & Install takes links to archives, to all parts of a split one, or to
+  packages. PS4Upload downloads them, unpacks them and installs everything, also after a restart. Not tested on a
+  PS4 yet.
+- **A new Thank you page.** Everyone who supports PhantomPtr's projects is a star, and together they make a heart.
+  Their names light up in it one after the other, and all of them are listed below: point at a name to find its
+  star. The same people are thanked on the website and in the README, because a gift supports every project.
+- **Save archive passwords.** PS4Upload tries them first when a .rar needs one, for uploads and for lists of
+  download links, and asks only when none fits. Add and remove them in Settings › Uploads. Not tested on a PS4 yet.
+- **Google Drive, OneDrive and Baidu Netdisk as sources.** Add your drive under **Shared Folders**, sign in on the
+  service's own page, and install or upload from it as from a NAS. PS4Upload only reads there. You need a free key
+  of your own from the service; the FAQ says how to get one. Tested with stand-ins only, not with real accounts yet.
+- **A game's page says where the game is stored:** the drive and full path of the game, its update and its add-ons,
+  to copy or to open in Files. When the app can't find the place, it says so. Not tested on a PS4 yet.
+- **Clean Up for one game.** A game's page can look for that game's leftover package files, unfinished uploads and
+  empty folders, and delete the ones you pick. Clean Up can also list everything by game, and the question before
+  deleting now names every file. Not tested on a PS4 yet.
+- **Back up asks when the game is open.** It may be saving at that moment, so closing it first is safer. "Back up
+  all" does the other games first and then asks. Not tested on a PS4 yet.
+- **A web page that did not arrive says that.** When the network changed while the page was loading, it said your
+  browser is too old. Now it loads itself once more, and otherwise says what to check.
+- **"This computer blocked the connection to the PS4."** When a VPN or a firewall on your computer is the reason, the
+  app says so, instead of telling you to look at the PS4.
+- **Rooms and codes for friends wait for a network.** One started while the computer was offline gave up for good;
+  now it goes on by itself once there is a network.
+- **A .rar with a part missing says which part**, now also for sets named `.r00`, `.r01` and so on. A complete set
+  that is damaged is no longer blamed on a part that never existed.
+- **Quieter around rest mode.** The helper keeps its log lines, and when it last saw which device, in memory while the
+  PS4 falls asleep and for half a minute after it wakes, instead of writing to the drive then. A precaution: a report
+  about our PS5 app links such writes to a console that sometimes didn't wake up. Not tested on a PS4 yet.
+- **Updates on Windows wait for the app to close.** The setup now gives the app time to end before it goes on, also
+  when an older version starts it. A precaution: our PS5 app's update sometimes failed there, PS4Upload's did not.
+- **Remote Play on Windows names the firewall.** When the PS4 doesn't answer, the app now also says to choose Allow
+  if Windows asks whether PS4Upload may use the network.
+- **Long answers from the engine are no longer cut off now and then**, which could make a list fail to load.
+- **A second way past "port 9021 stays closed" (#227).** On one PS4 with 14.02 the ELF loader crashes while the PS4
+  loads a library the loader never uses. The app's second try now sends a loader without that step. Not tested on a
+  PS4 yet.
+- **The picture can follow a 120 Hz screen in the Mac and Linux apps.** They drew at most 60 times a second, also on a
+  faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
+  screen yet.
+- **Rooms: somebody you block on this computer is listed once,** not twice.
+- **An answer without its list no longer takes the window down.** Share, Go live, Tailscale and alerts now show an
+  empty list or an error when an older engine, or something in between, answers with something else.
+- **Remove one cheat file and keep the others.** Cheats now stand under the file they came from, each file with its own
+  **Remove**. The switches of your other files stay as they are. If cheats of that file are on in the running game,
+  switch them off first. Minion has a Remove for each cheat file too; on the PS4 itself, close the game first. Send the
+  helper again after updating. Not tested on a PS4 yet.
+- **Minion's pages fit a phone.** On Cheats and other pages, names and buttons ran past the edge of a small screen.
+
+## 14.0.21
+
 - **The helper as one file, `ps4upload-helper.bin`.** It starts the ELF loader and the helper by itself: from a
   jailbreak page, any payload sender, or a USB stick. Get it in **Payloads > Send** or from the release. Not tested
   on a PS4 yet.

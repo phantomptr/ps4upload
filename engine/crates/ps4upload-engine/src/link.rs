@@ -51,6 +51,67 @@ pub struct Probe {
     pub ranges: bool,
     /// When the file was last changed (Unix seconds; 0: the server does not say).
     pub modified: u64,
+    /// The file's name as the server gives it (`Content-Disposition`), or "".
+    pub said_name: String,
+    /// The last part of the address that answered, after every redirect.
+    pub answered_name: String,
+    /// The answer is a web page (a download site's own page, a sign-in), not a file.
+    pub page: bool,
+}
+
+/// What an answer says of the file itself: [`Probe::said_name`], [`Probe::answered_name`] and
+/// [`Probe::page`].
+fn about_file(r: &ureq::http::Response<ureq::Body>) -> (String, String, bool) {
+    use ureq::ResponseExt;
+    let header = |name: &str| r.headers().get(name).map(|v| v.as_bytes().to_vec());
+    let said = header("content-disposition")
+        .map(|v| disposition_name(&String::from_utf8_lossy(&v)))
+        .unwrap_or_default();
+    let page = header("content-type").is_some_and(|v| {
+        let kind = String::from_utf8_lossy(&v).trim().to_ascii_lowercase();
+        kind.starts_with("text/html") || kind.starts_with("application/xhtml")
+    });
+    (said, file_name(r.get_uri().path()), page)
+}
+
+/// The file name in a `Content-Disposition`: `filename*=UTF-8''...` before `filename=`; "" when
+/// there is none.
+fn disposition_name(value: &str) -> String {
+    // Cut at `;`, but not inside quotes.
+    let mut parts = vec![String::new()];
+    let (mut quoted, mut escaped) = (false, false);
+    for c in value.chars() {
+        if c == ';' && !quoted {
+            parts.push(String::new());
+            continue;
+        }
+        if c == '"' && !escaped {
+            quoted = !quoted;
+        }
+        escaped = c == '\\' && !escaped;
+        if let Some(last) = parts.last_mut() {
+            last.push(c);
+        }
+    }
+    let field = |want: &str| {
+        parts.iter().find_map(|p| {
+            let (name, v) = p.split_once('=')?;
+            name.trim()
+                .eq_ignore_ascii_case(want)
+                .then(|| v.trim().trim_matches('"').to_string())
+        })
+    };
+    let coded = field("filename*").and_then(|v| {
+        let (charset, rest) = v.split_once('\'')?;
+        let name = rest.split_once('\'')?.1;
+        charset
+            .eq_ignore_ascii_case("utf-8")
+            .then(|| unescaped(name))
+    });
+    coded
+        .filter(|n| !n.is_empty())
+        .or_else(|| field("filename"))
+        .unwrap_or_default()
 }
 
 fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
@@ -115,7 +176,92 @@ fn link_target_refused(addr: std::net::SocketAddr) -> bool {
     }
 }
 
+/// The addresses a link of a list does not lead to: this computer and everything only its own
+/// network can reach. A list goes on by itself for hours, with nobody there to see where a link
+/// leads, so it is held to the internet whoever added it.
+fn at_home(addr: std::net::SocketAddr) -> bool {
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+    let ip = addr.ip().to_canonical();
+    if link_target_refused(addr) || !crate::sources::webdav_fs::public_host(&ip.to_string()) {
+        return true;
+    }
+    match ip {
+        // "This network" (0.0.0.0/8). 198.18.0.0/15 stays allowed: some VPN apps answer every name
+        // with one of those and take the connection from there.
+        IpAddr::V4(ip) => ip.octets()[0] == 0,
+        IpAddr::V6(ip) => {
+            let s = ip.segments();
+            // An IPv4 address inside an IPv6 one (NAT64, 6to4, the old compatible form).
+            let within = |a: u16, b: u16| {
+                let ([a, b], [c, d]) = (a.to_be_bytes(), b.to_be_bytes());
+                at_home(SocketAddr::new(Ipv4Addr::new(a, b, c, d).into(), 80))
+            };
+            (s[0] & 0xffc0) == 0xfec0
+                || (s[..2] == [0x64, 0xff9b] && within(s[6], s[7]))
+                || (s[0] == 0x2002 && within(s[1], s[2]))
+                || (s[..6] == [0; 6] && within(s[6], s[7]))
+                || is_neighbour(ip)
+        }
+    }
+}
+
+/// Whether `ip` is in the network this computer's own address towards it is in (its first 64
+/// bits): devices at home have public-looking IPv6 addresses. Nothing is sent to find out.
+fn is_neighbour(ip: std::net::Ipv6Addr) -> bool {
+    let ours = std::net::UdpSocket::bind("[::]:0")
+        .and_then(|s| s.connect((ip, 80)).and_then(|()| s.local_addr()));
+    match ours.map(|a| a.ip()) {
+        Ok(std::net::IpAddr::V6(ours)) => ours.segments()[..4] == ip.segments()[..4],
+        _ => false,
+    }
+}
+
 type Refused = fn(std::net::SocketAddr) -> bool;
+
+/// Where links may lead.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Rule {
+    refused: Option<Refused>,
+    /// Said when a link leads to a refused address.
+    why: &'static str,
+    /// Never through a proxy: it looks names up itself, out of sight of `refused`.
+    direct: bool,
+}
+
+impl Rule {
+    /// Whether `e` is this rule's refusal: trying again does not help.
+    pub(crate) fn refuses(&self, e: &RemoteError) -> bool {
+        self.refused.is_some() && e.to_string().contains(self.why)
+    }
+}
+
+/// Every link opens.
+const ANYWHERE: Rule = Rule {
+    refused: None,
+    why: "",
+    direct: false,
+};
+
+/// What the links of a list are held to: the internet only, at every hop of a redirect.
+/// PS4UPLOAD_ALLOW_LOCAL_LINKS=1 turns it off, as it does for single links.
+pub(crate) fn list_rule() -> Rule {
+    let local = std::env::var("PS4UPLOAD_ALLOW_LOCAL_LINKS").unwrap_or_default();
+    if local.trim() == "1" {
+        return ANYWHERE;
+    }
+    Rule {
+        refused: Some(at_home),
+        why: "this link leads to a device in your own network, and a list opens only links to \
+              the internet",
+        direct: true,
+    }
+}
+
+/// For tests, whose servers are on this computer.
+#[cfg(test)]
+pub(crate) fn any_rule() -> Rule {
+    ANYWHERE
+}
 
 /// Name resolution that drops refused addresses: at this level it covers every hop of a redirect,
 /// and a name that leads elsewhere the second time, which a look at the link up front cannot.
@@ -123,7 +269,7 @@ type Refused = fn(std::net::SocketAddr) -> bool;
 #[derive(Debug)]
 struct GuardedResolver {
     inner: ureq::unversioned::resolver::DefaultResolver,
-    refused: Option<Refused>,
+    rule: Rule,
 }
 
 impl ureq::unversioned::resolver::Resolver for GuardedResolver {
@@ -134,7 +280,7 @@ impl ureq::unversioned::resolver::Resolver for GuardedResolver {
         timeout: ureq::unversioned::transport::NextTimeout,
     ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
         let found = self.inner.resolve(uri, config, timeout)?;
-        let Some(refused) = self.refused else {
+        let Some(refused) = self.rule.refused else {
             return Ok(found);
         };
         let mut kept = self.empty();
@@ -144,8 +290,7 @@ impl ureq::unversioned::resolver::Resolver for GuardedResolver {
         if kept.is_empty() {
             return Err(ureq::Error::Io(std::io::Error::new(
                 std::io::ErrorKind::PermissionDenied,
-                "other devices may use this app, so it opens no link to its own computer. Use \
-                 the server's address on your network, or set PS4UPLOAD_ALLOW_LOCAL_LINKS=1",
+                self.rule.why,
             )));
         }
         Ok(kept)
@@ -153,28 +298,44 @@ impl ureq::unversioned::resolver::Resolver for GuardedResolver {
 }
 
 /// Reads links over up to `connections` at once, kept open between reads.
-fn agent(connections: usize, refused: Option<Refused>) -> ureq::Agent {
-    let config = ureq::Agent::config_builder()
+fn agent(connections: usize, rule: Rule) -> ureq::Agent {
+    let mut config = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_recv_response(Some(Duration::from_secs(30)))
         .timeout_per_read(Some(Duration::from_secs(60)))
         .max_idle_connections(connections.max(10))
         .max_idle_connections_per_host(connections)
-        .http_status_as_error(false)
-        .build();
+        .http_status_as_error(false);
+    if rule.direct {
+        config = config.proxy(None);
+    }
     ureq::Agent::with_parts(
-        config,
+        config.build(),
         ureq::unversioned::transport::DefaultConnector::default(),
         GuardedResolver {
             inner: Default::default(),
-            refused,
+            rule,
         },
     )
 }
 
 /// What links are held to now ([`links_are_guarded`]).
-fn refused_now() -> Option<Refused> {
-    links_are_guarded().then_some(link_target_refused as Refused)
+fn rule_now() -> Rule {
+    if links_are_guarded() {
+        guard(link_target_refused)
+    } else {
+        ANYWHERE
+    }
+}
+
+/// Links kept away from what `refused` names.
+fn guard(refused: Refused) -> Rule {
+    Rule {
+        refused: Some(refused),
+        why: "other devices may use this app, so it opens no link to its own computer. Use the \
+              server's address on your network, or set PS4UPLOAD_ALLOW_LOCAL_LINKS=1",
+        direct: false,
+    }
 }
 
 /// A link as an error or the log may show it: its server, and its file's name when its last part
@@ -221,8 +382,13 @@ fn io(url: &str, e: &ureq::Error) -> RemoteError {
 
 /// The link's size and whether it takes ranges.
 pub fn probe(url: &str) -> Result<Probe, RemoteError> {
+    probe_as(url, rule_now())
+}
+
+/// [`probe`], held to `rule`.
+pub(crate) fn probe_as(url: &str, rule: Rule) -> Result<Probe, RemoteError> {
     let started = std::time::Instant::now();
-    let found = look(&agent(3, refused_now()), url);
+    let found = look(&agent(3, rule), url);
     let took = started.elapsed().as_millis();
     match &found {
         Ok((p, from)) => ps4upload_core::clog!(
@@ -272,11 +438,15 @@ fn look(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteErr
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             if let Some(size) = len.filter(|n| *n > 0) {
+                let (said_name, answered_name, page) = about_file(&r);
                 let said = (
                     Probe {
                         size,
                         ranges,
                         modified: last_modified(r.headers()),
+                        said_name,
+                        answered_name,
+                        page,
                     },
                     answered_by(&r),
                 );
@@ -310,6 +480,10 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
             "{link}: HTTP {s}, the server does not give this file"
         )));
     }
+    let (said_name, answered_name, page) = about_file(&r);
+    if s != 206 && page {
+        return Err(RemoteError::Io(format!("{link}: {WEB_PAGE}")));
+    }
     if s != 206 {
         return Err(RemoteError::Io(format!(
             "{link}: HTTP {s}; the server does not say the file's size or answer byte ranges"
@@ -327,9 +501,31 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
             size: total,
             ranges: true,
             modified: last_modified(r.headers()),
+            said_name,
+            answered_name,
+            page,
         },
         answered_by(&r),
     ))
+}
+
+/// What a link that opens a page instead of a file is refused with.
+pub(crate) const WEB_PAGE: &str =
+    "this link opens a web page, not a file: copy the address of the download itself";
+
+/// The whole file at `url` from its start, for a server that sends it only whole.
+pub(crate) fn open_whole(url: &str, rule: Rule) -> Result<impl std::io::Read, RemoteError> {
+    let r = agent(1, rule)
+        .get(url)
+        .header("User-Agent", "ps4upload")
+        .call()
+        .map_err(|e| io(url, &e))?;
+    let s = r.status().as_u16();
+    if s != 200 {
+        return Err(RemoteError::Io(format!("{}: HTTP {s}", shown(url))));
+    }
+    // The reader's own limit is for answers kept in memory.
+    Ok(r.into_body().into_with_config().limit(u64::MAX).reader())
 }
 
 /// A file at a link, read by byte range over several connections at once.
@@ -556,10 +752,30 @@ impl Fetch {
         tune: Tune,
         cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     ) -> Arc<Self> {
+        Self::held_to(rule_now(), url, size, tune, cancel)
+    }
+
+    /// The link of a list, read to its end by whoever asks for it in order.
+    pub(crate) fn for_a_list(
+        rule: Rule,
+        url: &str,
+        size: u64,
+        cancel: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Arc<Self> {
+        Self::held_to(rule, url, size, Tune::from_env(), Some(cancel))
+    }
+
+    fn held_to(
+        rule: Rule,
+        url: &str,
+        size: u64,
+        tune: Tune,
+        cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+    ) -> Arc<Self> {
         Arc::new(Fetch {
             url: url.to_string(),
             size,
-            agent: agent(tune.connections, refused_now()),
+            agent: agent(tune.connections, rule),
             tune,
             state: std::sync::Mutex::default(),
             done: std::sync::Condvar::new(),
@@ -1042,15 +1258,19 @@ fn refusal(e: &RemoteError) -> &'static str {
 /// A link's file name: the last part of its path, without the query.
 pub fn file_name(url: &str) -> String {
     let path = url.split(['?', '#']).next().unwrap_or(url);
-    let last = path.trim_end_matches('/').rsplit('/').next().unwrap_or("");
+    unescaped(path.trim_end_matches('/').rsplit('/').next().unwrap_or(""))
+}
+
+/// `text` with its percent-escapes undone.
+fn unescaped(text: &str) -> String {
     let mut out = Vec::new();
-    let b = last.as_bytes();
+    let b = text.as_bytes();
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
             // `get`: a `%` in front of a letter of two or more bytes has no boundary two bytes
             // on, and slicing there panicked.
-            if let Some(v) = last
+            if let Some(v) = text
                 .get(i + 1..i + 3)
                 .and_then(|h| u8::from_str_radix(h, 16).ok())
             {
@@ -1605,6 +1825,9 @@ mod tests {
                 size: 500_000,
                 ranges: false,
                 modified: 0,
+                said_name: String::new(),
+                answered_name: p.answered_name.clone(),
+                page: false,
             }
         );
         let f = Fetch::new(&o.url, body.len() as u64, small(), None);
@@ -1855,7 +2078,7 @@ mod tests {
                 drop(c);
             }
         });
-        let e = look(&agent(1, Some(link_target_refused)), &there).unwrap_err();
+        let e = look(&agent(1, guard(link_target_refused)), &there).unwrap_err();
         assert!(e.to_string().contains("its own computer"), "{e}");
         // Sent on: the server itself may be asked (here it stands in for one elsewhere).
         let only_second: Refused = |a| a.ip().to_string() == "127.0.0.2";
@@ -1864,12 +2087,75 @@ mod tests {
         )
         .leak();
         let url = format!("http://{}/x.pkg", scripted(reply));
-        let e = look(&agent(1, Some(only_second)), &url).unwrap_err();
+        let e = look(&agent(1, guard(only_second)), &url).unwrap_err();
         assert!(e.to_string().contains("its own computer"), "{e}");
+        // A list's link the same, and it says so of the home network.
+        let e = probe_as(&there, list_rule()).unwrap_err().to_string();
+        assert!(e.contains("your own network"), "{e}");
         assert_eq!(hits.load(Ordering::SeqCst), 0);
         // Not guarded, it gets there.
-        assert!(look(&agent(1, None), &there).is_err());
+        assert!(look(&agent(1, ANYWHERE), &there).is_err());
         assert!(hits.load(Ordering::SeqCst) > 0);
+    }
+
+    #[test]
+    fn the_links_of_a_list_lead_only_to_the_internet() {
+        let home = |ip: &str| at_home((ip.parse::<std::net::IpAddr>().unwrap(), 80).into());
+        for ip in [
+            "127.0.0.1",
+            "0.0.0.0",
+            "0.1.2.3",
+            "10.0.0.2",
+            "172.16.0.1",
+            "192.168.1.20",
+            "100.64.0.7",
+            "169.254.169.254",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::1",
+            "::",
+            "fe80::1",
+            "fec0::1",
+            "fd00::2",
+            "ff02::1",
+            "::ffff:192.168.1.20",
+            "::192.168.1.20",
+            "64:ff9b::c0a8:114",
+            "2002:c0a8:114::1",
+        ] {
+            assert!(home(ip), "{ip}");
+        }
+        for ip in [
+            "93.184.216.34",
+            "100.128.0.1",
+            "172.32.0.1",
+            "198.18.0.9",
+            "2606:2800:220:1::1",
+            "64:ff9b::5db8:d822",
+        ] {
+            assert!(!home(ip), "{ip}");
+        }
+    }
+
+    #[test]
+    fn a_files_name_is_read_from_the_answer() {
+        for (said, name) in [
+            (
+                "attachment; filename=\"My Game.part1.rar\"",
+                "My Game.part1.rar",
+            ),
+            ("attachment; filename=a.zip; size=1", "a.zip"),
+            (
+                "attachment; filename=\"x.rar\"; filename*=UTF-8''%E6%B8%B8%E6%88%8F.rar",
+                "游戏.rar",
+            ),
+            ("attachment; filename=\"a;b.zip\"", "a;b.zip"),
+            ("attachment", ""),
+            ("", ""),
+            ("attachment; filename*=latin1''a; filename=b.7z", "b.7z"),
+        ] {
+            assert_eq!(disposition_name(said), name, "{said}");
+        }
     }
 
     #[test]

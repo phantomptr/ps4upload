@@ -2,7 +2,7 @@
 # tags that commit vX.Y.Z and pushes ONLY the tag, then dispatches publish.yml at it.
 #
 #   gh workflow run release-tag.yml --ref main -f version=0.0.1
-#   gh workflow run release-tag.yml --ref main -f version=0.0.2 -f prerelease=false   # latest at once
+#   gh workflow run release-tag.yml --ref main -f version=0.0.2 -f draft=false   # latest at once, unchecked
 #
 # The bump commit (VERSION, the files scripts/update-version.js syncs, and CHANGELOG.md's
 # "## Unreleased" renamed to "## X.Y.Z") is reachable from the tag only; it is never pushed to
@@ -23,8 +23,8 @@ on:
         description: "Version to release, X.Y.Z (e.g. 0.0.1). CHANGELOG.md needs its text under '## Unreleased' (or '## X.Y.Z')."
         required: true
         type: string
-      prerelease:
-        description: "Publish as a pre-release, promoted by hand after a PS4 test. Off: the latest release at once."
+      draft:
+        description: "Collect the files in a draft that nobody else sees, checked before it goes out (verify-release.sh --publish). Off: the latest release at once."
         type: boolean
         default: true
       force:
@@ -207,13 +207,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
-          gh workflow run publish.yml --ref "$TAG" -f tag="$TAG" -f prerelease="$PRERELEASE"
-          if [ "$PRERELEASE" = true ]; then
+          gh workflow run publish.yml --ref "$TAG" -f tag="$TAG" -f draft="$DRAFT"
+          if [ "$DRAFT" = true ]; then
             gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG"
           else
             gh workflow run docker-engine.yml --ref "$TAG" -f tag="$TAG" -f promote=true
           fi
-          echo "- publish and docker-engine dispatched (pre-release: $PRERELEASE)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- publish and docker-engine dispatched (draft: $DRAFT)" >> "$GITHUB_STEP_SUMMARY"

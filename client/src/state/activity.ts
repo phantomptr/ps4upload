@@ -53,7 +53,7 @@ interface ActivityState {
   stoppable: Record<string, true>;
   start: (kind: ActivityKind, label: string, extras?: Extras) => string;
   /** Progress of a running entry (kept in memory; written with the next start or end). */
-  update: (id: string, patch: Partial<Pick<ActivityEntry, "bytes" | "totalBytes" | "detail">>) => void;
+  update: (id: string, patch: Partial<Pick<ActivityEntry, "label" | "bytes" | "totalBytes" | "detail">>) => void;
   finish: (id: string, outcome: Exclude<ActivityOutcome, "running">, extras?: EndExtras) => void;
   /** Takes an entry off the list, without an end of its own. */
   drop: (id: string) => void;

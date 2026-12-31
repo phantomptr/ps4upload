@@ -7,6 +7,7 @@ vi.mock("../lib/safeStorage", () => ({
   safeRemoveItem: (k: string) => void saved.delete(k),
 }));
 
+import { DEFAULT_PICTURE } from "../lib/rpPicture";
 import { readOldRpPrefs } from "./rpOldPrefs";
 import { loadRpPrefs } from "./remotePlay";
 
@@ -48,5 +49,20 @@ describe("Play's settings from 0.0.12 and older", () => {
     saved.set("ps4upload.rp.quality.v1", "1080_60");
     saved.set("ps4upload.rp_prefs.v1", JSON.stringify({ fps: 30 }));
     expect(loadRpPrefs()).toMatchObject({ res: "1280x720", fps: 30 });
+  });
+
+  it("keep the picture as it came for someone who had set anything, and a new install starts with Sharpest", () => {
+    expect(loadRpPrefs().picture).toMatchObject({ enhance: "smart", auto: true });
+    saved.set("ps4upload.rp.keepAlive.v1", "300");
+    expect(loadRpPrefs().picture).toEqual(DEFAULT_PICTURE);
+    saved.clear();
+    // Saved by this version's settings, before there were picture tools or with them left off.
+    saved.set("ps4upload.rp_prefs.v1", JSON.stringify({ fps: 30 }));
+    expect(loadRpPrefs().picture).toEqual(DEFAULT_PICTURE);
+    const { deband: _d, auto: _a, ...before } = DEFAULT_PICTURE;
+    saved.set("ps4upload.rp_prefs.v1", JSON.stringify({ picture: before }));
+    expect(loadRpPrefs().picture).toEqual(DEFAULT_PICTURE);
+    saved.set("ps4upload.rp_prefs.v1", JSON.stringify({ picture: { ...before, enhance: "fsr", sharpen: 40, contrast: 5 } }));
+    expect(loadRpPrefs().picture).toEqual({ ...DEFAULT_PICTURE, enhance: "fsr", sharpen: 40, contrast: 5 });
   });
 });

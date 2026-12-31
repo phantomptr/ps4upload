@@ -621,6 +621,8 @@ static int just_removed(const uint8_t key[32]) {
     return i >= 0 && M.removed_at[i] && mono_ms() - M.removed_at[i] < JUST_REMOVED_MS;
 }
 
+static int g_unsaved; /* under g_mu: the list has changed since it was written (save_seen) */
+
 /* Under g_mu. 0, or -1 when the list is not on the drive: after a restart it is the old one. */
 static int save_devices(void) {
     size_t cap = (size_t)MESH_MAX_DEVICES * 512u;
@@ -628,6 +630,7 @@ static int save_devices(void) {
     buf_t b;
     int i, rc = -1;
     if (!M.persist) return -1;
+    g_unsaved = 0;
     p = malloc(cap);
     if (!p) return -1;
     b.p = p;
@@ -660,6 +663,24 @@ static int save_devices(void) {
     if (!b.err) (void)write_atomic(path, b.p, b.len);
     free(p);
     return rc;
+}
+
+/* Around rest mode (rest_quiet.h) what only says who was seen again waits. A device that is new and
+ * what a person changed are written at once, with everything that waited. */
+static int g_hold_saves; /* __atomic */
+
+/* Under g_mu. */
+static void save_seen(void) {
+    g_unsaved = __atomic_load_n(&g_hold_saves, __ATOMIC_ACQUIRE);
+    if (!g_unsaved) (void)save_devices();
+}
+
+void mesh_hold_saves(int on) {
+    __atomic_store_n(&g_hold_saves, on, __ATOMIC_RELEASE);
+    if (on) return;
+    pthread_mutex_lock(&g_mu);
+    if (g_unsaved) save_seen();
+    pthread_mutex_unlock(&g_mu);
 }
 
 /* One of the words a device's `via` may hold, or "". */
@@ -934,6 +955,7 @@ static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailn
     char asked[NAME_MAX_];
     int evicted = 0, verdict, must_ask, tell = 0;
     const char *via = tailnet ? "tailscale" : "network";
+    int must_save = 0;
     void (*tell_fn)(const char *) = NULL;
     device_t *d;
     ask_t *a;
@@ -980,6 +1002,7 @@ static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailn
     /* Listed now; "joined" is told once the device says who it is (hello). A list full of blocked
      * devices has no room: the pairing rules decide. */
     if (verdict == 1 && !d) {
+        must_save = 1;
         if ((d = new_dev(key, ev, &evicted)) != NULL) {
             d->first = now_ms();
             clean_field(d->name, sizeof d->name, name);
@@ -990,9 +1013,11 @@ static int admit(const uint8_t key[32], const char *name, uint32_t ip, int tailn
     if (verdict == 1) {
         d->last = now_ms();
         d->ip = ip;
+        if (strcmp(d->via, via) != 0) must_save = 1;
         snprintf(d->via, sizeof d->via, "%s", via);
         let_in(key);
-        (void)save_devices();
+        if (must_save) (void)save_devices();
+        else save_seen();
     }
     tell_fn = M.h.asked;
     pthread_mutex_unlock(&g_mu);
@@ -1064,7 +1089,8 @@ static int do_hello(const uint8_t caller[32], const char *body, size_t n, char *
         o->used = 0;
     }
     let_in(caller); /* by a code, or it sent the helper */
-    (void)save_devices();
+    if (isnew) (void)save_devices();
+    else save_seen();
     M.rev++;
     to_hex(caller, hex);
     puts_(&b, "{\"ok\":true,\"you\":");
@@ -1095,7 +1121,7 @@ static int prune_locked(uint64_t t, const mesh_online_t *on, int non, uint8_t ou
         d->used = 0;
     }
     if (n) {
-        (void)save_devices();
+        save_seen();
         M.rev++;
     }
     return n;

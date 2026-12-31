@@ -65,7 +65,7 @@ export function StatusBar() {
       )}
       <KeepAwakeNote />
       <Link
-        to="/tasks"
+        to={running.length > 0 && running.every((e) => e.kind === "link_list") ? "/send#links" : "/tasks"}
         className="ms-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)]"
         data-testid="status-running"
       >

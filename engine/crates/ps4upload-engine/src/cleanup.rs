@@ -16,6 +16,10 @@
 //! * `empty_folder`: a folder with nothing in it. `/data/pkg` and GoldHEN's folders stay, even
 //!   empty: they are where things are put.
 //!
+//! Each one says which game it belongs to (`title_id`) where that is certain: a package by its own
+//! header, anything else by a content id in its name. A game's page shows its own by it. The rest
+//! say nothing: a guess could have the wrong game's files deleted.
+//!
 //! Never offered and never deleted ([`path_policy::cleanup_may_delete`], the helper's own rules
 //! and more): anything outside `/data`, the helper's own folder (`/data/ps4upload`), and so
 //! never `/system*`, installed games (`/user/app`, `/user/patch`, `/user/addcont`) or save data.
@@ -69,6 +73,9 @@ pub struct Item {
     pub kind: Kind,
     pub size: u64,
     pub mtime: u64,
+    /// The game it belongs to; none when that is not certain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_id: Option<String>,
 }
 
 /// The walk's folders the scan does not enter: the helper's own folder and its trust store.
@@ -161,6 +168,7 @@ impl Finder {
                     kind,
                     size: e.size,
                     mtime: e.mtime,
+                    title_id: None,
                 });
             }
         }
@@ -197,6 +205,7 @@ impl Finder {
                     // The last write anywhere in it: the folder's own time stays as it was while
                     // the files in it are written.
                     mtime: mtime.max(newest[i]),
+                    title_id: None,
                 });
             } else if i != 0 && n.empty && !n.inside_partial && !keep_empty(&n.path) {
                 self.items.push(Item {
@@ -204,6 +213,7 @@ impl Finder {
                     kind: Kind::EmptyFolder,
                     size: 0,
                     mtime,
+                    title_id: None,
                 });
             }
         }
@@ -400,6 +410,90 @@ pub(crate) fn packages_in_use(st: &AppState, addr: &str) -> Vec<String> {
     paths
 }
 
+/// Package headers are read for this long; a package after that is known by its name alone.
+const READ_FOR: Duration = Duration::from_secs(30);
+
+/// The title id in the content id `name` holds (`UP0000-CUSA00001_00-NAMEOFTHEGAME000.pkg`). None
+/// when it holds none, or those of two games.
+fn title_in_name(name: &str) -> Option<String> {
+    const LEN: usize = 36;
+    let b = name.as_bytes();
+    let mut found: Option<String> = None;
+    for at in 0..(b.len() + 1).saturating_sub(LEN) {
+        let id = &b[at..at + LEN];
+        // A longer run of letters around it is some other name.
+        let alone = (at == 0 || !b[at - 1].is_ascii_alphanumeric())
+            && b.get(at + LEN).is_none_or(|n| !n.is_ascii_alphanumeric());
+        let shaped = id.iter().enumerate().all(|(i, x)| match i {
+            6 | 19 => *x == b'-',
+            16 => *x == b'_',
+            0 | 1 | 7..=10 => x.is_ascii_alphabetic(),
+            2..=5 | 11..=15 | 17 | 18 => x.is_ascii_digit(),
+            _ => x.is_ascii_alphanumeric(),
+        });
+        if !alone || !shaped {
+            continue;
+        }
+        let title = String::from_utf8_lossy(&id[7..16]).to_ascii_uppercase();
+        if found.as_ref().is_some_and(|f| *f != title) {
+            return None;
+        }
+        found = Some(title);
+    }
+    found
+}
+
+/// Says of each leftover which game it belongs to, where that is certain. A package's own header
+/// goes before its name, which anyone can change.
+async fn name_games(
+    st: &AppState,
+    c: &std::sync::Arc<ps4upload_ava1::Client>,
+    addr: &str,
+    items: &mut [Item],
+    stop: impl Fn() -> bool,
+) {
+    let until = tokio::time::Instant::now() + READ_FOR;
+    for i in items.iter_mut() {
+        i.title_id = title_in_name(i.path.rsplit('/').next().unwrap_or_default());
+        if i.kind != Kind::Package || stop() || tokio::time::Instant::now() >= until {
+            continue;
+        }
+        let read = crate::console_packages::read_package(st, c, addr, &i.path, (i.size, i.mtime));
+        if let Ok(Ok(p)) = tokio::time::timeout_at(until, read).await {
+            if crate::games::title_id_ok(&p.title_id) {
+                i.title_id = Some(p.title_id);
+            }
+        }
+    }
+    // The later parts of a package in parts have no header: they are their first part's.
+    // Only when every header was read, as one with a header of its own is a package of its own.
+    if stop() || tokio::time::Instant::now() >= until {
+        return;
+    }
+    let firsts: Vec<(String, String)> = items
+        .iter()
+        .filter_map(|i| Some((i.path.clone(), i.title_id.clone()?)))
+        .collect();
+    for i in items {
+        let Some((dir, name)) = i.path.rsplit_once('/') else {
+            continue;
+        };
+        if i.kind != Kind::Package
+            || i.title_id.is_some()
+            || !crate::split_pkg::named_as_later_part(name)
+        {
+            continue;
+        }
+        let mut of = firsts.iter().filter(|(p, _)| {
+            p.rsplit_once('/')
+                .is_some_and(|(d, first)| d == dir && crate::split_pkg::named_with(first, name))
+        });
+        if let (Some((_, title)), None) = (of.next(), of.next()) {
+            i.title_id = Some(title.clone());
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct CleanupScanBody {
     #[serde(alias = "host", alias = "console")]
@@ -453,6 +547,7 @@ pub async fn scan(State(st): State<AppState>, Json(b): Json<CleanupScanBody>) ->
                 items.retain(|i| {
                     i.kind != Kind::Partial || !written_lately(i.mtime, now, PART_AGE_S)
                 });
+                name_games(&st, &client, &job.addr, &mut items, || job.should_stop()).await;
                 let total: u64 = items.iter().map(|i| i.size).sum();
                 ps4upload_core::clog!(
                     Info,
@@ -841,6 +936,7 @@ mod tests {
             kind,
             size: 1,
             mtime: 0,
+            title_id: None,
         };
         let items = vec![
             item("/data/games/Movie.mkv.ava-part", Kind::Partial),
@@ -873,6 +969,7 @@ mod tests {
             kind,
             size: 1,
             mtime: 0,
+            title_id: None,
         };
         let items = vec![
             item("/data/unpack/.zip-0123456789abcdef.ava-part", Kind::Partial),
@@ -907,6 +1004,32 @@ mod tests {
         assert!(is_installing("/data/pkg/now.pkg", &installing));
         assert!(is_installing("/user/data/pkg/now.pkg", &installing));
         assert!(!is_installing("/data/pkg/old.pkg", &installing));
+    }
+
+    #[test]
+    fn a_name_says_its_game_only_by_a_whole_content_id() {
+        for (name, title) in [
+            ("UP0000-CUSA00001_00-GAMEONE000000000.pkg", "CUSA00001"),
+            (
+                "EP9000-CUSA00002_00-ABCDEFGH12345678-A0101-V0100.pkg.ava-part",
+                "CUSA00002",
+            ),
+            ("[old] up0000-cusa00001_00-gameone000000000", "CUSA00001"),
+        ] {
+            assert_eq!(title_in_name(name).as_deref(), Some(title), "{name}");
+        }
+        for name in [
+            "",
+            "CUSA00001.pkg",
+            "Game CUSA00001 v1.02.pkg",
+            "UP0000-CUSA00001_00-GAMEONE00000000.pkg",
+            "UP0000-CUSA00001_00-GAMEONE0000000001.pkg",
+            "XUP0000-CUSA00001_00-GAMEONE000000000.pkg",
+            "UP0000-CUSA00001_00-GAMEONE000000000+UP0000-CUSA00002_00-GAMETWO000000000",
+            "\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}",
+        ] {
+            assert_eq!(title_in_name(name), None, "{name}");
+        }
     }
 
     #[test]

@@ -18,6 +18,8 @@
 #include "log_files.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
+#include "mesh.h"
+#include "rest_quiet.h"
 #include "wake.h"
 
 /* How long a start-up keeps trying to take the port from a helper that is still exiting. */
@@ -64,12 +66,18 @@ static long long now_ms(void) {
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+/* The clocks, and what goes by them. */
+static void look(void) {
+    (void)wake_look();
+    rest_quiet_tick(now_ms() / 1000, wake_falling_asleep());
+    tailnet_node_tick();
+}
+
 /* A nap that keeps looking at the clocks and ends early on a stop. */
 static void nap(int ms) {
     for (; ms > 0 && !stopping(); ms -= LIFE_PORT_POLL_MS) {
         usleep((useconds_t)(ms < LIFE_PORT_POLL_MS ? ms : LIFE_PORT_POLL_MS) * 1000u);
-        (void)wake_look();
-        tailnet_node_tick();
+        look();
     }
 }
 
@@ -97,7 +105,10 @@ static void *life_port_main(void *arg) {
     int fd, failing_ms = 0;
     long long looked, alive_last = 0;
     (void)arg;
+    rest_quiet_tell(mesh_hold_saves);
+    wake_on_wake(rest_quiet_woke);
     (void)wake_look(); /* what the next looks compare with */
+    rest_quiet_watched(1);
     fd = life_port_take();
     if (fd >= 0) start_tracef("LIFE_PORT_OPEN port=%d", LIFE_PORT);
     wakes = wake_count();
@@ -108,10 +119,9 @@ static void *life_port_main(void *arg) {
         unsigned w;
         int r, c, failing = 0, wait_ms;
         if (now_ms() - looked >= LIFE_PORT_LOOK_MS) {
-            (void)wake_look();
-            tailnet_node_tick();
+            look();
             looked = now_ms();
-            if (log_stderr_guard(PS4UPLOAD_STDERR_LOG, LOG_STDERR_MAX))
+            if (!rest_quiet() && log_stderr_guard(PS4UPLOAD_STDERR_LOG, LOG_STDERR_MAX))
                 fprintf(stderr, "stderr.log reached %d KiB: the earlier part is stderr.log.old\n", LOG_STDERR_MAX / 1024);
             /* A timed "still running" line in startup.log (fsynced, kept over a restart of the
              * PS4) every LIFE_PORT_LOG_EVERY_MS: when the PS4 stops answering mid-upload, the next
@@ -161,6 +171,7 @@ static void *life_port_main(void *arg) {
         if (wait_ms > 0) usleep((useconds_t)wait_ms * 1000u);
     }
     if (fd >= 0) close(fd);
+    rest_quiet_watched(0);
     __atomic_store_n(&g_running, 0, __ATOMIC_RELEASE);
     return NULL;
 }

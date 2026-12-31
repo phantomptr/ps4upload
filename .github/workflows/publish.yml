@@ -1,7 +1,8 @@
 name: publish
 
-# Builds every release file for a vX.Y.Z tag and creates the GitHub release (a pre-release unless
-# told otherwise; promote it by hand after a PS4 test: scripts/release/verify-release.sh --promote).
+# Builds every release file for a vX.Y.Z tag and collects them in a draft release, which only
+# we can see. scripts/release/verify-release.sh --publish (fast-release.sh runs it) checks every file and
+# makes the draft the latest release. There are no pre-releases.
 #
 #   - release-tag.yml dispatches this at the tag it pushed (a tag pushed with GITHUB_TOKEN fires no
 #     `push: tags` workflow, so it is dispatched explicitly);
@@ -47,8 +48,8 @@ on:
         description: "Dry run: build every file from the branch this runs on (--ref), publish nothing. Proves a release would build before a tag is cut."
         type: boolean
         default: false
-      prerelease:
-        description: "Publish as a pre-release (promote by hand after a PS4 test). Off: the latest release at once."
+      draft:
+        description: "Collect the files in a draft that nobody else sees (verify-release.sh --publish makes it the latest). Off: the latest release at once."
         type: boolean
         default: true
 
@@ -100,9 +101,9 @@ jobs:
           fi
           node scripts/update-version.js --check
 
-      # The release step always takes this run's pre-release flag: re-running over a promoted
-      # release would pull it from the people already on it.
-      - name: Refuse to rebuild a promoted release
+      # Re-running over a release that is out would swap the files under the people already on it.
+      # This lookup finds published releases only, never a draft.
+      - name: Refuse to rebuild a published release
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,22 +112,18 @@ jobs:
           set -euo pipefail
           err="$RUNNER_TEMP/release-lookup.err"
           for attempt in 1 2 3; do
-            if prerelease="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .prerelease 2>"$err")"; then
-              if [ "$prerelease" = false ]; then
-                echo "::error::$INPUT_TAG is already promoted. Cut the next version, or first: gh release edit $INPUT_TAG --prerelease"
-                exit 1
-              fi
-              echo "$INPUT_TAG exists as a pre-release; rebuilding it."
-              exit 0
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .tag_name 2>"$err"; then
+              echo "::error::$INPUT_TAG is already out. Cut the next version."
+              exit 1
             fi
             if grep -q 'HTTP 404' "$err"; then
-              echo "No release for $INPUT_TAG yet."
+              echo "$INPUT_TAG is not out yet."
               exit 0
             fi
             cat "$err" >&2
             sleep $((attempt * 10))
           done
-          echo "::error::could not tell whether $INPUT_TAG is promoted (GitHub API error above)"
+          echo "::error::could not tell whether $INPUT_TAG is out (GitHub API error above)"
           exit 1
 
       # main's copy of ci-apt.sh (scripts/ci-apt-latest.sh): a fix for a failing mirror that
@@ -664,6 +661,19 @@ jobs:
               ;;
           esac
           ls -la "$out"
+
+      # The build machines have Microsoft's C++ runtime, a fresh Windows does not: up to 14.0.21 the
+      # engine did not start there (.cargo/config.toml).
+      - name: The Windows programs start on a fresh Windows
+        if: matrix.platform == 'windows'
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          node scripts/release/windows-runtime.mjs \
+            "client/src-tauri/target/$RUST_TARGET/release/ps4upload-desktop.exe" \
+            "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" \
+            "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe"
 
       # Tauri signs only what its own updater installs. The app also installs the Mac .dmg and
       # the no-install zips (Windows, Linux), so those are signed here, on their final bytes and
@@ -1281,12 +1291,11 @@ jobs:
             --previous "$previous" \
             --out release/altstore.json
           if [ ! -s release/altstore.json ]; then
-            echo "::warning::no altstore.json in this release: do not promote it, iPhone source users would lose updates"
+            echo "::warning::no altstore.json in this release: do not publish it, iPhone source users would lose updates"
           fi
 
       # The in-app updater's manifest: every signed file with its signature. The app reads
-      # releases/latest/download/latest.json, so it follows promoted releases unless pre-releases
-      # are turned on. Without the
+      # releases/latest/download/latest.json, so it follows the published releases. Without the
       # signing secret the builds made no signatures: no latest.json, and the expected-files check
       # below stops the release (latest.json is required).
       - name: The updater manifest (latest.json)
@@ -1471,7 +1480,7 @@ jobs:
         with:
           subject-path: release/*
 
-      # prerelease=false makes this release GitHub's "latest". release-tag.yml only asks that for
+      # draft=false makes this release GitHub's "latest" at once. release-tag.yml only asks that for
       # a version newer than every tag, but a hand dispatch for an older tag would move latest
       # back: that one is published as a full release and latest stays where it is. A lookup that
       # fails is not a "no".
@@ -1479,7 +1488,7 @@ jobs:
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-          FULL_RELEASE: ${{ github.event.inputs.prerelease == 'false' }}
+          FULL_RELEASE: ${{ github.event.inputs.draft == 'false' }}
           TAG_VERSION: ${{ steps.tag.outputs.version }}
         run: |
           set -euo pipefail
@@ -1518,9 +1527,9 @@ jobs:
           fi
 
       # Checked again here, just before the upload: build-payload checked at the start, but the
-      # release may have been promoted by hand while this run built. Publishing over it would turn
-      # it back into a pre-release and swap the files under the people already on it.
-      - name: Refuse to publish over a promoted release
+      # release may have gone out by hand while this run built. Uploading to it would swap the files
+      # under the people already on it.
+      - name: Refuse to publish over a published release
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ steps.tag.outputs.tag }}
@@ -1528,22 +1537,18 @@ jobs:
           set -euo pipefail
           err="$RUNNER_TEMP/release-recheck.err"
           for attempt in 1 2 3; do
-            if prerelease="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .prerelease 2>"$err")"; then
-              if [ "$prerelease" = false ]; then
-                echo "::error::$INPUT_TAG was promoted while this run built. Cut the next version, or first: gh release edit $INPUT_TAG --prerelease"
-                exit 1
-              fi
-              echo "$INPUT_TAG is still a pre-release."
-              exit 0
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$INPUT_TAG" --jq .tag_name 2>"$err"; then
+              echo "::error::$INPUT_TAG went out while this run built. Cut the next version."
+              exit 1
             fi
             if grep -q 'HTTP 404' "$err"; then
-              echo "No release for $INPUT_TAG yet."
+              echo "$INPUT_TAG is not out yet."
               exit 0
             fi
             cat "$err" >&2
             sleep $((attempt * 10))
           done
-          echo "::error::could not tell whether $INPUT_TAG is promoted (GitHub API error above)"
+          echo "::error::could not tell whether $INPUT_TAG is out (GitHub API error above)"
           exit 1
 
       - name: Create the GitHub release
@@ -1552,8 +1557,8 @@ jobs:
           tag_name: ${{ steps.tag.outputs.tag }}
           name: ${{ steps.tag.outputs.tag }}
           body_path: ${{ runner.temp }}/notes.md
-          draft: false
-          prerelease: ${{ github.event.inputs.prerelease != 'false' }}
+          draft: ${{ github.event.inputs.draft != 'false' }}
+          prerelease: false
           make_latest: ${{ steps.latest.outputs.make_latest }}
           files: release/*
           fail_on_unmatched_files: true
@@ -1567,7 +1572,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: read
+      # GitHub shows a draft only to a token that may write releases; this job only reads.
+      contents: write
       # gh attestation verify reads the provenance create-release recorded.
       attestations: read
     steps:
@@ -1619,10 +1625,10 @@ jobs:
     # the run ends green and `needs.<job>.result` says success for them (run 48247016673 shipped
     # without the iPhone app and nothing tried again): each says itself in its `built` output that
     # it is done. A job that GitHub never found a runner for says nothing (14.0.3's build-ios, run
-    # 51782407288), which counts as not built. The release is out by then; the next attempt builds the missing file and
-    # create-release, which depends on that job, runs again and adds it. Only for a pre-release:
-    # create-release refuses to publish over a release that is already the full one, so for
-    # `prerelease=false` the missing file is a warning for a person. virus-scan is not retried
+    # 51782407288), which counts as not built. The next attempt builds the missing file and
+    # create-release, which depends on that job, runs again and adds it to the draft. Only to a draft:
+    # create-release refuses to publish over a release that is out, so for `draft=false` the missing
+    # file is a warning for a person. virus-scan is not retried
     # (nothing is missing for it), only named.
     needs: [create-release, build-android, build-ios, build-play, virus-scan]
     if: >-
@@ -1645,7 +1651,7 @@ jobs:
           IOS_BUILT: ${{ needs.build-ios.outputs.built }}
           PLAY_BUILT: ${{ needs.build-play.outputs.built }}
           SCAN_FAILED: ${{ needs.virus-scan.outputs.failed }}
-          FULL_RELEASE: ${{ github.event.inputs.prerelease == 'false' }}
+          FULL_RELEASE: ${{ github.event.inputs.draft == 'false' }}
         run: |
           set -euo pipefail
           echo "create-release: $CREATE_RELEASE (attempt $GITHUB_RUN_ATTEMPT of 3)"

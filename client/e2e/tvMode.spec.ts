@@ -33,6 +33,12 @@ test("TV mode opens on a big Play button, the arrows move between buttons and Es
   // Play settings, one press to the right; down to Join a Play Room, and up to Play.
   await page.keyboard.press("ArrowRight");
   await expect(page.getByTestId("tv-settings-open")).toBeFocused();
+  // The picture's two choices are there, without the detailed settings.
+  await page.keyboard.press("Enter");
+  for (const id of ["rp-look-sharpest", "rp-look-plain"]) await expect(page.getByTestId("tv-settings").getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId("rp-picture-enhance")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("tv-settings-open")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByTestId("tv-join-go")).toBeFocused();
   await page.keyboard.press("ArrowUp");

@@ -128,7 +128,7 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
         Err(e) => return json_err(StatusCode::NOT_FOUND, format!("read {path}: {e}")),
     };
     // (Of the file as it is on this computer, also when it goes out as raw code.)
-    let file_sha = crate::payload_catalog::sha256_hex(&image);
+    let mut file_sha = crate::payload_catalog::sha256_hex(&image);
     let mut image = image;
     let mut elf = payload::is_elf(&image);
     // Made raw code here: no longer an ELF, whatever the file is called.
@@ -148,7 +148,10 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
                 "raw: only the ELF loader is sent as raw code: PS4Upload's own build, or a release of it downloaded in Payloads",
             );
         }
-        image = crate::own_loader::raw_form(&image);
+        // Whichever of them was named, it is the lean build that goes: the one named was sent
+        // before, as an ELF, and did not open its port.
+        file_sha = crate::payload_catalog::sha256_hex(crate::own_loader::LEAN);
+        image = crate::own_loader::second_try();
         elf = false;
         made_raw = true;
     }

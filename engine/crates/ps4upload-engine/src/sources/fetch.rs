@@ -240,7 +240,7 @@ pub fn sweep_staging(
 }
 
 /// Why `total` bytes do not go where `free` are free.
-fn no_room(free: u64, total: u64) -> Option<String> {
+pub(crate) fn no_room(free: u64, total: u64) -> Option<String> {
     (free < total.saturating_add(HEADROOM)).then(|| {
         let gib = |n: u64| format!("{:.1} GiB", n as f64 / f64::from(1 << 30));
         format!(

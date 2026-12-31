@@ -43,7 +43,7 @@ async function stagingEngine(page: Page, how: { refuse?: boolean; fail?: number;
     },
   );
   await openScreen(page, "/send", "Upload & Install");
-  await expect(page.getByRole("button", { name: "Choose a folder" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose a folder", exact: true })).toBeVisible();
   return seen;
 }
 
@@ -99,7 +99,7 @@ test("the folder button sends the folder with its subfolders", async ({ page }, 
   const seen = await stagingEngine(page);
   const [dir] = onDisk(info, ["Game/eboot.bin", "Game/sce_sys/param.sfo"]);
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Choose a folder" }).click();
+  await page.getByRole("button", { name: "Choose a folder", exact: true }).click();
   await (await chooser).setFiles(dir);
   await expect(page.getByRole("dialog", { name: "Upload" }).getByTitle("/up/up0/Game")).toBeVisible();
   expect([...seen.staged].sort()).toEqual(["up0/Game/eboot.bin", "up0/Game/sce_sys/param.sfo"]);
@@ -132,7 +132,7 @@ test("a cancel keeps what arrived whole and removes the half folder", async ({ p
   await page.getByTestId("browser-pick").getByRole("button", { name: "Cancel" }).click();
   await expect(row(page, "loose.bin")).toBeChecked();
   await expect.poll(() => seen.removed).toEqual(["up1"]);
-  await expect(page.getByRole("button", { name: "Choose a folder" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Choose a folder", exact: true })).toBeEnabled();
   await expect(page.getByTestId("browser-pick").getByRole("alert")).toHaveCount(0);
   expect(seen.totals).toEqual(["3"]);
 });
@@ -179,6 +179,6 @@ test("a browser that can't pick folders shows no button for it", async ({ browse
   await mockEngine(page);
   await openScreen(page, "/send", "Upload & Install");
   await expect(page.getByRole("button", { name: "Choose files" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choose a folder" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose a folder", exact: true })).toHaveCount(0);
   await phone.close();
 });

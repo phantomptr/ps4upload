@@ -12,6 +12,9 @@
  *   - a script fails to parse/load (a SyntaxError, or a <script> that errors), also one the app
  *     loads later, whose failure is a rejected promise, or
  *   - nothing has rendered into #root after BOOT_TIMEOUT_MS.
+ * In a browser, code that did not arrive (the network changed or went away) loads the page once more
+ * by itself; if that does not help, the notice says so, with a button: "too old" sent people the
+ * wrong way.
  * The notice removes itself if the app does start after all, or its style sheet arrives late.
  */
 (function (w, d) {
@@ -54,7 +57,29 @@
     }
   }
 
-  function show(reason, force) {
+  // The app itself has its files with it; only a page from a server can lose them on the way.
+  function fromServer() {
+    var l = w.location;
+    return !!l && /^https?:$/.test(l.protocol || "") && (l.hostname || "") !== "tauri.localhost";
+  }
+
+  // Loads the page again, once within half a minute. False where that was done, or cannot be
+  // remembered: never round and round.
+  function loadedAgain() {
+    var KEY = "ps4upload.boot-reload-at";
+    try {
+      var last = Number(w.sessionStorage.getItem(KEY) || 0);
+      var now = new Date().getTime();
+      if (now - last < 30000) return false;
+      w.sessionStorage.setItem(KEY, String(now));
+    } catch (err) {
+      return false;
+    }
+    w.location.reload();
+    return true;
+  }
+
+  function show(reason, force, lost) {
     if (shown || (!force && mounted())) return;
     shown = true;
     box = d.createElement("div");
@@ -65,11 +90,13 @@
       "position:fixed;z-index:2147483647;top:10vh;left:16px;right:16px;max-height:80vh;overflow:auto;font:16px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111;background:#fff;border:1px solid #ccc;border-radius:8px";
     var h = d.createElement("h1");
     h.style.cssText = "font-size:20px;margin:0 0 12px";
-    h.appendChild(d.createTextNode("PS4Upload cannot start in this web view"));
+    h.appendChild(d.createTextNode(lost ? "PS4Upload could not be loaded" : "PS4Upload cannot start in this web view"));
     var p = d.createElement("p");
     p.appendChild(
       d.createTextNode(
-        "The system component that draws this app is too old or blocked part of it. Update PS4Upload first. If it still does not start, update your operating system (on a Mac, macOS itself: a newer Safari does not change it), or the browser if this is a web page.",
+        lost
+          ? "Part of the page did not arrive. Check this device's connection and that PS4Upload is still running on the computer or server it comes from, then load the page again."
+          : "The system component that draws this app is too old or blocked part of it. Update PS4Upload first. If it still does not start, update your operating system (on a Mac, macOS itself: a newer Safari does not change it), or the browser if this is a web page.",
       ),
     );
     var q = d.createElement("p");
@@ -78,6 +105,15 @@
     q.appendChild(d.createTextNode("Reason: " + reason + " | " + ua + " | Include this when you report the problem."));
     box.appendChild(h);
     box.appendChild(p);
+    if (lost) {
+      var b = d.createElement("button");
+      b.style.cssText = "font:inherit;padding:8px 16px;border:1px solid #888;border-radius:8px;background:#f3f3f3;color:#111;cursor:pointer";
+      b.appendChild(d.createTextNode("Load again"));
+      b.onclick = function () {
+        w.location.reload();
+      };
+      box.appendChild(b);
+    }
     box.appendChild(q);
     (d.body || d.documentElement).appendChild(box);
   }
@@ -105,7 +141,8 @@
     function (e) {
       var t = e && e.target;
       if (t && t !== w && t.tagName === "SCRIPT") {
-        show("script failed to load");
+        if (fromServer() && !mounted() && loadedAgain()) return;
+        show("script failed to load", false, fromServer());
         return;
       }
       var msg = (e && e.message) || "";

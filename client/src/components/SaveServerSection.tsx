@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Server } from "lucide-react";
 import { listSources, testSaveServer, type SaveServer, type Source } from "../api/engine";
+import { takesFiles } from "../lib/cloudDrives";
 import { errorText } from "../lib/errorText";
 import { useOnChange } from "../lib/useOnChange";
 import { useTr } from "../state/lang";
@@ -38,7 +39,7 @@ export function SaveServerSection({
     setFolder(server?.folder ?? "");
   });
 
-  const writable = (sources ?? []).filter((s) => s.protocol !== "nfs");
+  const writable = (sources ?? []).filter(takesFiles);
   const save = (e: FormEvent) => {
     e.preventDefault();
     setNote(null);

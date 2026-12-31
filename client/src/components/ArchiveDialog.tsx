@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Loader2 } from "lucide-react";
+import { addArchivePassword } from "../api/archivePasswords";
 import { EngineError, checkArchive, createArchiveTransfer, type ArchiveCheck } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { DEFAULT_EXCLUDES, needsPassword, parseExcludes, roomFor } from "../lib/archive";
@@ -10,6 +11,7 @@ import { releaseAfterTransfer } from "../lib/pickedFiles";
 import { localBaseName } from "../lib/ps4Path";
 import { followTransfers, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
+import { RememberPassword } from "./ArchivePasswords";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 
@@ -63,6 +65,7 @@ export function ArchiveDialog({
   const tr = useTr();
   const [state, setState] = useState<ArchiveStep>({ step: "checking" });
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [excludesText, setExcludesText] = useState(DEFAULT_EXCLUDES_TEXT);
   /** The list the shown answer was read with: Start waits for a check of the list as typed. */
   const [checkedExcludes, setCheckedExcludes] = useState<string[]>(() => parseExcludes(DEFAULT_EXCLUDES_TEXT));
@@ -73,7 +76,7 @@ export function ArchiveDialog({
   const excludesChanged = excludes.join("\n") !== checkedExcludes.join("\n");
 
   const check = useCallback(
-    async (pw: string, list: string[]) => {
+    async (pw: string, list: string[], keep = false) => {
       setState({ step: "checking" });
       setStartError(null);
       setCheckedExcludes(list);
@@ -82,6 +85,8 @@ export function ArchiveDialog({
           step: "ready",
           check: await checkArchive(addr, ask.src, ask.dest, pw || undefined, undefined, list),
         });
+        // The engine saves it unless the archive refuses it; the upload goes on either way.
+        if (keep) void addArchivePassword(pw, ask.src).catch(() => undefined);
       } catch (e) {
         const reason = e instanceof EngineError ? e.reason : undefined;
         if (needsPassword(reason)) setState({ step: "password", wrong: pw !== "" });
@@ -147,7 +152,7 @@ export function ArchiveDialog({
             className="flex flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (password) void check(password, excludes);
+              if (password) void check(password, excludes, remember);
             }}
           >
             <p role={state.wrong ? "alert" : undefined} className={state.wrong ? "text-[var(--color-bad)]" : undefined}>
@@ -165,6 +170,7 @@ export function ArchiveDialog({
                 dir="ltr"
               />
             </label>
+            <RememberPassword checked={remember} onChange={setRemember} />
             <div className="flex justify-end gap-2">
               <Button onClick={onClose}>{tr("cancel")}</Button>
               <Button type="submit" variant="primary" disabled={!password}>

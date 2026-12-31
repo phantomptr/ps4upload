@@ -35,6 +35,7 @@ import { hydrateFromUserConfig, startUserConfig } from "./state/userConfig";
 import { startNotificationFeeds } from "./state/notificationFeeds";
 import { startEngineTimersWatch } from "./state/engineTimers";
 import { startBackupRunningWatch } from "./state/backupRunning";
+import { startLinkListsWatch } from "./state/linkLists";
 import { startMinionActivityWatch } from "./state/minionActivity";
 import { installPadMenu } from "./lib/padMenu";
 import { installTvNav } from "./lib/tvNav";
@@ -58,6 +59,8 @@ startInstallQueue();
 // What the engine does by itself (automatic save backups) goes into Activity.
 startEngineTimersWatch();
 startBackupRunningWatch();
+// A list of download links the engine works through, among the running jobs.
+startLinkListsWatch();
 // What was done from Minion (the PS4 browser pages) goes into Activity too.
 startMinionActivityWatch();
 // Arrow keys and a TV remote move focus on a TV, and in TV mode on any device.

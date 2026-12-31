@@ -4,6 +4,7 @@
 import { useEffect, useId, useState } from "react";
 
 import { listSources, type Source } from "../../api/engine";
+import { takesFiles } from "../../lib/cloudDrives";
 import { useTr } from "../../state/lang";
 
 const fieldClass =
@@ -15,9 +16,9 @@ export interface ServerFolder {
   dir: string;
 }
 
-/** The servers a folder can be written to (an NFS share is read here, never written). */
+/** The servers a folder can be written to (an NFS share or a cloud drive is read here, never written). */
 export function writableServers(sources: readonly Source[]): Source[] {
-  return sources.filter((s) => s.protocol !== "nfs");
+  return sources.filter(takesFiles);
 }
 
 /** "NAS › /games/CUSA12345-app": where the folder goes, for a sentence. */

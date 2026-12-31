@@ -65,11 +65,11 @@ writeFileSync(path.join(bin, "mktemp"), `#!/usr/bin/env bash\nexec /usr/bin/mkte
 chmodSync(path.join(bin, "mktemp"), 0o755);
 
 /** Runs the script on a release with every file but `without`, the Linux app `linuxApp` bytes big; what `gh` was asked goes along. */
-function verify(flag, without = [], linuxApp = 190 * 1024 * 1024) {
+function verify(flag, without = [], linuxApp = 190 * 1024 * 1024, pre = false) {
   const view = path.join(work, "view.json");
   const log = path.join(work, "gh.log");
   const assets = [...required, ...optional].filter((n) => !without.includes(n)).map((name) => ({ name, size: /^PS4Upload-.*linux.*\.(AppImage|zip)$/.test(name) ? linuxApp : 9 }));
-  writeFileSync(view, JSON.stringify({ isPrerelease: true, isDraft: false, url: "https://example.test", assets }));
+  writeFileSync(view, JSON.stringify({ isPrerelease: pre, isDraft: true, url: "https://example.test", assets }));
   writeFileSync(log, "");
   const r = spawnSync(path.join(here, "verify-release.sh"), [`v${V}`, ...(flag ? [flag] : [])], {
     encoding: "utf8",
@@ -78,15 +78,15 @@ function verify(flag, without = [], linuxApp = 190 * 1024 * 1024) {
   return { code: r.status, out: r.stdout + r.stderr, gh: readFileSync(log, "utf8") };
 }
 
-test("a whole release is promoted, after the deep checks", () => {
-  const r = verify("--promote");
+test("a whole draft goes out as the latest, after the deep checks", () => {
+  const r = verify("--publish");
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /SHA256SUMS names every file/);
-  assert.match(r.gh, /release edit v0\.0\.9 --prerelease=false --latest/);
+  assert.match(r.gh, /release edit v0\.0\.9 --draft=false --latest/);
 });
 
-test("no iPhone source: not promoted, and only a note in a plain check", () => {
-  const r = verify("--promote", ["altstore.json"]);
+test("no iPhone source: not published, and only a note in a plain check", () => {
+  const r = verify("--publish", ["altstore.json"]);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /FAIL {2}missing: altstore\.json/);
   assert.doesNotMatch(r.gh, /release edit/);
@@ -96,27 +96,27 @@ test("no iPhone source: not promoted, and only a note in a plain check", () => {
   assert.doesNotMatch(plain.gh, /release (edit|download)/);
 });
 
-test("a promotion that fails a deep check promotes nothing", () => {
+test("a draft that fails a deep check stays a draft", () => {
   const manifest = path.join(files, "latest.json");
   const good = readFileSync(manifest, "utf8");
   writeFileSync(manifest, good.replaceAll(V, "0.0.7"));
-  const r = verify("--promote");
+  const r = verify("--publish");
   writeFileSync(manifest, good);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /FAIL {2}latest\.json/);
   assert.doesNotMatch(r.gh, /release edit/);
 });
 
-test("latest.json.sig may be missing, but a wrong one is not promoted", () => {
-  assert.match(verify("--promote").out, /ok {4}latest\.json\.sig is ours/);
+test("latest.json.sig may be missing, but a wrong one is not published", () => {
+  assert.match(verify("--publish").out, /ok {4}latest\.json\.sig is ours/);
 
-  const without = verify("--promote", ["latest.json.sig"]);
+  const without = verify("--publish", ["latest.json.sig"]);
   assert.equal(without.code, 0, without.out);
   assert.match(without.out, /warn {2}no latest\.json\.sig/);
 
   const good = readFileSync(sig, "utf8");
   writeFileSync(sig, signer.sign("another file", V));
-  const wrong = verify("--promote");
+  const wrong = verify("--publish");
   writeFileSync(sig, good);
   assert.equal(wrong.code, 1, wrong.out);
   assert.match(wrong.out, /FAIL {2}latest\.json\.sig: .*not a signature of this file/);
@@ -124,12 +124,23 @@ test("latest.json.sig may be missing, but a wrong one is not promoted", () => {
 });
 
 test("a missing Android app stays a note", () => {
-  assert.equal(verify("--promote", [`PS4Upload-${V}-android.apk`]).code, 0);
+  assert.equal(verify("--publish", [`PS4Upload-${V}-android.apk`]).code, 0);
 });
 
-test("a Linux app too small to be one is not promoted", () => {
-  const r = verify("--promote", [], 9 * 1024 * 1024);
+test("a Linux app too small to be one is not published", () => {
+  const r = verify("--publish", [], 9 * 1024 * 1024);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /FAIL {2}too small to hold the app .*linux-x64\.AppImage/);
   assert.doesNotMatch(r.gh, /release edit/);
+});
+
+test("a pre-release is refused: there are none", () => {
+  const r = verify("--publish", [], undefined, true);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /FAIL {2}v0\.0\.9 is a pre-release/);
+  assert.doesNotMatch(r.gh, /release edit/);
+  for (const w of ["publish", "release-tag", "docker-engine"]) {
+    const text = readFileSync(path.join(here, `../../.github/workflows/${w}.yml`), "utf8");
+    assert.doesNotMatch(text, /inputs\.prerelease|-f prerelease/, w);
+  }
 });

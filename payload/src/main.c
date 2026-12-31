@@ -40,6 +40,7 @@
 #include "notify.h"
 #include "pkg_serve.h"
 #include "proc_self.h"
+#include "rest_quiet.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
 #include "takeover.h"
@@ -263,6 +264,8 @@ int main(void) {
     while (!g_stop) pthread_cond_wait(&g_cv, &g_mu);
     pthread_mutex_unlock(&g_mu);
 
+    rest_quiet_watched(0); /* none begins from here on */
+    rest_quiet_end();      /* nobody else would write what waits */
     start_trace_stopping();
     start_tracef("STOP_BEGIN (%s)", g_stop_why);
     takeover_watch_stop();

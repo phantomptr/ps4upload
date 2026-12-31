@@ -5,7 +5,8 @@
 //! The extraction happens on this computer while the files stream to the PS4
 //! (`ps4upload_ava1::archive`); the helper on the PS4 only receives ordinary files. A `.rar` is
 //! read by the separate `ps4upload-unrar` program: phones have none, so a `.rar` there answers
-//! `archive_rar_missing`. A `.rar`'s password is never logged.
+//! `archive_rar_missing`. A `.rar`'s password is never logged; one that comes without is tried with
+//! the saved ones first (archive_passwords.rs).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -133,8 +134,15 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
             format!("{} is not a .zip, .7z, .rar or tar", path.display()),
         )));
     };
+    // The listing stops when this request is dropped (the app closed the dialog, an assistant
+    // gave up): a compressed tar is decoded whole to be listed, and went on to its end for nobody.
+    let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
+    let given = b.password.filter(|p| !p.is_empty());
     let opts = OpenOptions {
-        password: b.password.filter(|p| !p.is_empty()),
+        password: st
+            .archive_passwords
+            .password_for(&path, given, &stop.0)
+            .await,
         excludes: b
             .excludes
             .into_iter()
@@ -143,9 +151,6 @@ async fn check(st: &AppState, b: ArchiveBody) -> Result<Checked, Box<Response>> 
             .collect(),
         cancel: None,
     };
-    // The listing stops when this request is dropped (the app closed the dialog, an assistant
-    // gave up): a compressed tar is decoded whole to be listed, and went on to its end for nobody.
-    let stop = StopOnDrop(Arc::new(AtomicBool::new(false)));
     let listing = OpenOptions {
         cancel: Some(Arc::clone(&stop.0)),
         ..opts.clone()

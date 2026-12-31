@@ -59,6 +59,10 @@ pub(super) fn routes(root: &str) -> Router<Ctx> {
         .route(&p("/icon/pkg"), get(icon_pkg))
         .route(&p("/cheats"), get(cheats))
         .route(&p("/cheats/add"), post(cheats_add))
+        .route(
+            &p("/cheats/remove"),
+            get(cheats_remove_ask).post(cheats_remove),
+        )
         .route(&p("/payloads"), get(payloads))
         .route(&p("/payloads/get"), post(payload_get))
         .route(&p("/payloads/send"), get(payload_ask).post(payload_send))
@@ -970,7 +974,14 @@ async fn install(
         Ok(v) if !arr(&v["sources"]).is_empty() => {
             for src in arr(&v["sources"]) {
                 let id = s(&src, "id");
-                let where_ = format!("{}://{}", s(&src, "protocol"), s(&src, "host"));
+                // A cloud drive has no address: its service's name says where it is.
+                let cloud = crate::sources::cloud::Service::ALL
+                    .into_iter()
+                    .find(|c| c.id() == s(&src, "protocol"));
+                let where_ = match cloud {
+                    Some(service) => service.name().to_string(),
+                    None => format!("{}://{}", s(&src, "protocol"), s(&src, "host")),
+                };
                 b.push_str(&format!(
                     "<div class=\"row\"><div class=\"grow\"><div class=\"name\">{}</div><div class=\"muted\">{}</div></div>{}</div>",
                     esc(&s(&src, "name")),
@@ -2166,11 +2177,22 @@ async fn cheats(
                 pg.t("minion_cheats_none_added")
             ));
         } else {
-            b.push_str("<ul class=\"list\">");
             for x in &added {
-                b.push_str(&format!("<li>{}</li>", esc(&s(x, "file"))));
+                let file = s(x, "file");
+                b.push_str(&format!(
+                    "<div class=\"row\"><div class=\"grow\" dir=\"ltr\">{}</div>{}</div>",
+                    esc(&file),
+                    link_button(
+                        &pg.href(&format!(
+                            "/cheats/remove?title_id={}&file={}",
+                            enc(tid),
+                            enc(&file)
+                        )),
+                        &strings::tr(pg.lang, "remove"),
+                        "alt"
+                    )
+                ));
             }
-            b.push_str("</ul>");
         }
         b.push_str(&format!(
             "<p><b>{}</b></p>",
@@ -2233,6 +2255,81 @@ async fn cheats_add(
             Nav::Cheats,
             "ok",
             &pg.tf("minion_cheats_add_done", &[("file", &file)]),
+            "/cheats",
+        ),
+        Err(e) => pg.failed(Nav::Cheats, &e, "/cheats"),
+    }
+}
+
+/// The cheat file a page or form names: its game's title ID and its own name.
+fn cheat_file(f: &HashMap<String, String>) -> Option<(String, String)> {
+    let (tid, file) = (field(f, "title_id"), field(f, "file"));
+    crate::cheats::parse_name(file)
+        .filter(|p| p.title_id == tid && p.format != "xml")
+        .map(|_| (tid.to_string(), file.to_string()))
+}
+
+async fn cheats_remove_ask(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Query(q): Q,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    need_console!(pg, Nav::Cheats);
+    let Some((tid, file)) = cheat_file(&q) else {
+        return pg.result(
+            Nav::Cheats,
+            "bad",
+            &pg.tf("minion_error", &[("error", "no such cheat file")]),
+            "/cheats",
+        );
+    };
+    let b = format!(
+        "{}{}{}",
+        note("warn", &pg.t("cheats_file_remove_body")),
+        post_button(
+            &pg.action("/cheats/remove"),
+            &pg.token(),
+            &[("title_id", &tid), ("file", &file)],
+            &strings::tr(pg.lang, "remove"),
+            "bad"
+        ),
+        link_button(
+            &pg.href("/cheats"),
+            &strings::tr(pg.lang, "minion_no"),
+            "alt"
+        ),
+    );
+    let title = strings::trf(pg.lang, "cheats_file_remove_title", &[("name", &file)]);
+    pg.page(Nav::Cheats, &title, &b)
+}
+
+async fn cheats_remove(
+    State(ctx): State<Ctx>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Form(f): F,
+) -> Response {
+    let pg = pg!(ctx, peer, h);
+    checked!(pg, f);
+    let c = need_console!(pg, Nav::Cheats);
+    // Without a file's name the engine would take all of the game's.
+    let Some((tid, file)) = cheat_file(&f) else {
+        return pg.result(
+            Nav::Cheats,
+            "bad",
+            &pg.tf("minion_error", &[("error", "no such cheat file")]),
+            "/cheats",
+        );
+    };
+    let body = json!({ "addr": c, "title_id": tid, "file": file });
+    match pg.post("/api/ps4/cheats/remove", body).await {
+        Ok(_) => pg.redirect("/cheats"),
+        Err(e) if e.reason == "cheats_on" => pg.result(
+            Nav::Cheats,
+            "warn",
+            &pg.tf("cheats_err_file_on", &[("name", &file)]),
             "/cheats",
         ),
         Err(e) => pg.failed(Nav::Cheats, &e, "/cheats"),

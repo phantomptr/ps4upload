@@ -163,6 +163,36 @@ pub(crate) fn may_hold_sign_in(path: &str) -> bool {
     plain_path(path).contains("tailnet")
 }
 
+/// An answer that may hold a cloud drive's sign-in ([`without_cloud_sign_in`]).
+pub(crate) fn may_hold_cloud_sign_in(path: &str) -> bool {
+    reaches(path, "/api/sources")
+}
+
+/// A cloud drive's sign-in: the page to open, the code to type there and its QR code. As with
+/// Tailscale's link, whoever finishes it decides whose drive is connected, so only the app shows
+/// them; and whose drive it is (`account`) is the owner's to know.
+pub(crate) fn without_cloud_sign_in(path: &str, value: &mut Value) {
+    fn strip(value: &mut Value, fields: &[&str]) {
+        match value {
+            Value::Object(map) => {
+                for f in fields {
+                    map.remove(*f);
+                }
+                map.values_mut().for_each(|v| strip(v, fields));
+            }
+            Value::Array(list) => list.iter_mut().for_each(|v| strip(v, fields)),
+            _ => {}
+        }
+    }
+    let plain = plain_path(path);
+    if reaches(&plain, "/api/sources") {
+        strip(value, &["account"]);
+        if plain.contains("/sign-in") {
+            strip(value, &["url", "user_code", "qr"]);
+        }
+    }
+}
+
 /// Takes Tailscale's sign-in link out of an answer.
 pub(crate) fn without_sign_in_links(value: &mut Value) {
     match value {
@@ -192,6 +222,16 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/api/alerts/{id}"),
     ("POST", "/api/alerts/{id}"),
     ("POST", "/api/alerts/{id}/test"),
+    ("GET", "/api/archive-links"),
+    ("POST", "/api/archive-links"),
+    ("POST", "/api/archive-links/{id}/cancel"),
+    ("POST", "/api/archive-links/{id}/password"),
+    ("POST", "/api/archive-links/{id}/remove"),
+    ("POST", "/api/archive-links/{id}/retry"),
+    ("DELETE", "/api/archive-passwords"),
+    ("GET", "/api/archive-passwords"),
+    ("POST", "/api/archive-passwords"),
+    ("DELETE", "/api/archive-passwords/{id}"),
     ("GET", "/api/audit"),
     ("POST", "/api/bugreport"),
     ("POST", "/api/bugreport/ai-help"),
@@ -622,6 +662,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/sources"),
     ("POST", "/api/sources"),
     ("POST", "/api/sources/browse"),
+    ("GET", "/api/sources/cloud"),
     ("POST", "/api/sources/fetch"),
     ("GET", "/api/sources/fetch/{id}"),
     ("POST", "/api/sources/fetch/{id}/cancel"),
@@ -631,6 +672,11 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("PUT", "/api/sources/{id}"),
     ("POST", "/api/sources/{id}/host-key"),
     ("GET", "/api/sources/{id}/shares"),
+    ("DELETE", "/api/sources/{id}/sign-in"),
+    ("GET", "/api/sources/{id}/sign-in"),
+    ("POST", "/api/sources/{id}/sign-in"),
+    ("POST", "/api/sources/{id}/sign-in/finish"),
+    ("POST", "/api/sources/{id}/sign-out"),
     ("POST", "/api/sources/{id}/test"),
     ("POST", "/api/stream/destinations"),
     ("DELETE", "/api/stream/destinations/{id}"),
@@ -825,6 +871,31 @@ mod tests {
             &q("drives"),
             None
         ));
+    }
+
+    #[test]
+    fn a_cloud_sign_in_never_shows_an_agent_where_to_finish_it_or_whose_it_is() {
+        let path = "/api/sources/drive-1a2b/sign-in";
+        for p in [path, "/api//SOURCES/drive-1a2b/%73ign-in", "/api/sources"] {
+            assert!(may_hold_cloud_sign_in(p), "{p}");
+        }
+        let mut v = json!({
+            "status": "waiting", "url": "https://example.test/x", "user_code": "ABCD",
+            "qr": "https://example.test/x?c=ABCD", "expires_in": 300,
+        });
+        without_cloud_sign_in("/api//SOURCES/drive-1a2b/%73ign-in", &mut v);
+        assert_eq!(v, json!({ "status": "waiting", "expires_in": 300 }));
+        let mut v = json!({ "status": "done", "account": "me@example.test" });
+        without_cloud_sign_in(path, &mut v);
+        assert_eq!(v, json!({ "status": "done" }));
+        // The list says that a drive is signed in, not as whom; what is not a sign-in stays.
+        let mut v = json!({ "sources": [{ "id": "d", "url": "x",
+            "cloud": { "sign_in": "ok", "account": "me@example.test" } }] });
+        without_cloud_sign_in("/api/sources", &mut v);
+        assert_eq!(
+            v,
+            json!({ "sources": [{ "id": "d", "url": "x", "cloud": { "sign_in": "ok" } }] })
+        );
     }
 
     #[test]

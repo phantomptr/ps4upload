@@ -169,6 +169,29 @@ impl RemoteFile for ConsoleFile {
     }
 }
 
+/// What the package `path` on the PS4 says it is, from its header; `stamp` is its size and time.
+pub(crate) async fn read_package(
+    st: &AppState,
+    c: &Arc<Client>,
+    addr: &str,
+    path: &str,
+    stamp: (u64, u64),
+) -> Result<Package, String> {
+    library::console_package(
+        &st.library,
+        &format!("ps4://{addr}{path}"),
+        stamp,
+        path,
+        Arc::new(ConsoleFile {
+            client: c.clone(),
+            addr: addr.to_string(),
+            path: path.to_string(),
+            size: stamp.0,
+        }),
+    )
+    .await
+}
+
 /// The packages in parts among those read, by their first file: the parts' paths, that one first, and
 /// their size together. Only whole sets: what a cut-off package misses, its install says.
 async fn in_parts(
@@ -241,19 +264,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<PackagesQuery>) ->
     let mut read_all = Vec::with_capacity(found.len());
     for f in found {
         let read = if Instant::now() < until {
-            library::console_package(
-                &st.library,
-                &format!("ps4://{addr}{}", f.path),
-                (f.entry.size, f.entry.mtime),
-                &f.path,
-                Arc::new(ConsoleFile {
-                    client: c.clone(),
-                    addr: addr.clone(),
-                    path: f.path.clone(),
-                    size: f.entry.size,
-                }),
-            )
-            .await
+            read_package(&st, &c, &addr, &f.path, (f.entry.size, f.entry.mtime)).await
         } else {
             Err("not read in time".into())
         };

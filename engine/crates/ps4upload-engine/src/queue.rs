@@ -184,6 +184,10 @@ pub struct Item {
     /// followed, never started.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     attach: bool,
+    /// The name whoever added it knows it by (a list of links, archive_links): an engine that
+    /// stopped before the item's id was written down there finds the item again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tag: Option<String>,
     #[serde(skip)]
     intent: Option<Intent>,
     /// How often its upload went back on the line because its PS4 stopped answering, and the
@@ -193,6 +197,38 @@ pub struct Item {
 }
 
 impl Item {
+    /// A new item, waiting for its turn.
+    fn new(addr: String, console: String, kind: Kind, label: &str, request: Value) -> Item {
+        Item {
+            id: String::new(),
+            console,
+            addr,
+            kind,
+            label: label.chars().take(MAX_LABEL_CHARS).collect(),
+            status: Status::Queued,
+            request,
+            added_at_ms: now_ms(),
+            started_at_ms: None,
+            finished_at_ms: None,
+            phase: None,
+            job: None,
+            runs: 0,
+            error: None,
+            code: None,
+            ps4_code: None,
+            title_id: None,
+            uninstall_first: None,
+            info: None,
+            progress: None,
+            needs_password: false,
+            password: None,
+            attach: false,
+            tag: None,
+            intent: None,
+            came_back: (0, 0),
+        }
+    }
+
     /// The PS4's install of an earlier run is not this run's. One the PS4 has in hand (`attach`)
     /// is, and an upload goes on with the transfer it had.
     fn forget_install(&mut self) {
@@ -638,6 +674,90 @@ impl Queue {
         }
     }
 
+    /// Puts `item` on its PS4's line, at `position` among the waiting ones or at the end: how the
+    /// API shows it, or why not.
+    async fn put(
+        self: &Arc<Self>,
+        mut item: Item,
+        position: Option<usize>,
+    ) -> Result<Value, String> {
+        let n = self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        item.id = format!("q{}-{n}", now_ms());
+        let (id, kind, console) = (item.id.clone(), item.kind, item.console.clone());
+        let view = {
+            let mut book = self.book();
+            let waiting = book
+                .items
+                .iter()
+                .filter(|i| i.console == console && i.status.waiting())
+                .count();
+            if waiting >= MAX_WAITING {
+                return Err(format!("this PS4 already has {MAX_WAITING} items waiting"));
+            }
+            book.items.push(item);
+            if let Some(p) = position {
+                let at = book.items.len() - 1;
+                book.place(at, p);
+            }
+            let at = book.find(&id).unwrap_or(0);
+            book.view(&book.items[at])
+        };
+        ps4upload_core::clog!(Info, "queue", "{console}: {id} added ({kind:?})");
+        self.save().await;
+        self.kick(&console);
+        Ok(view)
+    }
+
+    /// Puts the install of the package at `src` on this computer on the line of the PS4 at `addr`,
+    /// as `tag`: the item's id. One that is there under that tag already stays the only one.
+    pub(crate) async fn install_as(
+        self: &Arc<Self>,
+        addr: &str,
+        src: &str,
+        tag: &str,
+    ) -> Result<String, String> {
+        if let Some(there) = self.tagged(tag) {
+            return Ok(there);
+        }
+        let (request, label) = check_request(Kind::Install, json!({ "src": src }))?;
+        let console = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        let mut item = Item::new(addr.to_string(), console, Kind::Install, &label, request);
+        item.tag = Some(tag.to_string());
+        let view = self.put(item, None).await?;
+        Ok(view["id"].as_str().unwrap_or_default().to_string())
+    }
+
+    /// The item that was added as `tag`.
+    pub(crate) fn tagged(&self, tag: &str) -> Option<String> {
+        let book = self.book();
+        let found = book.items.iter().find(|i| i.tag.as_deref() == Some(tag));
+        found.map(|i| i.id.clone())
+    }
+
+    pub(crate) fn item(&self, id: &str) -> Option<Item> {
+        let book = self.book();
+        book.find(id).map(|at| book.items[at].clone())
+    }
+
+    /// Takes an item off the line unless it runs. True when it is not there any more.
+    pub(crate) async fn take_off(self: &Arc<Self>, id: &str) -> bool {
+        {
+            let mut book = self.book();
+            let Some(at) = book.find(id) else { return true };
+            if book.items[at].status == Status::Running {
+                return false;
+            }
+            book.items.remove(at);
+        }
+        self.save().await;
+        true
+    }
+
+    /// Whether the helper of the PS4 at `addr` answers, and the PS4 is not on its way to rest.
+    pub(crate) async fn console_there(&self, addr: &str) -> bool {
+        (self.probe)(addr.to_string()).await && !crate::falls_asleep::resting(addr).await
+    }
+
     /// Whether a queue item runs on this PS4 now.
     pub fn running_on(&self, addr: &str) -> bool {
         let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
@@ -730,6 +850,12 @@ impl Queue {
             .filter(|i| i.kind != Kind::Install)
             .map(|i| ps4upload_ava1::client::host_of(&i.addr))
             .collect()
+    }
+
+    /// Whether the line of the PS4 at `addr` waits for its helper to answer.
+    pub(crate) fn waits_for_console(&self, addr: &str) -> bool {
+        let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+        self.book().waiting_for.get(&key) == Some(&WaitingFor::Console)
     }
 
     /// Every item, in order (the event feed's watcher reads it).
@@ -1729,7 +1855,7 @@ fn no_such_item(id: &str) -> Response {
 }
 
 /// The PS4's address and the key its line goes by.
-fn named_console(addr: Option<String>) -> Option<(String, String)> {
+pub(crate) fn named_console(addr: Option<String>) -> Option<(String, String)> {
     let addr = crate::need_addr(addr)?;
     let key = ps4upload_ava1::client::host_of(&addr).to_ascii_lowercase();
     (!key.is_empty()).then_some((addr, key))
@@ -1985,71 +2111,23 @@ pub async fn add(State(st): State<AppState>, Json(b): Json<AddBody>) -> Response
         .as_object_mut()
         .and_then(|o| o.remove("password"))
         .and_then(|v| v.as_str().map(String::from));
-    let label = b
-        .label
-        .map(|l| l.trim().chars().take(MAX_LABEL_CHARS).collect::<String>())
+    let status = if b.paused {
+        Status::Paused
+    } else {
+        Status::Queued
+    };
+    let label = b.label.unwrap_or_default();
+    let label = Some(label.trim())
         .filter(|l| !l.is_empty())
-        .unwrap_or(default_label);
-    let q = st.queue.clone();
-    let n = q.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-    let id = format!("q{}-{n}", now_ms());
-    let item = Item {
-        id: id.clone(),
-        console: console.clone(),
-        addr,
-        kind,
-        label,
-        status: if b.paused {
-            Status::Paused
-        } else {
-            Status::Queued
-        },
-        request,
-        added_at_ms: now_ms(),
-        started_at_ms: None,
-        finished_at_ms: None,
-        phase: None,
-        job: None,
-        runs: 0,
-        error: None,
-        code: None,
-        ps4_code: None,
-        title_id: None,
-        uninstall_first: None,
-        info: None,
-        progress: None,
-        needs_password: password.is_some(),
-        password,
-        attach: false,
-        intent: None,
-        came_back: (0, 0),
-    };
-    let view = {
-        let mut book = q.book();
-        let waiting = book
-            .items
-            .iter()
-            .filter(|i| i.console == console && i.status.waiting())
-            .count();
-        if waiting >= MAX_WAITING {
-            return fail(
-                StatusCode::CONFLICT,
-                "busy",
-                format!("this PS4 already has {MAX_WAITING} items waiting"),
-            );
-        }
-        book.items.push(item);
-        if let Some(p) = b.position {
-            let at = book.items.len() - 1;
-            book.place(at, p);
-        }
-        let at = book.find(&id).unwrap_or(0);
-        book.view(&book.items[at])
-    };
-    ps4upload_core::clog!(Info, "queue", "{console}: {id} added ({kind:?})");
-    q.save().await;
-    q.kick(&console);
-    (StatusCode::CREATED, Json(view)).into_response()
+        .unwrap_or(&default_label);
+    let mut item = Item::new(addr, console, kind, label, request);
+    item.status = status;
+    item.needs_password = password.is_some();
+    item.password = password;
+    match st.queue.put(item, b.position).await {
+        Ok(view) => (StatusCode::CREATED, Json(view)).into_response(),
+        Err(e) => fail(StatusCode::CONFLICT, "busy", e),
+    }
 }
 
 /// `GET /api/queue/{id}` → the item.
@@ -2137,12 +2215,29 @@ pub async fn resume(
         }
     };
     let q = st.queue.clone();
+    // An archive whose typed password was not kept: one of the saved ones may open it.
+    let saved = match q
+        .item(&id)
+        .filter(|i| i.needs_password && i.password.is_none())
+    {
+        Some(i) => {
+            let archive = PathBuf::from(i.request["archive"].as_str().unwrap_or_default());
+            let on = std::sync::atomic::AtomicBool::new(false);
+            st.archive_passwords
+                .password_for(&archive, None, &Arc::new(on))
+                .await
+        }
+        None => None,
+    };
     let (view, console) = {
         let mut book = q.book();
         let Some(at) = book.find(&id) else {
             return no_such_item(&id);
         };
         let i = &mut book.items[at];
+        if i.password.is_none() {
+            i.password = saved;
+        }
         let from_ps4 = i.request["src"]
             .as_str()
             .is_some_and(crate::console_source::is_console);
@@ -2368,6 +2463,7 @@ mod tests {
             needs_password: false,
             password: None,
             attach: false,
+            tag: None,
             intent: None,
             came_back: (0, 0),
         }

@@ -16,3 +16,5 @@ PS4Upload content.
   `sub/deep/c.txt` = `deep ` 3000 times. `pw-rar4-headers.rar`: RAR 4, encrypted names; opened only with
   a wrong password here.
 - `large-dictionary.rar`: 60 crafted bytes, one entry that asks for a dictionary over 4 GB.
+- `pw-rar4-data.rar`: RAR 4 with only its data encrypted; password `this is a long RAR 4 password, 46
+  characters!!` (on one line). `rar5.rar`: the same files with no password.

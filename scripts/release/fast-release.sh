@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Release from a branch in one command: PR, gate, merge, tag, publish, verify. Always a
-# PRE-RELEASE: promote it by hand after a PS4 test (verify-release.sh --promote).
+# Release from a branch in one command: PR, gate, merge, tag, publish, verify, latest. There
+# is no pre-release: once every file is there and checked, the release goes out as the latest.
 #
 #   scripts/release/fast-release.sh <X.Y.Z>             # merge only when the PR gate passes
 #   scripts/release/fast-release.sh <X.Y.Z> --no-gate   # merge at once, tag without waiting for ci
@@ -17,8 +17,11 @@
 #      and lint when the client changed.
 #   4. Push, open a PR, then scripts/release/merge-when-green.sh: waits for `PR gate` and merges
 #      ONLY on a pass (--no-gate: squash-merge with --admin at once).
-#   5. Dispatches release-tag (prerelease=true; force=true only with --no-gate), waits for the
-#      tag, then for publish, then runs verify-release.sh.
+#   5. Dispatches release-tag (force=true only with --no-gate), waits for the tag, then for publish.
+#      publish collects the files in a draft, which nobody else sees and where its retry can still add
+#      a phone app or a package whose build failed.
+#   6. verify-release.sh --publish: checks every file and makes the draft the latest release. A failed
+#      check stops here, and people keep getting the version before.
 #
 # It never switches the branch you are on: after it, `git switch main && git pull` yourself.
 
@@ -104,6 +107,8 @@ has() { grep -qE "$1" <<<"$CHANGED"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
+# Everyone who supported us since the last release is thanked in this one.
+check supporters node scripts/supporters.mjs --check
 check tauri-versions node scripts/check-tauri-versions.mjs
 if has '^(scripts|\.github)/'; then
   # (SC2337 is newer than ci's shellcheck.)
@@ -157,11 +162,11 @@ else
 fi
 echo "PR #$PR merged"
 
-step "5. Tag v$V (pre-release) and publish"
+step "5. Tag v$V and publish"
 # This dispatch's own run: run ids only grow, so the first one newer than the newest before it.
 BEFORE="$(gh run list -R "$REPO" --workflow release-tag.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
 [[ "$BEFORE" =~ ^[0-9]+$ ]] || fail "could not read the release-tag runs"
-gh workflow run -R "$REPO" release-tag.yml --ref main -f version="$V" -f prerelease=true -f force="$FORCE" \
+gh workflow run -R "$REPO" release-tag.yml --ref main -f version="$V" -f draft=true -f force="$FORCE" \
   || fail "could not dispatch release-tag"
 TAG_RUN=""
 for _ in $(seq 1 30); do
@@ -186,8 +191,23 @@ done
 echo "publish run $PUB (about 30 minutes)"
 gh run watch -R "$REPO" "$PUB" --exit-status --interval 60 >/dev/null \
   || fail "publish failed: gh run view -R $REPO $PUB --log-failed"
-scripts/release/verify-release.sh "v$V"
+
+step "6. Check every file, then make it the latest"
+# A phone app or package whose build failed is built again by publish itself (up to 3 attempts), but
+# only while the release is not the latest yet: wait for it.
+for try in 1 2 3; do
+  FILES="$(scripts/release/verify-release.sh "v$V" 2>&1)" || { echo "$FILES"; fail "v$V is not whole (above): it stays a draft"; }
+  MISSING="$(grep '^note  no ' <<<"$FILES" || true)"
+  [ -n "$MISSING" ] || break
+  echo "$MISSING"
+  [ "$try" -lt 3 ] || fail "v$V stays a draft: the files above are still missing. To go without them: scripts/release/verify-release.sh v$V --publish"
+  sleep 180
+  gh run watch -R "$REPO" "$PUB" --interval 60 >/dev/null || true
+done
+scripts/release/verify-release.sh "v$V" --publish \
+  || fail "v$V stays a draft: fix what is named above, then scripts/release/verify-release.sh v$V --publish"
+# The website keeps a copy of the newest release, and the iPhone source.
+gh workflow run -R "$REPO" pages.yml --ref main >/dev/null || echo "note: could not start pages.yml; it also runs once a day"
 echo
-echo "v$V is out as a pre-release: https://github.com/$REPO/releases/tag/v$V"
-echo "Try it on the PS4 (TESTING.md, \"On a PS4\"), then: scripts/release/verify-release.sh v$V --promote"
+echo "v$V is the latest release: https://github.com/$REPO/releases/tag/v$V"
 echo "This checkout is still on $BRANCH: git switch main && git pull --ff-only"

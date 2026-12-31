@@ -327,6 +327,46 @@ static void test_persist_and_prune(void) {
     }
 }
 
+static int on_drive(const char *what) {
+    static char text[64 * 1024];
+    char path[400];
+    FILE *f;
+    size_t n = 0;
+    snprintf(path, sizeof path, "%s/v1/devices", g_dir);
+    f = fopen(path, "rb");
+    if (f) {
+        n = fread(text, 1, sizeof text - 1, f);
+        fclose(f);
+    }
+    text[n] = 0;
+    return has(text, what);
+}
+
+/* Around rest mode: a device seen again waits, a new one and what a person changed do not. */
+static void test_saves_wait(void) {
+    char t[32];
+    start();
+    CHECK(admit(1, "Mac", HOME) == 1);
+    online(1, HOME);
+    call(MESH_HELLO, 1, "{\"name\":\"Mac\",\"app\":\"0.0.9\"}");
+    mesh_hold_saves(1);
+    snprintf(t, sizeof t, "%llu", (unsigned long long)(g_now += 5000));
+    CHECK(admit(1, "Mac", HOME) == 1);
+    call(MESH_HELLO, 1, "{\"name\":\"Mac\",\"app\":\"0.0.9\"}");
+    CHECK(!on_drive(t));
+    CHECK(admit(2, "Pixel", HOME) == 1 && on_drive("Pixel") && on_drive(t));
+    snprintf(t, sizeof t, "%llu", (unsigned long long)(g_now += 5000));
+    CHECK(admit(1, "Mac", HOME) == 1 && !on_drive(t));
+    call(MESH_DEVICE, 1, "{\"op\":\"rename\",\"id\":\"02000000000000000000000000000000000000000000000000000000000000ab\",\"name\":\"Kitchen\"}");
+    CHECK(on_drive("Kitchen") && on_drive(t));
+    snprintf(t, sizeof t, "%llu", (unsigned long long)(g_now += 5000));
+    CHECK(admit(1, "Mac", HOME) == 1 && !on_drive(t));
+    mesh_hold_saves(0);
+    CHECK(on_drive(t));
+    snprintf(t, sizeof t, "%llu", (unsigned long long)(g_now += 5000));
+    CHECK(admit(1, "Mac", HOME) == 1 && on_drive(t));
+}
+
 static void test_events(void) {
     start();
     online(1, HOME);
@@ -545,6 +585,7 @@ int main(void) {
     test_hello_and_state();
     test_odd_names();
     test_persist_and_prune();
+    test_saves_wait();
     test_events();
     test_locks();
     test_no_folder();
