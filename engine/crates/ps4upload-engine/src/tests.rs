@@ -1625,6 +1625,46 @@ async fn uninstall_of_the_running_game_is_refused_with_its_reason() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_deleted_add_on_is_out_of_the_next_games_list() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("addon-unlisted");
+    let (app_db, ac) = crate::games::tests::fixture(&dir.0);
+    node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
+    let list = |sql: &str| {
+        let db = rusqlite::Connection::open(&ac).unwrap();
+        db.execute_batch(sql).unwrap();
+        drop(db);
+        std::fs::read(&ac).unwrap()
+    };
+    let before = list("UPDATE addcont SET content_id='UP0082-CUSA07211_00-DLCONE0000000000'");
+    node.put(crate::games::ADDCONT_DB, before);
+    let after = list("DELETE FROM addcont");
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine-data"));
+    let a = start(st).await;
+    let add_ons = || async {
+        let (_, v) = req(a, "GET", "/api/ps4/games?addr=127.0.0.1", b"").await;
+        let games = v["games"].as_array().unwrap().clone();
+        let g = games.iter().find(|g| g["title_id"] == "CUSA07211").unwrap();
+        g["add_ons"].as_array().unwrap().len()
+    };
+    assert_eq!(add_ons().await, 1);
+    // The PS4's list follows a moment after the folder.
+    let late = async {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        node.put(crate::games::ADDCONT_DB, after);
+    };
+    let asked = body(json!({"addr":"127.0.0.1","title_id":"CUSA07211","label":"DLCONE0000000000"}));
+    let gone = async {
+        let (code, v) = req(a, "POST", "/api/ps4/addon/uninstall", &asked).await;
+        assert_eq!(code, 200, "{v}");
+        add_ons().await
+    };
+    let (_, left) = tokio::join!(late, gone);
+    assert_eq!(left, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_addon_is_deleted_by_its_content_id() {
     let node = TestNode::start().await;
     let a = start(state(Some(node.client.clone()))).await;

@@ -388,7 +388,8 @@ pub(crate) fn addon_target(
 
 /// `POST /api/ps4/addon/uninstall {addr, title_id, content_id}` (or `label` for `content_id`) →
 /// `{ok:true, title_id, label, path}` once the add-on's folder is gone: the PS4 removes one
-/// installed add-on, as its Settings › Storage does; its package files are not touched. 400
+/// installed add-on, as its Settings › Storage does; its package files are not touched. The PS4's
+/// own list can drop it a moment later: that is waited for too, 5 s at most. 400
 /// `bad_request`; not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4
 /// said no: 409 `refused` (`code`); the folder still there 15 s later: 409 `still_there`; a
 /// helper from before it: 400 `bad_request` (the app asks the GET first). Not tested on a PS4 yet.
@@ -414,13 +415,16 @@ pub async fn addon_uninstall(
     // The helper waits for the folder to go: this call has a longer wait (api::call_timeout).
     match crate::api::text_call_value(
         &st,
-        Some(addr),
+        Some(addr.clone()),
         gen::METHOD_PKG_INSTALL,
         json!({ "op": "uninstall_addon", "title_id": tid, "label": label }),
     )
     .await
     {
-        Ok(v) => Json(v).into_response(),
+        Ok(v) => {
+            crate::games::add_on_unlisted(&st, &addr, &tid, &label).await;
+            Json(v).into_response()
+        }
         Err(r) => *r,
     }
 }

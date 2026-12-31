@@ -313,6 +313,27 @@ pub(crate) async fn installed(
     load(st, c, addr, false).await
 }
 
+/// Waits until the PS4's own list no longer has a deleted add-on, so that the next answer does not
+/// show it again. Its folder is gone already: when the list can't be read or keeps it, that is all.
+pub(crate) async fn add_on_unlisted(st: &AppState, addr: &str, tid: &str, label: &str) {
+    let Some(c) = st.client.clone() else { return };
+    let (whose, which) = (format!("-{tid}_"), format!("-{label}"));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let Ok(games) = load(st, &c, addr, true).await else {
+            return;
+        };
+        let listed = games
+            .iter()
+            .flat_map(|g| &g.add_ons)
+            .any(|a| a.content_id.contains(&whose) && a.content_id.ends_with(&which));
+        if !listed || std::time::Instant::now() >= until {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+    }
+}
+
 /// A copy of one of the PS4's databases, removed when it has been read.
 struct Copied(PathBuf);
 

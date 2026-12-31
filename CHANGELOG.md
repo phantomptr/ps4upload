@@ -4,6 +4,13 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **A deleted add-on is gone from the list at once.** Right after deleting one on a game's page, a refresh could still
+  show it for a moment. Not tested on a PS4 yet.
+
+---
+
 ## 14.0.22
 
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
