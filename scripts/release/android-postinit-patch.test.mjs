@@ -142,8 +142,12 @@ test("MainActivity pins the text size and asks for the local network at launch",
   try {
     patch(root);
     const kt = readFileSync(p.activity, "utf8");
-    assert.ok(kt.startsWith("// ps4upload-patch-rev: 9\n"));
+    assert.ok(kt.startsWith("// ps4upload-patch-rev: 10\n"));
     assert.equal(count(kt, "webView.settings.textZoom = 100"), 1);
+    // No white layer over the whole page after a controller's first press (#228).
+    const highlight = "    if (android.os.Build.VERSION.SDK_INT >= 26) webView.defaultFocusHighlightEnabled = false\n";
+    assert.equal(count(kt, highlight), 1);
+    assert.ok(kt.slice(kt.indexOf("override fun onWebViewCreate(")).split("\n  }\n")[0].includes(highlight));
     assert.match(kt, /super\.onCreate\(savedInstanceState\)\n {4}(if \(savedInstanceState == null\) ShareIntake\.handle\(this, intent\)\n {4})?(padsWatch\(\)\n {4})?requestLocalNetwork\(\)\n/);
     assert.equal(count(kt, "private fun requestLocalNetwork(openSettings: Boolean = false)"), 1);
     assert.match(kt, /SDK_INT < 37 \|\|/);
@@ -454,7 +458,7 @@ test("patching twice changes nothing, and an older patch starts again from the t
     assert.equal(readFileSync(p.manifest, "utf8"), once.manifest);
     assert.equal(readFileSync(p.props, "utf8"), once.props);
     // What an older revision of the script left behind.
-    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 9", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
+    writeFileSync(p.activity, once.kt.replace("ps4upload-patch-rev: 10", "ps4upload-patch-rev: 1").replace("textZoom = 100", "textZoom = 90"));
     patch(root);
     assert.equal(readFileSync(p.activity, "utf8"), once.kt);
   } finally {

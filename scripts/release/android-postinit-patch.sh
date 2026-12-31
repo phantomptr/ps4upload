@@ -22,6 +22,10 @@
 #    Font size setting does not blow up dense rows. (Display size scales the whole page and is
 #    left alone.)
 #
+#    There too: no Android focus highlight over the page. After a D-pad press as the first input it
+#    was a 30 % white layer over the whole app that a touch did not take away (#228, a PlayStation
+#    Portal; measured on an Android 13 emulator with PS5Upload's app: 98,98,99 with it, 30,30,32
+#    without).
 # 4) Android 17's local network permission. From targetSdk 37 (what `tauri android init`
 #    generates), connections to devices on the local network need ACCESS_LOCAL_NETWORK, a runtime
 #    permission: without it every connection to the PS4 fails. Declared, asked for at launch,
@@ -179,7 +183,7 @@ fi
 # template and is patched again.
 python3 - "$mainactivity" <<'PY'
 import sys
-REV = "// ps4upload-patch-rev: 9\n"
+REV = "// ps4upload-patch-rev: 10\n"
 TEMPLATE = """package com.phantomptr.ps4upload
 
 import android.os.Bundle
@@ -213,6 +217,9 @@ method = '''
   // multiplies every font by it and dense rows clip). textZoom is text only, not pinch-zoom.
   override fun onWebViewCreate(webView: android.webkit.WebView) {
     webView.settings.textZoom = 100
+    // The page draws its own focus rings. Without this Android lays its focus highlight over the whole
+    // page, a white layer, once a D-pad or controller key is the first input.
+    if (android.os.Build.VERSION.SDK_INT >= 26) webView.defaultFocusHighlightEnabled = false
     super.onWebViewCreate(webView)
   }
 '''
@@ -221,7 +228,7 @@ if idx == -1:
     sys.exit("::error::could not find the class's closing brace in MainActivity.kt")
 src = src[:idx] + method + src[idx:]
 open(path, "w", encoding="utf-8").write(src)
-print("patched MainActivity.kt: textZoom 100")
+print("patched MainActivity.kt: textZoom 100, no focus highlight over the page")
 PY
 
 # --- (3b) the window's colour before the page paints ----------------

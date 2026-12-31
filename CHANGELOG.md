@@ -75,7 +75,8 @@ What's new in PS4Upload, written for humans.
 - **A list the PS4 did not send is an error now**, not "nothing is missing" or "no captures". Health also says
   why a repair did not work.
 - **Remote Play on a PlayStation Portal, a phone or a TV:** "Ctrl+Alt to release" no longer sits on the picture
-  where there is no mouse. Reported from a real PlayStation Portal.
+  where there is no mouse, and the white layer that lay over the whole app after pressing a direction button first
+  is gone. Reported from a real PlayStation Portal; the fix was measured on an Android 13 emulator, not on a Portal.
 
 ## 14.0.20
 
