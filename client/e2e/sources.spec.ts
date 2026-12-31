@@ -84,7 +84,7 @@ test("adding a source checks the form and sends no password back to the page", a
     return undefined;
   });
   await openScreen(page, "/shared-folders", "Shared Folders");
-  await expect(page.getByText("No source saved yet.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Add your NAS, another computer or a cloud drive", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Add a server" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();

@@ -3140,11 +3140,65 @@ export async function deleteUncheckedPackage(path: string, opts?: RequestOptions
   await request("/api/fpkg/unchecked/delete", { method: "POST", json: { path }, ...opts });
 }
 
-// ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV) ─────────────────────────────
+// ─── Network sources: NAS and servers (SMB, FTP, FTPS, SFTP, WebDAV), and cloud drives ───────────
 
-export type SourceProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs" | "nfs";
+/** The cloud drives, all read only. */
+export type CloudProtocol = "gdrive" | "onedrive" | "baidu" | "dropbox";
 
-export const SOURCE_PROTOCOLS: readonly SourceProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs", "nfs"];
+export type ServerProtocol = "smb" | "ftp" | "ftps" | "sftp" | "webdav" | "webdavs" | "nfs";
+
+export type SourceProtocol = ServerProtocol | CloudProtocol;
+
+export const SOURCE_PROTOCOLS: readonly ServerProtocol[] = ["smb", "ftp", "ftps", "sftp", "webdav", "webdavs", "nfs"];
+
+const CLOUD_PROTOCOLS: readonly CloudProtocol[] = ["gdrive", "onedrive", "baidu", "dropbox"];
+
+/** What the person brings from a service's console: nothing, an ID, or an ID and a secret. */
+export type CloudKey = "none" | "id" | "id_and_secret";
+
+/** One cloud drive this engine knows. */
+export interface CloudService {
+  id: CloudProtocol;
+  /** false: not offered in this version. */
+  available: boolean;
+  key: CloudKey;
+  /** Baidu: only the app's own folder can be opened, so the app's name goes in `share`. */
+  appFolder: boolean;
+}
+
+/** A cloud drive's sign-in, as the list has it. */
+export interface CloudState {
+  /** none: never signed in, or signed out here; again: it expired or was withdrawn. */
+  signIn: "none" | "ok" | "again";
+  /** Whom it is signed in as ("" when the service did not say). */
+  account: string;
+}
+
+/** A cloud drive's sign-in under way. */
+export type SignIn =
+  | { status: "none" }
+  | {
+      status: "waiting";
+      /** paste: the page shows a code to paste here; else what is pasted is the page's address. */
+      kind: string;
+      /** The page to open. */
+      url: string;
+      /** What to type there ("" for none). */
+      userCode: string;
+      /** What a QR code should hold ("" for none). */
+      qr: string;
+      /** Whether something may be pasted ({@link finishCloudSignIn}). */
+      paste: boolean;
+    }
+  | { status: "done"; account: string }
+  | {
+      status: "denied" | "expired" | "failed";
+      reason: string;
+      error: string;
+      hint: string;
+      /** The app's own words, where the engine was not what refused. */
+      key?: string;
+    };
 
 /** A saved source as the engine lists it (never its password). */
 export interface Source {
@@ -3166,6 +3220,8 @@ export interface Source {
   /** Games may rename package files here (off unless turned on). */
   allowRename: boolean;
   hasSecret: boolean;
+  /** Cloud drives only. There `user` is the client ID, `share` Baidu's app name, `host` empty. */
+  cloud?: CloudState;
 }
 
 /** What the add/edit form sends. A password left empty keeps the saved one (editing). */
@@ -3183,13 +3239,17 @@ export interface SourceForm {
   password?: string;
   keyPem?: string;
   keyPassphrase?: string;
+  /** Cloud drives whose key has two parts. Left empty on an edit, the saved one stays. */
+  clientSecret?: string;
 }
 
 export function parseSource(v: unknown): Source | null {
   const o = obj(v);
   const id = str(o, "id");
-  const protocol = SOURCE_PROTOCOLS.find((p) => p === o.protocol);
+  const cloudDrive = CLOUD_PROTOCOLS.find((p) => p === o.protocol);
+  const protocol = cloudDrive ?? SOURCE_PROTOCOLS.find((p) => p === o.protocol);
   if (!id || !protocol) return null;
+  const cloud = obj(o.cloud);
   return {
     id,
     name: str(o, "name") ?? id,
@@ -3204,6 +3264,14 @@ export function parseSource(v: unknown): Source | null {
     insecureTls: o.insecure_tls === true,
     allowRename: o.allow_rename === true,
     hasSecret: o.has_secret === true,
+    ...(cloudDrive
+      ? {
+          cloud: {
+            signIn: cloud.sign_in === "ok" || cloud.sign_in === "again" ? cloud.sign_in : "none",
+            account: str(cloud, "account") ?? "",
+          },
+        }
+      : {}),
   };
 }
 
@@ -3225,7 +3293,81 @@ function sourceBody(form: SourceForm, id?: string): unknown {
     password: form.password || undefined,
     key_pem: form.keyPem || undefined,
     key_passphrase: form.keyPassphrase || undefined,
+    client_secret: form.clientSecret?.trim() || undefined,
   };
+}
+
+/** The cloud drives this engine offers. */
+export async function listCloudServices(opts?: RequestOptions): Promise<CloudService[]> {
+  const json = obj(await request("/api/sources/cloud", opts));
+  const out: CloudService[] = [];
+  for (const item of Array.isArray(json.services) ? json.services : []) {
+    const o = obj(item);
+    const id = CLOUD_PROTOCOLS.find((p) => p === o.id);
+    if (!id) continue;
+    out.push({
+      id,
+      available: o.available === true,
+      key: o.key === "id" || o.key === "id_and_secret" ? o.key : "none",
+      appFolder: o.app_folder === true,
+    });
+  }
+  return out;
+}
+
+export function parseSignIn(v: unknown): SignIn {
+  const o = obj(v);
+  switch (o.status) {
+    case "waiting":
+      return {
+        status: "waiting",
+        kind: str(o, "kind") ?? "",
+        url: str(o, "url") ?? "",
+        userCode: str(o, "user_code") ?? "",
+        qr: str(o, "qr") ?? "",
+        paste: o.paste === true,
+      };
+    case "done":
+      return { status: "done", account: str(o, "account") ?? "" };
+    case "denied":
+    case "expired":
+    case "failed":
+      return { status: o.status, reason: str(o, "reason") ?? "", error: str(o, "error") ?? "", hint: str(o, "hint") ?? "" };
+    default:
+      return { status: "none" };
+  }
+}
+
+/** Starts signing in to a saved cloud drive, in the place of a sign-in under way. The texts are what
+ *  the browser's tab says at the end. */
+export async function startCloudSignIn(id: string, doneText: string, failedText: string, opts?: RequestOptions): Promise<SignIn> {
+  return parseSignIn(
+    await request(`/api/sources/${q(id)}/sign-in`, {
+      method: "POST",
+      json: { done_text: doneText, failed_text: failedText },
+      timeoutMs: 60000,
+      ...opts,
+    }),
+  );
+}
+
+export async function cloudSignInStatus(id: string, opts?: RequestOptions): Promise<SignIn> {
+  return parseSignIn(await request(`/api/sources/${q(id)}/sign-in`, opts));
+}
+
+export async function cancelCloudSignIn(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}/sign-in`, { method: "DELETE", ...opts });
+}
+
+/** The address the browser stopped at, pasted. */
+export async function finishCloudSignIn(id: string, pasted: string, opts?: RequestOptions): Promise<SignIn> {
+  return parseSignIn(
+    await request(`/api/sources/${q(id)}/sign-in/finish`, { method: "POST", json: { pasted }, timeoutMs: 90000, ...opts }),
+  );
+}
+
+export async function signOutOfCloud(id: string, opts?: RequestOptions): Promise<void> {
+  await request(`/api/sources/${q(id)}/sign-out`, { method: "POST", ...opts });
 }
 
 export async function listSources(opts?: RequestOptions): Promise<Source[]> {
@@ -3356,13 +3498,15 @@ export function isSourcePath(path: string): boolean {
   return path.trim().startsWith("remote://");
 }
 
-export async function browseSource(path: string, cursor?: string, opts?: RequestOptions): Promise<SourcePage> {
+/** `refresh`: a cloud drive's list is kept for some minutes (Baidu allows few requests); this asks anew. */
+export async function browseSource(path: string, cursor?: string, opts?: RequestOptions & { refresh?: boolean }): Promise<SourcePage> {
+  const { refresh, ...rest } = opts ?? {};
   const json = obj(
     await request("/api/sources/browse", {
       method: "POST",
-      json: { path, cursor: cursor || undefined },
+      json: { path, cursor: cursor || undefined, refresh: refresh || undefined },
       timeoutMs: 60000,
-      ...opts,
+      ...rest,
     }),
   );
   const entries: SourceEntry[] = [];

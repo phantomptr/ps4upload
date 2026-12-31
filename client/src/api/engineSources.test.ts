@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EngineError, browseSource, listSources, parseSource, parseSourcePath, sourcePath, testSource } from "./engine";
+import { EngineError, addSource, browseSource, listCloudServices, listSources, parseSignIn, parseSource, parseSourcePath, sourcePath, testSource } from "./engine";
+import { takesFiles } from "../lib/cloudDrives";
 import { explainError } from "../lib/errorText";
 import { remoteName } from "../state/sourceSend";
 
@@ -59,5 +60,45 @@ describe("network sources", () => {
     ]) {
       expect(explainError(new EngineError("http", "x", 502, reason)).key).toBe(key);
     }
+  });
+
+  it("reads a cloud drive's sign-in, and offers what the engine offers", async () => {
+    const drive = parseSource({ id: "d", protocol: "gdrive", cloud: { sign_in: "ok", account: "me@example.test" } });
+    expect(drive).toMatchObject({ protocol: "gdrive", host: "", cloud: { signIn: "ok", account: "me@example.test" } });
+    expect(parseSource({ id: "d", protocol: "baidu" })?.cloud).toEqual({ signIn: "none", account: "" });
+    expect(parseSource({ id: "n", protocol: "smb" })?.cloud).toBeUndefined();
+    expect(takesFiles({ protocol: "smb" })).toBe(true);
+    expect(["gdrive", "onedrive", "baidu", "nfs"].some((p) => takesFiles({ protocol: p as "nfs" }))).toBe(false);
+    const services = await listCloudServices({
+      fetchImpl: answer(200, {
+        services: [
+          { id: "baidu", available: true, key: "id_and_secret", app_folder: true },
+          { id: "dropbox", available: false, key: "none" },
+          { id: "later", available: true },
+        ],
+      }),
+    });
+    expect(services).toEqual([
+      { id: "baidu", available: true, key: "id_and_secret", appFolder: true },
+      { id: "dropbox", available: false, key: "none", appFolder: false },
+    ]);
+    expect(parseSignIn({ status: "waiting", kind: "code", url: "u", user_code: "AB" })).toMatchObject({ userCode: "AB", paste: false });
+    expect(parseSignIn({ status: "later" })).toEqual({ status: "none" });
+  });
+
+  it("sends a cloud drive's secret only when one was typed, and asks anew when told to", async () => {
+    const sent: unknown[] = [];
+    const fetchImpl = async (_url: unknown, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify({ id: "d", protocol: "gdrive", entries: [] }), { status: 200 });
+    };
+    await addSource({ name: "D", protocol: "gdrive", host: "", user: "id", clientSecret: " s " }, { fetchImpl });
+    await addSource({ name: "D", protocol: "gdrive", host: "", user: "id", clientSecret: "" }, { fetchImpl });
+    await browseSource("remote://d/", undefined, { fetchImpl, refresh: true });
+    await browseSource("remote://d/", undefined, { fetchImpl });
+    expect(sent[0]).toMatchObject({ client_secret: "s", source: { protocol: "gdrive", user: "id" } });
+    expect(sent[1]).not.toHaveProperty("client_secret");
+    expect(sent[2]).toEqual({ path: "remote://d/", refresh: true });
+    expect(sent[3]).toEqual({ path: "remote://d/" });
   });
 });

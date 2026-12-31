@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { Bell, CheckCircle2, ChevronLeft, ChevronRight, FolderOpen, Gamepad2, Network, Plus, TriangleAlert, XCircle } from "lucide-react";
 import { gameIconUrl, listGames, listSources, type Game, type Source, type Volume } from "../api/engine";
 import { Button, Callout, Card, ErrorCard, Spinner } from "../components";
+import { cloudName, isCloud } from "../lib/cloudDrives";
 import { driveRows, lowOnSpace } from "../lib/drives";
 import { formatBytes } from "../lib/format";
 import { healthChecks, type HealthCheck } from "../lib/hardware";
@@ -229,7 +230,11 @@ export function ServersCard() {
               <span className="min-w-0 flex-1 truncate text-sm font-medium" dir="auto">
                 {s.name}
               </span>
-              <span className="text-xs text-[var(--color-muted)] uppercase">{s.protocol}</span>
+              {isCloud(s.protocol) ? (
+                <span className="text-xs text-[var(--color-muted)]">{cloudName(s.protocol, tr)}</span>
+              ) : (
+                <span className="text-xs text-[var(--color-muted)] uppercase">{s.protocol}</span>
+              )}
               <Button size="sm" variant="ghost" leftIcon={<FolderOpen size={14} aria-hidden />} onClick={() => navigate(`/shared-folders?browse=${encodeURIComponent(s.id)}`)}>
                 {tr("sources_browse")}
               </Button>

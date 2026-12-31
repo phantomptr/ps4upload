@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import clsx from "clsx";
-import { ArrowUp, File, Folder, FolderSearch, LayoutGrid, Loader2, Network, PackagePlus, Pencil, Plus, RefreshCw, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowUp, Cloud, ExternalLink, File, Folder, FolderSearch, LayoutGrid, Loader2, LogIn, LogOut, Network, PackagePlus, Pencil, Plus, RefreshCw, Send, Server, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   acceptSourceKey,
   addSource,
   browseSource,
   deleteSource,
+  listCloudServices,
   listSourceShares,
   listSources,
+  signOutOfCloud,
   sourcePath,
   testSource,
   testSourceForm,
   updateSource,
   SOURCE_PROTOCOLS,
+  type CloudService,
+  type ServerProtocol,
   type Source,
   type SourceEntry,
   type SourceForm,
@@ -26,23 +30,26 @@ import { Card } from "../components/Card";
 import { SectionHeading } from "../components/SectionHeading";
 import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
+import { CLOUD_KEY_GUIDE, cloudName, isCloud } from "../lib/cloudDrives";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { GAMES_LINK } from "../lib/gamesTab";
 import { isPackagePath } from "../lib/install";
 import { parseFolders, uniqueFolders } from "../lib/library";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { openLink } from "../lib/webLink";
 import { useInstallQueue } from "../state/installQueue";
 import { useTr } from "../state/lang";
 import { useSelectedConsole } from "../state/selectedConsole";
 import { useConfirm } from "../components/ConfirmDialog";
 import { namesIn } from "../lib/folderNames";
 import { remoteName, sendFromSource } from "../state/sourceSend";
+import { CloudSignIn } from "./CloudSignIn";
 
 /** The game folders as saved on this device (Games keeps them the same as the engine's). */
 const LIBRARY_FOLDERS_KEY = "ps4upload.library.folders";
 
-const DEFAULT_PORTS: Record<SourceProtocol, number> = {
+const DEFAULT_PORTS: Record<ServerProtocol, number> = {
   smb: 445,
   ftp: 21,
   ftps: 21,
@@ -65,6 +72,9 @@ export function ServersSection() {
   const [editing, setEditing] = useState<Source | "new" | null>(null);
   const [browsing, setBrowsing] = useState<Source | null>(null);
   const [removing, setRemoving] = useState<Source | null>(null);
+  /** The saved cloud drive that is being signed in to. */
+  const [signingIn, setSigningIn] = useState<Source | null>(null);
+  const [services, setServices] = useState<CloudService[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [tests, setTests] = useState<Record<string, SourceTest | "busy">>({});
 
@@ -79,13 +89,17 @@ export function ServersSection() {
 
   useEffect(() => {
     void load();
+    // An engine that has no cloud drives: none are offered.
+    listCloudServices({ quiet: true }).then(setServices, () => {});
   }, [load]);
 
   // Every server is looked at once the list is in, so the dots mean something. Quietly: a server
-  // that is off is the dot's to say, not a red line under each.
+  // that is off is the dot's to say, not a red line under each. Not the cloud drives: the engine knows
+  // whether they are signed in, and a look uses up the few requests Baidu allows.
   const [status, setStatus] = useState<Record<string, ServerStatus>>({});
   const check = useCallback((list: readonly Source[]) => {
     for (const s of list) {
+      if (isCloud(s.protocol)) continue;
       testSource(s.id, { quiet: true }).then(
         (r) => setStatus((m) => ({ ...m, [s.id]: serverStatus(r) })),
         () => setStatus((m) => ({ ...m, [s.id]: "offline" })),
@@ -141,11 +155,23 @@ export function ServersSection() {
     }
   };
 
+  const signOut = async (s: Source) => {
+    try {
+      await signOutOfCloud(s.id);
+      logAction(`sources: signed out of a cloud drive (${s.protocol})`);
+      setTests(({ [s.id]: _gone, ...rest }) => rest);
+      if (browsing?.id === s.id) setBrowsing(null);
+      await load();
+    } catch (e) {
+      setNotice({ tone: "bad", text: errorText(tr, e) });
+    }
+  };
+
   const remove = async (s: Source) => {
     setRemoving(null);
     try {
       await deleteSource(s.id);
-      logAction(`sources: removed ${s.id}`);
+      logAction(`sources: removed ${logName(s)}`);
       if (browsing?.id === s.id) setBrowsing(null);
       await load();
     } catch (e) {
@@ -193,12 +219,14 @@ export function ServersSection() {
                 key={s.id}
                 source={s}
                 test={tests[s.id]}
-                status={status[s.id]}
+                status={shownStatus(s, status[s.id])}
                 onTest={() => void test(s)}
                 onTrust={(fp) => void trust(s, fp)}
                 onEdit={() => setEditing(s)}
                 onRemove={() => setRemoving(s)}
                 onBrowse={() => setBrowsing(s)}
+                onSignIn={() => setSigningIn(s)}
+                onSignOut={() => void signOut(s)}
               />
             ))}
           </ul>
@@ -219,13 +247,33 @@ export function ServersSection() {
       {editing && (
         <SourceDialog
           source={editing === "new" ? null : editing}
+          services={services}
           onClose={() => setEditing(null)}
           onSaved={(s) => {
             setEditing(null);
             void load();
-            void test(s);
+            if (!s.cloud) void test(s);
+            // Only its name or start folder changed: the sign-in stands.
+            else if (s.cloud.signIn !== "ok") setSigningIn(s);
           }}
         />
+      )}
+
+      {signingIn && isCloud(signingIn.protocol) && (
+        <Dialog title={signingIn.name} onClose={() => setSigningIn(null)}>
+          <CloudSignIn
+            id={signingIn.id}
+            service={cloudName(signingIn.protocol, tr)}
+            onDone={() => {
+              const id = signingIn.id;
+              logAction(`sources: signed in to a cloud drive (${signingIn.protocol})`);
+              void load().then(() => {
+                setSigningIn(null);
+                setBrowsing(latest.current?.find((s) => s.id === id) ?? signingIn);
+              });
+            }}
+          />
+        </Dialog>
       )}
 
       {removing && (
@@ -265,8 +313,13 @@ function NoticeLine({ notice, onClose }: { notice: Notice; onClose: () => void }
   );
 }
 
+/** A source in the app's log: its ID holds the name it was given, which stays out for a cloud drive. */
+function logName(s: Source): string {
+  return s.cloud ? "a cloud drive" : s.id;
+}
+
 function protocolLabel(tr: (k: string) => string, p: SourceProtocol): string {
-  return tr(`sources_proto_${p}`);
+  return isCloud(p) ? cloudName(p, tr) : tr(`sources_proto_${p}`);
 }
 
 /** How trying a source went, with the server key to trust when that is what stands in the way. */
@@ -301,7 +354,7 @@ function TestResult({ result, onTrust }: { result: SourceTest; onTrust?: (finger
   );
 }
 
-type ServerStatus = "reachable" | "auth-failed" | "offline";
+type ServerStatus = "reachable" | "auth-failed" | "signed-out" | "offline";
 
 /** What trying a server says of it: it answers; it answers but will not let this app in (the sign-in, or
  *  a key not trusted yet); or it does not answer. */
@@ -309,7 +362,15 @@ export function serverStatus(r: SourceTest): ServerStatus {
   if (r.ok) return "reachable";
   // By the engine's reason alone: the text can name the server or a folder (design-nas).
   if (r.hostKey || r.reason === "source_auth" || r.reason === "source_host_key") return "auth-failed";
-  return r.reason === "source_unreachable" || r.reason === "" ? "offline" : "reachable";
+  if (r.reason === "cloud_signed_out" || r.reason === "cloud_not_signed_in") return "signed-out";
+  const away = r.reason === "source_unreachable" || r.reason === "cloud_unreachable" || r.reason === "";
+  return away ? "offline" : "reachable";
+}
+
+/** What the engine last said about a source: a cloud drive's sign-in needs no look to know. */
+export function shownStatus(s: Pick<Source, "cloud">, looked: ServerStatus | undefined): ServerStatus | undefined {
+  if (!s.cloud) return looked;
+  return s.cloud.signIn === "ok" ? (looked ?? "reachable") : "signed-out";
 }
 
 function StatusLine({ status }: { status: ServerStatus | undefined }) {
@@ -319,9 +380,11 @@ function StatusLine({ status }: { status: ServerStatus | undefined }) {
       ? ["bg-[var(--color-good)]", "conn_status_ok"]
       : status === "auth-failed"
         ? ["bg-[var(--color-bad)]", "conn_status_auth"]
-        : status === "offline"
-          ? ["bg-[var(--color-muted)]", "conn_status_offline"]
-          : ["bg-[var(--color-border)]", "conn_status_unknown"];
+        : status === "signed-out"
+          ? ["bg-[var(--color-warn)]", "conn_status_signed_out"]
+          : status === "offline"
+            ? ["bg-[var(--color-muted)]", "conn_status_offline"]
+            : ["bg-[var(--color-border)]", "conn_status_unknown"];
   return (
     <span className="inline-flex min-h-9 items-center gap-1.5 text-xs text-[var(--color-muted)]">
       <span className={clsx("h-2 w-2 rounded-full", color)} aria-hidden />
@@ -339,6 +402,8 @@ function SourceRow({
   onEdit,
   onRemove,
   onBrowse,
+  onSignIn,
+  onSignOut,
 }: {
   source: Source;
   test?: SourceTest | "busy";
@@ -348,32 +413,65 @@ function SourceRow({
   onEdit: () => void;
   onRemove: () => void;
   onBrowse: () => void;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }) {
   const tr = useTr();
+  const signedOut = source.cloud !== undefined && source.cloud.signIn !== "ok";
   const where = [source.host, source.share, source.startPath].filter(Boolean).join(" · ");
   return (
     <li className="surface-panel flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-[1_1_12rem]">
-          <p className="truncate text-sm font-medium" dir="auto">
-            {source.name}
+          <p className="flex items-center gap-1.5 text-sm font-medium">
+            {source.cloud && <Cloud className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden />}
+            <span className="truncate" dir="auto">
+              {source.name}
+            </span>
           </p>
-          <p className="truncate text-xs text-[var(--color-muted)]">
-            {protocolLabel(tr, source.protocol)} ·{" "}
-            <span dir="ltr">{where}</span> ·{" "}
-            {source.user ? (source.hasSecret ? tr("sources_saved_password") : source.user) : tr("sources_guest")}
-          </p>
+          {source.cloud ? (
+            <p className="truncate text-xs text-[var(--color-muted)]">
+              {protocolLabel(tr, source.protocol)}
+              {source.cloud.account && (
+                <>
+                  {" · "}
+                  <bdi>{source.cloud.account}</bdi>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="truncate text-xs text-[var(--color-muted)]">
+              {protocolLabel(tr, source.protocol)} ·{" "}
+              <span dir="ltr">{where}</span> ·{" "}
+              {source.user ? (source.hasSecret ? tr("sources_saved_password") : source.user) : tr("sources_guest")}
+            </p>
+          )}
         </div>
         <StatusLine status={status} />
         <div className="flex flex-wrap items-center gap-1">
-          <Button variant="primary" onClick={onBrowse}>
-            <FolderSearch className="h-4 w-4" aria-hidden />
-            {tr("sources_browse")}
-          </Button>
-          <Button variant="ghost" onClick={onTest} disabled={test === "busy"}>
-            {test === "busy" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            {tr("sources_test")}
-          </Button>
+          {signedOut ? (
+            <Button variant="primary" onClick={onSignIn}>
+              <LogIn className="h-4 w-4" aria-hidden />
+              {tr("cloud_sign_in")}
+            </Button>
+          ) : (
+            <>
+              <Button variant="primary" onClick={onBrowse}>
+                <FolderSearch className="h-4 w-4" aria-hidden />
+                {tr("sources_browse")}
+              </Button>
+              <Button variant="ghost" onClick={onTest} disabled={test === "busy"}>
+                {test === "busy" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                {tr("sources_test")}
+              </Button>
+            </>
+          )}
+          {source.cloud && !signedOut && (
+            <Button variant="ghost" onClick={onSignOut}>
+              <LogOut className="h-4 w-4" aria-hidden />
+              {tr("cloud_sign_out")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={onEdit} aria-label={tr("sources_edit_name", { name: source.name })}>
             <Pencil className="h-4 w-4" aria-hidden />
             {tr("sources_edit")}
@@ -399,12 +497,100 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
+/** Whether the form of a source has what it needs. `kept`: the saved client secret is this ID's. */
+export function formReady(form: SourceForm, service: CloudService | undefined, kept: boolean): boolean {
+  const filled = (s?: string) => (s ?? "").trim() !== "";
+  if (!filled(form.name)) return false;
+  if (!isCloud(form.protocol)) return filled(form.host) && (form.protocol !== "smb" || filled(form.share));
+  if (!service) return false;
+  return (
+    (service.key === "none" || filled(form.user)) &&
+    (service.key !== "id_and_secret" || filled(form.clientSecret) || kept) &&
+    (!service.appFolder || filled(form.share))
+  );
+}
+
+/** As Baidu's own page names the two parts of a key. */
+const BAIDU_ID = "AppKey";
+const BAIDU_SECRET = "SecretKey";
+
+/** The part of the form a cloud drive has instead of a server's address and sign-in: the key of the
+ *  person's own app at the service. */
+function CloudFields({
+  form,
+  service,
+  kept,
+  set,
+}: {
+  form: SourceForm;
+  service: CloudService;
+  kept: boolean;
+  set: (patch: Partial<SourceForm>) => void;
+}) {
+  const tr = useTr();
+  const baidu = service.id === "baidu";
+  return (
+    <>
+      {service.key !== "none" && (
+        <div className="flex flex-col items-start gap-1 text-sm">
+          <p>{tr("cloud_own_key", { service: cloudName(service.id, tr) })}</p>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-[var(--color-accent-bright)] underline"
+            onClick={() => void openLink(CLOUD_KEY_GUIDE)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            {tr("cloud_guide")}
+          </button>
+        </div>
+      )}
+      {service.key !== "none" && (
+        <Field label={baidu ? BAIDU_ID : tr("cloud_client_id")}>
+          <input
+            className={fieldClass}
+            value={form.user ?? ""}
+            onChange={(e) => set({ user: e.target.value })}
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+          />
+        </Field>
+      )}
+      {service.key === "id_and_secret" && (
+        <Field label={baidu ? BAIDU_SECRET : tr("cloud_client_secret")} hint={kept ? tr("cloud_secret_kept") : undefined}>
+          <input
+            className={fieldClass}
+            type="password"
+            value={form.clientSecret ?? ""}
+            onChange={(e) => set({ clientSecret: e.target.value })}
+            autoComplete="off"
+          />
+        </Field>
+      )}
+      {service.appFolder && (
+        <Field label={tr("cloud_app_name")} hint={tr("cloud_app_name_hint")}>
+          <input
+            className={fieldClass}
+            value={form.share ?? ""}
+            onChange={(e) => set({ share: e.target.value })}
+            autoComplete="off"
+            dir="auto"
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
 function SourceDialog({
   source,
+  services,
   onClose,
   onSaved,
 }: {
   source: Source | null;
+  /** The cloud drives this engine knows. */
+  services: readonly CloudService[];
   onClose: () => void;
   onSaved: (s: Source) => void;
 }) {
@@ -431,7 +617,14 @@ function SourceDialog({
   const [shares, setShares] = useState<string[] | null>(null);
   const set = (patch: Partial<SourceForm>) => setForm((f) => ({ ...f, ...patch }));
   const p = form.protocol;
-  const ready = form.name.trim() !== "" && form.host.trim() !== "" && (p !== "smb" || (form.share ?? "").trim() !== "");
+  const service = services.find((s) => s.id === p);
+  // A client secret belongs to its client ID: with another ID typed, the engine drops the saved one.
+  const kept = source !== null && source.hasSecret && (form.user ?? "").trim() === source.user;
+  const ready = formReady(form, service, kept);
+  // A cloud drive stays one, and a server a server: the engine keeps them apart.
+  const offered = services.filter((s) => s.available || s.id === source?.protocol);
+  const servers = !source || !isCloud(source.protocol);
+  const clouds = !source || isCloud(source.protocol);
 
   const runTest = async () => {
     setBusy("test");
@@ -465,7 +658,7 @@ function SourceDialog({
     setError(null);
     try {
       const s = source ? await updateSource(source.id, form) : await addSource(form);
-      logAction(`sources: ${source ? "changed" : "added"} ${s.id} (${s.protocol})`);
+      logAction(`sources: ${source ? "changed" : "added"} ${logName(s)} (${s.protocol})`);
       onSaved(s);
     } catch (err) {
       setError(err);
@@ -483,143 +676,173 @@ function SourceDialog({
           <select
             className={fieldClass}
             value={p}
-            onChange={(e) => set({ protocol: e.target.value as SourceProtocol, port: undefined })}
+            onChange={(e) => {
+              const next = e.target.value as SourceProtocol;
+              // A cloud drive's fields mean something else than a server's: neither carries over.
+              const apart = isCloud(next) || isCloud(p);
+              set({
+                protocol: next,
+                port: undefined,
+                ...(apart ? { host: "", share: "", user: "", password: "", clientSecret: "" } : {}),
+                // Named like the service, until the person says otherwise.
+                ...(isCloud(next) && (form.name.trim() === "" || (isCloud(p) && form.name === cloudName(p, tr)))
+                  ? { name: cloudName(next, tr) }
+                  : {}),
+              });
+              setResult(null);
+              setError(null);
+            }}
           >
-            {SOURCE_PROTOCOLS.map((x) => (
-              <option key={x} value={x}>
-                {protocolLabel(tr, x)}
-              </option>
-            ))}
+            {servers &&
+              SOURCE_PROTOCOLS.map((x) => (
+                <option key={x} value={x}>
+                  {protocolLabel(tr, x)}
+                </option>
+              ))}
+            {clouds && offered.length > 0 && (
+              <optgroup label={tr("place_group_cloud")}>
+                {offered.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {cloudName(s.id, tr)}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </Field>
-        <Field label={tr("sources_host")}>
-          <input
-            className={fieldClass}
-            value={form.host}
-            onChange={(e) => set({ host: e.target.value })}
-            placeholder={tr("sources_host_placeholder")}
-            autoComplete="off"
-            spellCheck={false}
-            dir="ltr"
-          />
-        </Field>
-        <Field label={tr("sources_port")}>
-          <input
-            className={fieldClass}
-            inputMode="numeric"
-            value={form.port ?? ""}
-            onChange={(e) => {
-              const n = Number(e.target.value.replace(/\D/g, ""));
-              set({ port: n > 0 && n < 65536 ? n : undefined });
-            }}
-            placeholder={tr("sources_port_default", { port: DEFAULT_PORTS[p] })}
-            dir="ltr"
-          />
-        </Field>
-        {p === "nfs" && (
-          <Field label={tr("sources_nfs_export")} hint={tr("sources_nfs_export_hint")}>
-            <input
-              className={fieldClass}
-              value={form.share ?? ""}
-              onChange={(e) => set({ share: e.target.value })}
-              placeholder="/volume1/games"
-              dir="ltr"
-            />
-          </Field>
-        )}
-        {p === "smb" && (
-          <Field label={tr("sources_share")}>
-            <div className="flex gap-2">
+        {service && <CloudFields form={form} service={service} kept={kept} set={set} />}
+        {!isCloud(p) && (
+          <>
+            <Field label={tr("sources_host")}>
               <input
                 className={fieldClass}
-                value={form.share ?? ""}
-                onChange={(e) => set({ share: e.target.value })}
-                aria-label={tr("sources_share")}
-                list="sources-shares"
-                dir="ltr"
-              />
-              <Button onClick={() => void findShares()} disabled={!form.host.trim() || busy !== ""}>
-                {busy === "shares" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-                {tr("sources_list_shares")}
-              </Button>
-            </div>
-            {shares && (
-              <datalist id="sources-shares">
-                {shares.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            )}
-            {/* Buttons too: the box's own list does not open in every web view, nor for a remote. */}
-            {shares && shares.length > 0 && (
-              <div className="flex flex-wrap gap-1.5" data-testid="sources-shares-found">
-                {shares.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="chip min-h-8 px-3 text-xs"
-                    aria-pressed={form.share === s}
-                    onClick={(e) => {
-                      // The label around them would press its first control too.
-                      e.preventDefault();
-                      set({ share: s });
-                    }}
-                    dir="auto"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
-            {shares && shares.length === 0 && (
-              <span className="text-xs text-[var(--color-muted)]">{tr("sources_no_shares")}</span>
-            )}
-          </Field>
-        )}
-        <Field
-          label={tr(p === "nfs" ? "sources_nfs_ids" : "sources_user")}
-          hint={p === "nfs" ? tr("sources_nfs_ids_hint") : undefined}
-        >
-          <input
-            className={fieldClass}
-            value={form.user ?? ""}
-            onChange={(e) => set({ user: e.target.value })}
-            autoComplete="off"
-            dir="ltr"
-          />
-        </Field>
-        {p !== "nfs" && (form.user ?? "").trim() !== "" && (
-          <Field label={tr("sources_password")} hint={source?.hasSecret ? tr("sources_password_keep") : undefined}>
-            <input
-              className={fieldClass}
-              type="password"
-              value={form.password ?? ""}
-              onChange={(e) => set({ password: e.target.value })}
-              autoComplete="new-password"
-            />
-          </Field>
-        )}
-        {p === "sftp" && (form.user ?? "").trim() !== "" && (
-          <>
-            <Field label={tr("sources_key")}>
-              <textarea
-                className={clsx(fieldClass, "min-h-20 py-2 font-mono text-xs")}
-                value={form.keyPem ?? ""}
-                onChange={(e) => set({ keyPem: e.target.value })}
+                value={form.host}
+                onChange={(e) => set({ host: e.target.value })}
+                placeholder={tr("sources_host_placeholder")}
+                autoComplete="off"
                 spellCheck={false}
                 dir="ltr"
               />
             </Field>
-            {(form.keyPem ?? "").trim() !== "" && (
-              <Field label={tr("sources_key_passphrase")}>
+            <Field label={tr("sources_port")}>
+              <input
+                className={fieldClass}
+                inputMode="numeric"
+                value={form.port ?? ""}
+                onChange={(e) => {
+                  const n = Number(e.target.value.replace(/\D/g, ""));
+                  set({ port: n > 0 && n < 65536 ? n : undefined });
+                }}
+                placeholder={tr("sources_port_default", { port: DEFAULT_PORTS[p] })}
+                dir="ltr"
+              />
+            </Field>
+            {p === "nfs" && (
+              <Field label={tr("sources_nfs_export")} hint={tr("sources_nfs_export_hint")}>
+                <input
+                  className={fieldClass}
+                  value={form.share ?? ""}
+                  onChange={(e) => set({ share: e.target.value })}
+                  placeholder="/volume1/games"
+                  dir="ltr"
+                />
+              </Field>
+            )}
+            {p === "smb" && (
+              <Field label={tr("sources_share")}>
+                <div className="flex gap-2">
+                  <input
+                    className={fieldClass}
+                    value={form.share ?? ""}
+                    onChange={(e) => set({ share: e.target.value })}
+                    aria-label={tr("sources_share")}
+                    list="sources-shares"
+                    dir="ltr"
+                  />
+                  <Button onClick={() => void findShares()} disabled={!form.host.trim() || busy !== ""}>
+                    {busy === "shares" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                    {tr("sources_list_shares")}
+                  </Button>
+                </div>
+                {shares && (
+                  <datalist id="sources-shares">
+                    {shares.map((s) => (
+                      <option key={s} value={s} />
+                    ))}
+                  </datalist>
+                )}
+                {/* Buttons too: the box's own list does not open in every web view, nor for a remote. */}
+                {shares && shares.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5" data-testid="sources-shares-found">
+                    {shares.map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="chip min-h-8 px-3 text-xs"
+                        aria-pressed={form.share === s}
+                        onClick={(e) => {
+                          // The label around them would press its first control too.
+                          e.preventDefault();
+                          set({ share: s });
+                        }}
+                        dir="auto"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {shares && shares.length === 0 && (
+                  <span className="text-xs text-[var(--color-muted)]">{tr("sources_no_shares")}</span>
+                )}
+              </Field>
+            )}
+            <Field
+              label={tr(p === "nfs" ? "sources_nfs_ids" : "sources_user")}
+              hint={p === "nfs" ? tr("sources_nfs_ids_hint") : undefined}
+            >
+              <input
+                className={fieldClass}
+                value={form.user ?? ""}
+                onChange={(e) => set({ user: e.target.value })}
+                autoComplete="off"
+                dir="ltr"
+              />
+            </Field>
+            {p !== "nfs" && (form.user ?? "").trim() !== "" && (
+              <Field label={tr("sources_password")} hint={source?.hasSecret ? tr("sources_password_keep") : undefined}>
                 <input
                   className={fieldClass}
                   type="password"
-                  value={form.keyPassphrase ?? ""}
-                  onChange={(e) => set({ keyPassphrase: e.target.value })}
-                  autoComplete="off"
+                  value={form.password ?? ""}
+                  onChange={(e) => set({ password: e.target.value })}
+                  autoComplete="new-password"
                 />
               </Field>
+            )}
+            {p === "sftp" && (form.user ?? "").trim() !== "" && (
+              <>
+                <Field label={tr("sources_key")}>
+                  <textarea
+                    className={clsx(fieldClass, "min-h-20 py-2 font-mono text-xs")}
+                    value={form.keyPem ?? ""}
+                    onChange={(e) => set({ keyPem: e.target.value })}
+                    spellCheck={false}
+                    dir="ltr"
+                  />
+                </Field>
+                {(form.keyPem ?? "").trim() !== "" && (
+                  <Field label={tr("sources_key_passphrase")}>
+                    <input
+                      className={fieldClass}
+                      type="password"
+                      value={form.keyPassphrase ?? ""}
+                      onChange={(e) => set({ keyPassphrase: e.target.value })}
+                      autoComplete="off"
+                    />
+                  </Field>
+                )}
+              </>
             )}
           </>
         )}
@@ -649,18 +872,20 @@ function SourceDialog({
           </label>
         )}
 
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={form.allowRename ?? false}
-            onChange={(e) => set({ allowRename: e.target.checked })}
-          />
-          <span>
-            {tr("sources_allow_rename")}
-            <span className="block text-xs text-[var(--color-muted)]">{tr("sources_allow_rename_hint")}</span>
-          </span>
-        </label>
+        {!isCloud(p) && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={form.allowRename ?? false}
+              onChange={(e) => set({ allowRename: e.target.checked })}
+            />
+            <span>
+              {tr("sources_allow_rename")}
+              <span className="block text-xs text-[var(--color-muted)]">{tr("sources_allow_rename_hint")}</span>
+            </span>
+          </label>
+        )}
 
         {result && <TestResult result={result} />}
         {error !== null && (
@@ -671,13 +896,16 @@ function SourceDialog({
 
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{tr("cancel")}</Button>
-          <Button onClick={() => void runTest()} disabled={!ready || busy !== ""}>
-            {busy === "test" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            {tr(busy === "test" ? "sources_testing" : "sources_test")}
-          </Button>
+          {/* A cloud drive is tried by signing in, which needs it saved. */}
+          {!isCloud(p) && (
+            <Button onClick={() => void runTest()} disabled={!ready || busy !== ""}>
+              {busy === "test" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+              {tr(busy === "test" ? "sources_testing" : "sources_test")}
+            </Button>
+          )}
           <Button type="submit" variant="primary" disabled={!ready || busy !== ""}>
             {busy === "save" && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-            {tr("sources_save")}
+            {tr(isCloud(p) && source?.cloud?.signIn !== "ok" ? "cloud_sign_in" : "sources_save")}
           </Button>
         </div>
       </form>
@@ -725,14 +953,18 @@ function Browser({
   const [dest, setDest] = useState("/data/pkg");
   /** Goes up on Retry: the folder is read again. */
   const [attempt, setAttempt] = useState(0);
+  const seen = useRef(0);
 
   useEffect(() => {
     let gone = false;
+    // Asked for by hand: a cloud drive's kept list is not good enough then.
+    const refresh = attempt !== seen.current;
+    seen.current = attempt;
     setEntries(null);
     setError(null);
     // The folder before had its own next page.
     setCursor("");
-    browseSource(sourcePath(source.id, dir))
+    browseSource(sourcePath(source.id, dir), undefined, { refresh })
       .then((page) => {
         if (gone) return;
         setEntries(page.entries);
@@ -835,6 +1067,16 @@ function Browser({
         <span className="truncate font-mono text-xs" dir="ltr">
           {dir}
         </span>
+        <Button
+          variant="ghost"
+          className="ms-auto"
+          onClick={() => setAttempt((n) => n + 1)}
+          disabled={entries === null && error === null}
+          aria-label={tr("refresh")}
+          title={tr("refresh")}
+        >
+          <RefreshCw className="h-4 w-4" aria-hidden />
+        </Button>
       </div>
       {!addr && <p className="mb-2 text-xs text-[var(--color-muted)]">{tr("sources_need_ps4")}</p>}
       {error !== null ? (
