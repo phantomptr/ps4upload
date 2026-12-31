@@ -46,6 +46,11 @@ pub(super) fn refusal(e: &RemoteError) -> Stayed {
     let code = match e {
         RemoteError::NotFound(_) => "gone",
         RemoteError::Unsupported(_) => "read_only",
+        RemoteError::Cloud {
+            code: "read_only", ..
+        } => "read_only",
+        // Its sign-in is over, or its limit is reached: neither is about this file.
+        RemoteError::Cloud { .. } => "other",
         _ if denied => "read_only",
         RemoteError::Unreachable(_) => "offline",
         _ => "other",
@@ -205,6 +210,17 @@ mod tests {
             refusal(&RemoteError::Unreachable("nas".into())).code,
             "offline"
         );
+    }
+
+    #[test]
+    fn a_cloud_drive_is_read_only_and_its_sign_in_is_another_matter() {
+        use crate::sources::cloud::{read_only, Service};
+        assert_eq!(refusal(&read_only(Service::Google)).code, "read_only");
+        let over = RemoteError::Cloud {
+            code: "signed_out",
+            text: "not allowed any more".into(),
+        };
+        assert_eq!(refusal(&over).code, "other");
     }
 
     #[test]

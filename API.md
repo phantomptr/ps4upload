@@ -1184,15 +1184,21 @@ Copying from one PS4 to another directly is not in this version.
 
 | Route | Answer |
 |---|---|
-| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret"}]}`: never a password |
-| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?}` | The saved source (as listed); no name or server: 400 `bad_request` |
-| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed) |
-| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too |
+| `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret","cloud"?:{"sign_in":"none"\|"ok"\|"again","account"}}]}`: never a password. `cloud` for cloud drives only |
+| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?,"client_secret"?}` | The saved source (as listed); no name or server: 400 `bad_request`. A cloud drive has no `host` (see below) |
+| `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed). A server cannot become a cloud drive, or a cloud drive a server: 400 |
+| `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too, and a cloud drive's sign-in |
+| `GET /api/sources/cloud` | `{"services":[{"id","name","available","key":"none"\|"id"\|"id_and_secret","sign_in":"browser"\|"code"\|"qr"\|"paste","app_folder"}]}`: the cloud drives, and what each needs |
+| `POST /api/sources/{id}/sign-in` `{"done_text"?,"failed_text"?}` | `{"status":"waiting","kind","url","user_code","qr","paste","expires_in"}`: starts a cloud drive's sign-in, in the place of one under way. The person opens `url` (and types `user_code` there); the texts are what the browser's tab says at the end |
+| `GET /api/sources/{id}/sign-in` | The same, `{"status":"none"}`, `{"status":"done","account"}` or `{"status":"denied"\|"expired"\|"failed","reason","error","hint"}` |
+| `POST /api/sources/{id}/sign-in/finish` `{"pasted"}` | The sign-in's status: the address the browser stopped at, for an engine on another computer or in Docker. Not of this sign-in: 400 `cloud_wrong_address`, and it goes on waiting |
+| `DELETE /api/sources/{id}/sign-in` | `{"ok":true}`: stops the one under way |
+| `POST /api/sources/{id}/sign-out` | The source (as listed), without its sign-in; its keys stay |
 | `POST /api/sources/{id}/test` | `{"ok":true}` or `{"ok":false,"error","reason","hint"?,"host_key"?}` |
 | `POST /api/sources/test` (the add body, `"id"` when editing) | The same, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
 | `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
 | `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
-| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page |
+| `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?,"refresh"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page. `refresh`: a cloud drive's list kept from before is asked for anew |
 | `POST /api/sources/fetch` `{"path":"remote://<id>/<file or folder>","dest_dir"?}` | `{"id","dest","local_path"}`: copies it to this computer in the background; already there: 409 `exists`; two names in the folder that differ only in capital letters, on a disk that keeps just one of them: 409 `name_clash`, nothing copied; a folder whose list the server sent could not be read in full: 400 `unsupported`, nothing copied |
 | `GET /api/sources/fetch/{id}` | `{"id","src","dest","local_path","state":"running"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","error"}` |
 | `POST /api/sources/fetch/{id}/cancel` | `{"ok":true}`; a cut-off file is removed |
@@ -1214,9 +1220,20 @@ and the copy (`local_path`) queued with `POST /api/transfers/archive`. A copy in
 (a failed upload keeps it for a retry), when the fetch fails or is stopped, and, left from an
 earlier run, at engine start when it is more than a day old.
 
+Cloud drives are sources too, with `protocol` `gdrive`, `onedrive` or `baidu` (`dropbox` is known but not
+offered), and only read from: a rename, a save backup or a game folder written there is refused with
+`cloud_read_only`. `user` is the client ID of an app of the person's own at the service,
+`client_secret` its secret (Google, Baidu) and `share` Baidu's app name: only that app's folder can
+be opened. Saved first, then signed in to. Their failures have reasons of their own: `cloud_signed_out`
+and `cloud_not_signed_in`, `cloud_rate_limited` and `cloud_quota` (429; never tried again by itself),
+`cloud_unreachable`, and others that begin with `cloud_`, whose `error` says what to do. Agents (MCP)
+never get a sign-in's page, code or account. Tested with stand-ins only, not with real accounts.
+
 Passwords and SSH keys are stored in the data folder's `sources.json`, each encrypted (AES-256-GCM)
 with a key made for this install (`sources.key`, readable by this user only); the API, the logs and
 the bug report never show one, and a server's error that echoes one has it replaced by `***`.
+A cloud drive's client secret and sign-in are kept the same way in `sources-cloud.json`, a file
+older versions leave alone.
 SFTP host keys and FTPS (and pinned WebDAV) certificates are trusted on first use: an unknown or
 changed one fails with reason `source_host_key` and its `host_key` fingerprint to accept. Other
 failures: `source_auth` (sign-in refused), `source_unreachable` (no answer), `source_refused` (it

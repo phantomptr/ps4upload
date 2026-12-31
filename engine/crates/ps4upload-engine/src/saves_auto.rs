@@ -2068,14 +2068,21 @@ pub async fn set_settings(State(st): State<AppState>, Json(b): Json<SettingsBody
     if let Some(server) = b.server {
         let server = server.and_then(crate::saves_server::ServerTarget::checked);
         if let Some(t) = &server {
-            let known = crate::sources::pool::global()
-                .map(|r| r.store.get(&t.source).is_some())
-                .unwrap_or(false);
-            if !known {
+            let saved = crate::sources::pool::global()
+                .ok()
+                .and_then(|r| r.store.get(&t.source));
+            let Some((conn, _)) = saved else {
                 return api_err(
                     StatusCode::BAD_REQUEST,
                     "bad_request",
                     format!("no saved server {}", t.source),
+                );
+            };
+            if let Some(service) = conn.protocol.cloud() {
+                return api_err(
+                    StatusCode::BAD_REQUEST,
+                    "cloud_read_only",
+                    crate::sources::cloud::read_only(service).to_string(),
                 );
             }
         }

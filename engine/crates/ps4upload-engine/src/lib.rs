@@ -1198,6 +1198,25 @@ pub fn router(state: AppState) -> Router {
             post(sources::api::shares_form_handler),
         )
         .route("/api/sources/browse", post(sources::api::list_dir_handler))
+        // Cloud drives (sources/cloud): which there are, and signing in to one.
+        .route(
+            "/api/sources/cloud",
+            get(sources::api::cloud_services_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-in",
+            get(sources::api::sign_in_status_handler)
+                .post(sources::api::sign_in_start_handler)
+                .delete(sources::api::sign_in_cancel_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-in/finish",
+            post(sources::api::sign_in_finish_handler),
+        )
+        .route(
+            "/api/sources/{id}/sign-out",
+            post(sources::api::sign_out_handler),
+        )
         .route(
             "/api/sources/{id}",
             axum::routing::put(sources::api::update_handler).delete(sources::api::delete_handler),

@@ -139,6 +139,8 @@ pub(crate) fn clean_saved(conn: &mut super::store::Connection, secret: &mut Secr
             }
             t.host.trim_end_matches(':').to_string()
         }
+        // A cloud drive has no address.
+        Protocol::Gdrive | Protocol::Onedrive | Protocol::Baidu | Protocol::Dropbox => rest,
     };
     if conn.protocol == Protocol::Nfs {
         return true;

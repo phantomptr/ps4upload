@@ -1,9 +1,14 @@
 //! Saved sources, kept in `<data>/sources.json`, with each secret (password or SSH key)
 //! encrypted by a per-install key in `<data>/sources.key`. Nothing outside this module ever
 //! sees a secret except the connector that signs in with it; the API reports `has_secret` only.
+//!
+//! Cloud drives are kept the same way in a file of their own beside it, `sources-cloud.json`:
+//! versions before 14.0.21 set a `sources.json` with a protocol they do not know aside whole, with
+//! every server in it, so that file only ever holds what they can read.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +25,29 @@ pub enum Protocol {
     Webdavs,
     /// NFSv3. `share` is the export; `user` a user and group ID, `1000:1000`.
     Nfs,
+    /// Google Drive, read only. `user` is the person's own client ID (here and for the three
+    /// below); the client secret and the sign-in's tokens are a [`Secret::Cloud`].
+    Gdrive,
+    /// OneDrive, read only.
+    Onedrive,
+    /// Baidu Pan, read only. `share` is the app's name: its folder is all the app may open.
+    Baidu,
+    /// Dropbox, read only.
+    Dropbox,
+}
+
+impl Protocol {
+    /// The cloud drive this is, if it is one.
+    pub fn cloud(&self) -> Option<super::cloud::Service> {
+        use super::cloud::Service;
+        Some(match self {
+            Protocol::Gdrive => Service::Google,
+            Protocol::Onedrive => Service::OneDrive,
+            Protocol::Baidu => Service::Baidu,
+            Protocol::Dropbox => Service::Dropbox,
+            _ => return None,
+        })
+    }
 }
 
 pub fn default_port(p: &Protocol) -> u16 {
@@ -30,6 +58,7 @@ pub fn default_port(p: &Protocol) -> u16 {
         Protocol::Webdav => 80,
         Protocol::Webdavs => 443,
         Protocol::Nfs => 2049,
+        Protocol::Gdrive | Protocol::Onedrive | Protocol::Baidu | Protocol::Dropbox => 443,
     }
 }
 
@@ -80,9 +109,47 @@ pub enum Secret {
         pem: String,
         passphrase: Option<String>,
     },
+    /// A cloud drive: the secret of the person's own app there (empty where there is none), and
+    /// the sign-in, once there is one.
+    Cloud {
+        #[serde(default)]
+        client_secret: String,
+        #[serde(default)]
+        tokens: Option<Tokens>,
+        /// There was a sign-in, and the service no longer takes it.
+        #[serde(default)]
+        ended: bool,
+    },
+}
+
+/// A sign-in at a cloud drive.
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct Tokens {
+    pub access: String,
+    pub refresh: String,
+    /// When `access` ends, in Unix seconds.
+    pub expires_at: i64,
+    /// Whom it is, when the service told.
+    #[serde(default)]
+    pub account: Option<String>,
+}
+
+/// Never the tokens themselves, wherever a value is printed.
+impl std::fmt::Debug for Tokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Tokens(until {})", self.expires_at)
+    }
 }
 
 impl Secret {
+    /// The sign-in at a cloud drive, when there is one.
+    pub fn tokens(&self) -> Option<&Tokens> {
+        match self {
+            Secret::Cloud { tokens, .. } => tokens.as_ref(),
+            _ => None,
+        }
+    }
+
     /// The strings that must never appear in anything shown or logged.
     pub fn sensitive(&self) -> Vec<&str> {
         match self {
@@ -92,6 +159,17 @@ impl Secret {
                 let mut v = vec![pem.as_str()];
                 if let Some(p) = passphrase {
                     v.push(p.as_str());
+                }
+                v
+            }
+            Secret::Cloud {
+                client_secret,
+                tokens,
+                ..
+            } => {
+                let mut v = vec![client_secret.as_str()];
+                if let Some(t) = tokens {
+                    v.extend([t.access.as_str(), t.refresh.as_str()]);
                 }
                 v
             }
@@ -107,15 +185,37 @@ pub struct ConnectionView {
     #[serde(flatten)]
     pub conn: Connection,
     pub has_secret: bool,
+    /// Cloud drives only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<CloudView>,
 }
+
+/// A cloud drive's sign-in as the app shows it.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct CloudView {
+    /// `none`, `ok`, or `again` when it expired or was withdrawn.
+    pub sign_in: &'static str,
+    pub account: Option<String>,
+}
+
+/// The servers' file, which every version reads.
+const SERVERS_FILE: &str = "sources.json";
+/// The cloud drives' file.
+const CLOUD_FILE: &str = "sources-cloud.json";
 
 pub struct Store {
     dir: PathBuf,
     key: [u8; 32],
+    /// The servers, then the cloud drives, each in the order they were added: as their two files
+    /// are read.
     state: Mutex<Vec<(Connection, Secret)>>,
-    /// Sources in the file this version does not know (a newer one's protocol): never shown or
-    /// used, and written back with the rest.
-    unknown: Vec<serde_json::Value>,
+    /// Sources in the servers' file and in the cloud drives' this version does not know (a newer
+    /// one's protocol): never shown or used, and written back with the rest of their file.
+    unknown: [Vec<serde_json::Value>; 2],
+    /// Something read has to be written another way than it was: the next save writes both files.
+    untidy: AtomicBool,
+    /// What the sessions of one cloud drive share (one refresh at a time, listings, waits).
+    clouds: Mutex<std::collections::HashMap<String, Arc<super::cloud::Shared>>>,
 }
 
 /// On disk: each secret is `base64(nonce || ciphertext)` of the JSON-encoded [`Secret`].
@@ -134,23 +234,28 @@ struct FileShape {
 }
 
 impl Store {
-    /// Load `<dir>/sources.json` (missing = empty) with the key in `<dir>/sources.key`
-    /// (created on first use, readable by this user only).
+    /// Load `<dir>/sources.json` and `<dir>/sources-cloud.json` (missing = empty) with the key in
+    /// `<dir>/sources.key` (created on first use, readable by this user only). Each file stands
+    /// for itself: one that is damaged is set aside and costs only what was in it.
     pub fn open(dir: &Path) -> anyhow::Result<Self> {
         std::fs::create_dir_all(dir)
             .map_err(|e| anyhow::anyhow!(describe("saved sources", dir, &e)))?;
         let key = load_or_create_key(&dir.join("sources.key"))?;
-        let path = dir.join("sources.json");
-        let mut state = Vec::new();
+        let mut state: Vec<(Connection, Secret)> = Vec::new();
         let mut cleaned = 0;
-        let mut unknown = Vec::new();
-        if path.exists() {
+        let mut untidy = false;
+        let mut unknown: [Vec<serde_json::Value>; 2] = Default::default();
+        for (file, clouds) in [(SERVERS_FILE, false), (CLOUD_FILE, true)] {
+            let path = dir.join(file);
+            if !path.exists() {
+                continue;
+            }
             let bytes = std::fs::read(&path)
                 .map_err(|e| anyhow::anyhow!(describe("saved sources", &path, &e)))?;
             let read = parse_or_set_aside(&path, &bytes)?.connections;
             let (known, others) =
                 crate::settings_store::split_known::<Stored>("saved sources", read);
-            unknown = others;
+            unknown[usize::from(clouds)] = others;
             for st in known {
                 // A secret that no longer decrypts (key replaced) is dropped, not guessed at:
                 // the user re-enters it, and the connection itself survives.
@@ -159,19 +264,46 @@ impl Store {
                     .secret
                     .as_deref()
                     .and_then(|blob| decrypt(&key, blob))
-                    .unwrap_or(Secret::None);
-                cleaned += usize::from(super::typed_host::clean_saved(&mut conn, &mut secret));
+                    .unwrap_or_else(|| no_secret(&conn.protocol));
+                let cloud = conn.protocol.cloud().is_some();
+                if !cloud {
+                    cleaned += usize::from(super::typed_host::clean_saved(&mut conn, &mut secret));
+                }
+                untidy |= cloud != clouds;
+                // An older version, which does not look into the cloud drives' file, gave a new
+                // server the same ID: IDs are one of a kind over both files.
+                let same = state.iter().position(|(c, _)| c.id == conn.id);
+                match same.filter(|_| clouds) {
+                    // This very drive, read from the servers' file: its own file has the newer.
+                    Some(i) if state[i].0.protocol.cloud().is_some() => {
+                        state.remove(i);
+                    }
+                    Some(_) => {
+                        conn.id = new_id(&conn.name, |id| {
+                            state.iter().any(|(c, _)| c.id == id)
+                                || unknown.iter().flatten().any(|v| v["id"] == id)
+                        });
+                        untidy = true;
+                    }
+                    None => {}
+                }
                 state.push((conn, secret));
             }
         }
+        state.sort_by_key(|(c, _)| c.protocol.cloud().is_some());
         let store = Self {
             dir: dir.to_path_buf(),
             key,
             state: Mutex::new(state),
             unknown,
+            untidy: AtomicBool::new(untidy || cleaned > 0),
+            clouds: Mutex::default(),
         };
         if cleaned > 0 {
-            let written = store.save(&store.lock());
+            let written = {
+                let st = store.lock();
+                store.save(&st, &st)
+            };
             ps4upload_core::clog!(
                 Info,
                 "sources",
@@ -196,10 +328,19 @@ impl Store {
     pub fn add(&self, mut conn: Connection, secret: Secret) -> anyhow::Result<ConnectionView> {
         let mut st = self.lock();
         conn.id = new_id(&conn.name, |id| {
-            st.iter().any(|(c, _)| c.id == id) || self.unknown.iter().any(|v| v["id"] == id)
+            st.iter().any(|(c, _)| c.id == id)
+                || self.unknown.iter().flatten().any(|v| v["id"] == id)
         });
         let old = st.clone();
-        st.push((conn.clone(), secret.clone()));
+        // A server goes after the servers, in front of the cloud drives.
+        let at = match conn.protocol.cloud() {
+            Some(_) => st.len(),
+            None => st
+                .iter()
+                .position(|(c, _)| c.protocol.cloud().is_some())
+                .unwrap_or(st.len()),
+        };
+        st.insert(at, (conn.clone(), secret.clone()));
         self.commit(&mut st, old)?;
         Ok(view(&conn, &secret))
     }
@@ -217,6 +358,10 @@ impl Store {
             .iter_mut()
             .find(|(c, _)| c.id == id)
             .ok_or_else(|| anyhow::anyhow!("no connection {id}"))?;
+        // The two are kept in a file each, and a change is written to one file.
+        if slot.0.protocol.cloud().is_some() != conn.protocol.cloud().is_some() {
+            anyhow::bail!("{OTHER_KIND}");
+        }
         conn.id = id.to_string();
         // A changed server or protocol invalidates the accepted host key.
         let other_machine = !same_machine(&slot.0, &conn);
@@ -228,12 +373,27 @@ impl Store {
         }
         slot.0 = conn.clone();
         match secret {
+            // A new client secret for the same app: its sign-in goes on.
+            Some(Secret::Cloud {
+                client_secret,
+                tokens: None,
+                ..
+            }) if !other_machine => {
+                slot.1 = Secret::Cloud {
+                    client_secret,
+                    tokens: slot.1.tokens().cloned(),
+                    ended: matches!(slot.1, Secret::Cloud { ended: true, .. }),
+                }
+            }
             Some(s) => slot.1 = s,
-            None if other_machine => slot.1 = Secret::None,
+            // Another app at a cloud drive: its secret and sign-in go, the place for the new
+            // app's sign-in stays.
+            None if other_machine => slot.1 = no_secret(&slot.0.protocol),
             None => {}
         }
         let v = view(&slot.0, &slot.1);
         self.commit(&mut st, old)?;
+        self.forget_cloud(id);
         Ok(v)
     }
 
@@ -244,7 +404,57 @@ impl Store {
         if st.len() == old.len() {
             anyhow::bail!("no connection {id}");
         }
-        self.commit(&mut st, old)
+        self.commit(&mut st, old)?;
+        self.forget_cloud(id);
+        Ok(())
+    }
+
+    /// Puts `new` (or no sign-in) in the place of a cloud drive's sign-in, on disk first. With
+    /// `replacing`, only while the saved refresh token is still that one: a refresh that ends after
+    /// the person signed out, or in again, must not bring the old sign-in back. `by_service`: a
+    /// sign-in taken away was ended there, not by the person here. Whether anything was changed.
+    pub fn set_tokens(
+        &self,
+        id: &str,
+        replacing: Option<&str>,
+        new: Option<Tokens>,
+        by_service: bool,
+    ) -> anyhow::Result<bool> {
+        let mut st = self.lock();
+        let old = st.clone();
+        let Some((conn, secret)) = st.iter_mut().find(|(c, _)| c.id == id) else {
+            return Ok(false);
+        };
+        // Saved without a secret, a cloud drive has a place for its sign-in all the same.
+        if *secret == Secret::None {
+            *secret = no_secret(&conn.protocol);
+        }
+        let Secret::Cloud { tokens, ended, .. } = secret else {
+            return Ok(false);
+        };
+        if replacing.is_some_and(|r| tokens.as_ref().is_none_or(|t| t.refresh != r)) {
+            return Ok(false);
+        }
+        *ended = new.is_none() && by_service;
+        *tokens = new;
+        self.commit(&mut st, old)?;
+        Ok(true)
+    }
+
+    /// What the sessions of the cloud drive `id` share.
+    pub(crate) fn cloud(&self, id: &str) -> Arc<super::cloud::Shared> {
+        let mut all = self.clouds.lock().unwrap_or_else(|e| e.into_inner());
+        Arc::clone(all.entry(id.to_string()).or_default())
+    }
+
+    /// Drops the listings and addresses kept for the cloud drive `id`, and stops its sign-in. The
+    /// rest stays: a refresh under way must still keep a second one from starting.
+    pub(crate) fn forget_cloud(&self, id: &str) {
+        let all = self.clouds.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(shared) = all.get(id) {
+            shared.clear();
+            shared.stop_sign_in();
+        }
     }
 
     pub fn set_host_key(&self, id: &str, fingerprint: &str) -> anyhow::Result<()> {
@@ -265,7 +475,7 @@ impl Store {
         st: &mut Vec<(Connection, Secret)>,
         old: Vec<(Connection, Secret)>,
     ) -> anyhow::Result<()> {
-        if let Err(e) = self.save(st) {
+        if let Err(e) = self.save(st, &old) {
             *st = old;
             return Err(e);
         }
@@ -276,11 +486,38 @@ impl Store {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn save(&self, st: &[(Connection, Secret)]) -> anyhow::Result<()> {
+    /// Writes the file whose sources are not as they were `before`. A change is to a server or to
+    /// a cloud drive, so to one file, which is written whole or not at all. Both are written only
+    /// when one of them was read untidy: the cloud drives' file first, so that a drive is in it
+    /// before it leaves the servers'.
+    fn save(
+        &self,
+        now: &[(Connection, Secret)],
+        before: &[(Connection, Secret)],
+    ) -> anyhow::Result<()> {
+        let untidy = self.untidy.load(Ordering::SeqCst);
+        for (file, cloud) in [(CLOUD_FILE, true), (SERVERS_FILE, false)] {
+            let changed = !kept_in(now, cloud).eq(kept_in(before, cloud));
+            // No file for cloud drives where there never was one.
+            let holds = !cloud || kept_in(now, cloud).next().is_some();
+            if changed || untidy && (holds || self.dir.join(file).exists()) {
+                self.write(file, &self.unknown[usize::from(cloud)], kept_in(now, cloud))?;
+            }
+        }
+        self.untidy.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// Writes `file` with the sources in `list`, and those this version does not know.
+    fn write<'a>(
+        &self,
+        file: &str,
+        unknown: &[serde_json::Value],
+        list: impl Iterator<Item = &'a (Connection, Secret)>,
+    ) -> anyhow::Result<()> {
         let shape = FileShape {
             version: 1,
-            connections: st
-                .iter()
+            connections: list
                 .map(|(c, s)| {
                     Ok(serde_json::to_value(Stored {
                         conn: c.clone(),
@@ -290,11 +527,37 @@ impl Store {
                         },
                     })?)
                 })
-                .chain(self.unknown.iter().cloned().map(Ok))
+                .chain(unknown.iter().cloned().map(Ok))
                 .collect::<anyhow::Result<_>>()?,
         };
-        let path = self.dir.join("sources.json");
-        replace_private(&path, &serde_json::to_vec_pretty(&shape)?)
+        replace_private(&self.dir.join(file), &serde_json::to_vec_pretty(&shape)?)
+    }
+}
+
+/// What a file holds: the cloud drives, or the servers.
+fn kept_in(
+    list: &[(Connection, Secret)],
+    cloud: bool,
+) -> impl Iterator<Item = &(Connection, Secret)> {
+    list.iter()
+        .filter(move |(c, _)| c.protocol.cloud().is_some() == cloud)
+}
+
+/// Why [`Store::update`] refuses to make a cloud drive of a server, or a server of a cloud drive.
+pub(crate) const OTHER_KIND: &str =
+    "A server can't be changed into a cloud drive, or a cloud drive into a server. Remove it and \
+     add the other.";
+
+/// What a source holds when no secret was given for it, or the saved one can no longer be read. A
+/// cloud drive always has a place for its sign-in.
+pub(crate) fn no_secret(protocol: &Protocol) -> Secret {
+    match protocol.cloud() {
+        Some(_) => Secret::Cloud {
+            client_secret: String::new(),
+            tokens: None,
+            ended: false,
+        },
+        None => Secret::None,
     }
 }
 
@@ -303,13 +566,28 @@ impl Store {
 /// folder and once without, is still the same machine.
 pub(crate) fn same_machine(saved: &Connection, conn: &Connection) -> bool {
     let name = |c: &Connection| super::typed_host::server_name(&c.protocol, &c.host);
-    saved.protocol == conn.protocol && name(saved) == name(conn)
+    saved.protocol == conn.protocol
+        && name(saved) == name(conn)
+        // A cloud drive's secret and sign-in belong to one app there.
+        && (saved.protocol.cloud().is_none() || saved.user == conn.user)
 }
 
 fn view(c: &Connection, s: &Secret) -> ConnectionView {
     ConnectionView {
         conn: c.clone(),
-        has_secret: !matches!(s, Secret::None),
+        has_secret: match s {
+            Secret::None => false,
+            Secret::Cloud { client_secret, .. } => !client_secret.is_empty(),
+            _ => true,
+        },
+        cloud: c.protocol.cloud().map(|_| CloudView {
+            sign_in: match s {
+                _ if s.tokens().is_some() => "ok",
+                Secret::Cloud { ended: true, .. } => "again",
+                _ => "none",
+            },
+            account: s.tokens().and_then(|t| t.account.clone()),
+        }),
     }
 }
 
@@ -725,5 +1003,176 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    // ── Cloud drives ──
+
+    fn drive(name: &str) -> Connection {
+        Connection {
+            host: String::new(),
+            share: String::new(),
+            user: "client-id".into(),
+            ..conn(name, Protocol::Gdrive)
+        }
+    }
+
+    fn sign_in() -> Tokens {
+        Tokens {
+            access: "access-1".into(),
+            refresh: "refresh-1".into(),
+            expires_at: 9_999_999_999,
+            account: Some("me@example.test".into()),
+        }
+    }
+
+    fn signed_in() -> Secret {
+        Secret::Cloud {
+            client_secret: "s3cret".into(),
+            tokens: Some(sign_in()),
+            ended: false,
+        }
+    }
+
+    fn names(s: &Store) -> Vec<String> {
+        s.list().into_iter().map(|v| v.conn.name).collect()
+    }
+
+    fn entries(dir: &Path, file: &str) -> Vec<serde_json::Value> {
+        let file: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join(file)).unwrap()).unwrap();
+        file["connections"].as_array().unwrap().clone()
+    }
+
+    /// 14.0.20 and before set a file with a protocol they do not know aside, with every server.
+    #[test]
+    fn cloud_drives_are_kept_encrypted_in_a_file_of_their_own() {
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        s.add(conn("NAS", Protocol::Smb), pw("pw")).unwrap();
+        assert!(!dir.join(CLOUD_FILE).exists());
+        let cloud = s.add(drive("Cloud"), signed_in()).unwrap().conn.id;
+        let servers = std::fs::read(dir.join(SERVERS_FILE)).unwrap();
+        s.add(conn("Box", Protocol::Ftp), Secret::None).unwrap();
+        assert_eq!(names(&s), ["NAS", "Box", "Cloud"]);
+        let kept = std::fs::read_to_string(dir.join(CLOUD_FILE)).unwrap();
+        for secret in ["access-1", "refresh-1", "s3cret", "me@example.test"] {
+            assert!(!kept.contains(secret), "{secret}");
+        }
+        let raw = std::fs::read_to_string(dir.join(SERVERS_FILE)).unwrap();
+        assert!(!raw.contains("gdrive") && raw.contains("Box"));
+        assert!(!String::from_utf8_lossy(&servers).contains("Cloud"));
+        let s = Store::open(&dir).unwrap();
+        assert_eq!(names(&s), ["NAS", "Box", "Cloud"]);
+        assert_eq!(s.get(&cloud).unwrap().1, signed_in());
+        // The list says as whom, and never with what.
+        let shown = serde_json::to_string(&s.list()).unwrap();
+        assert!(shown.contains("me@example.test"));
+        assert!(!["access-1", "refresh-1", "s3cret"]
+            .iter()
+            .any(|x| shown.contains(x)));
+        assert!(!format!("{:?}", signed_in().tokens()).contains("access-1"));
+        s.remove(&cloud).unwrap();
+        assert!(entries(&dir, CLOUD_FILE).is_empty());
+    }
+
+    #[test]
+    fn a_change_writes_only_the_file_it_is_in() {
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        let nas = s.add(conn("NAS", Protocol::Smb), pw("pw")).unwrap().conn;
+        let cloud = s.add(drive("Cloud"), signed_in()).unwrap().conn;
+        // Each secret is sealed anew with every write: the same bytes were not written again.
+        let read = |file: &str| std::fs::read(dir.join(file)).unwrap();
+        let (servers, clouds) = (read(SERVERS_FILE), read(CLOUD_FILE));
+        s.set_tokens(&cloud.id, None, None, true).unwrap();
+        assert_eq!(s.list()[1].cloud.as_ref().unwrap().sign_in, "again");
+        assert_eq!(read(SERVERS_FILE), servers);
+        assert_ne!(read(CLOUD_FILE), clouds);
+        let clouds = read(CLOUD_FILE);
+        s.update(&nas.id, conn("Home", Protocol::Smb), None)
+            .unwrap();
+        assert_ne!(read(SERVERS_FILE), servers);
+        assert_eq!(read(CLOUD_FILE), clouds);
+    }
+
+    #[test]
+    fn a_damaged_file_costs_only_what_was_in_it() {
+        for (file, left) in [(SERVERS_FILE, "Cloud"), (CLOUD_FILE, "NAS")] {
+            let dir = test_dir();
+            let s = Store::open(&dir).unwrap();
+            s.add(conn("NAS", Protocol::Smb), pw("pw")).unwrap();
+            s.add(drive("Cloud"), signed_in()).unwrap();
+            std::fs::write(dir.join(file), b"{ not json").unwrap();
+            assert_eq!(names(&Store::open(&dir).unwrap()), [left]);
+        }
+    }
+
+    /// An older version does not look into the cloud drives' file when it makes an ID; and a
+    /// newer version's kind of drive stays in that file.
+    #[test]
+    fn ids_are_one_of_a_kind_and_unknown_drives_stay_in_their_file() {
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        let cloud = s.add(drive("Games"), signed_in()).unwrap().conn.id;
+        let later = serde_json::json!({ "id": "vault-0001", "name": "Vault", "protocol": "vault" });
+        let mut clouds = entries(&dir, CLOUD_FILE);
+        clouds.push(later.clone());
+        let file = |list: serde_json::Value| {
+            serde_json::json!({ "version": 1, "connections": list }).to_string()
+        };
+        std::fs::write(dir.join(CLOUD_FILE), file(clouds.into())).unwrap();
+        let mut nas = conn("Games", Protocol::Smb);
+        nas.id = cloud.clone();
+        let nas = serde_json::to_value(&nas).unwrap();
+        std::fs::write(dir.join(SERVERS_FILE), file(vec![nas].into())).unwrap();
+
+        let s = Store::open(&dir).unwrap();
+        let all = s.list();
+        assert_eq!(all.len(), 2);
+        assert_eq!(all[0].conn.id, cloud);
+        assert_ne!(all[1].conn.id, cloud);
+        s.add(conn("Box", Protocol::Ftp), Secret::None).unwrap();
+        let ids = |s: &Store| -> Vec<String> { s.list().into_iter().map(|v| v.conn.id).collect() };
+        assert_eq!(ids(&Store::open(&dir).unwrap()), ids(&s), "and stay so");
+        assert!(entries(&dir, CLOUD_FILE).contains(&later));
+        assert!(!entries(&dir, SERVERS_FILE).contains(&later));
+    }
+
+    #[test]
+    fn a_server_and_a_cloud_drive_never_turn_into_each_other() {
+        let s = Store::open(&test_dir()).unwrap();
+        let nas = s.add(conn("NAS", Protocol::Smb), pw("pw")).unwrap().conn.id;
+        let cloud = s.add(drive("Cloud"), signed_in()).unwrap().conn.id;
+        assert!(s.update(&nas, drive("NAS"), None).is_err());
+        assert!(s
+            .update(&cloud, conn("Cloud", Protocol::Ftp), None)
+            .is_err());
+        assert_eq!(s.get(&nas).unwrap().1, pw("pw"));
+        assert_eq!(s.get(&cloud).unwrap().1, signed_in());
+        // A server has no place for a sign-in.
+        assert!(!s.set_tokens(&nas, None, Some(sign_in()), false).unwrap());
+    }
+
+    #[test]
+    fn a_drive_whose_secret_can_no_longer_be_read_can_be_signed_in_again() {
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        let cloud = s.add(drive("Cloud"), signed_in()).unwrap().conn.id;
+        std::fs::write(dir.join("sources.key"), [7u8; 32]).unwrap();
+        let s = Store::open(&dir).unwrap();
+        assert_eq!(s.list()[0].cloud.as_ref().unwrap().sign_in, "none");
+        assert!(s.set_tokens(&cloud, None, Some(sign_in()), false).unwrap());
+        assert_eq!(s.list()[0].cloud.as_ref().unwrap().sign_in, "ok");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_cloud_drives_file_is_private_too() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = test_dir();
+        let s = Store::open(&dir).unwrap();
+        s.add(drive("Cloud"), signed_in()).unwrap();
+        let mode = std::fs::metadata(dir.join(CLOUD_FILE)).unwrap();
+        assert_eq!(mode.permissions().mode() & 0o777, 0o600);
     }
 }

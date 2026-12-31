@@ -225,6 +225,10 @@ async fn target(st: &AppState, path: &str) -> Result<Target, Refused> {
                     format!("{name} is on a server that is no longer saved"),
                 ));
             };
+            if let Some(service) = c.protocol.cloud() {
+                let why = crate::sources::cloud::read_only(service).to_string();
+                return Err((StatusCode::CONFLICT, "read_only", why));
+            }
             if !c.allow_rename {
                 return Err((
                     StatusCode::CONFLICT,
@@ -359,7 +363,7 @@ impl Drop for Turn {
 /// `GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,
 /// canonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused
 /// (409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,
-/// `not_allowed` (renaming is off for its server), `offline`.
+/// `not_allowed` (renaming is off for its server), `read_only` (a cloud drive), `offline`.
 pub async fn get_rename(State(st): State<AppState>, Query(q): Query<RenameQuery>) -> Response {
     let t = match target(&st, &q.path).await {
         Ok(t) => t,

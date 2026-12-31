@@ -411,3 +411,74 @@ async fn a_copy_on_a_server_is_renamed_there_only_when_allowed() {
     names.sort();
     assert_eq!(names, vec!["Game 50%.pkg", "taken.pkg"], "{v}");
 }
+
+/// A cloud drive through the API, not signed in: nothing here asks a service anything.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cloud_drive_is_saved_shown_and_never_written_to() {
+    crate::sources::pool::testing::install_global(&[]);
+    let a = start(state(None)).await;
+    let (code, v) = req(a, "GET", "/api/sources/cloud", b"").await;
+    assert_eq!(code, 200);
+    let offered: Vec<&str> = v["services"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["available"] == true)
+        .map(|s| s["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(offered, ["gdrive", "onedrive", "baidu"]);
+
+    let form = json!({ "client_secret": "s3cret-value", "source": {
+        "name": "My drive", "protocol": "gdrive", "user": "id-1", "allow_rename": true } });
+    let (code, v) = req(a, "POST", "/api/sources", &body(form)).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["cloud"], json!({ "sign_in": "none", "account": null }));
+    assert_eq!(v["allow_rename"], false);
+    assert!(!v.to_string().contains("s3cret-value"));
+    let id = v["id"].as_str().unwrap().to_string();
+    let at = format!("/api/sources/{id}/sign-in");
+    let (code, v) = req(a, "GET", &at, b"").await;
+    assert_eq!((code, v), (200, json!({ "status": "none" })));
+    let (code, v) = req(
+        a,
+        "POST",
+        &format!("{at}/finish"),
+        &body(json!({ "pasted": "x" })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("cloud_expired")),
+        "{v}"
+    );
+
+    // Save backups cannot go there, and nothing there is renamed.
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({ "server": { "source": id, "folder": "/saves" } })),
+    )
+    .await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("cloud_read_only")),
+        "{v}"
+    );
+    let from = format!("remote://{id}/a.pkg");
+    let to = format!("remote://{id}/b.pkg");
+    let e = crate::sources::rename::rename_one(&from, &to).await;
+    assert_eq!(e.unwrap_err().code(), "read_only");
+
+    // Not a server's routes, and not for a server.
+    let (code, _) = req(
+        a,
+        "POST",
+        "/api/sources/nope-0000/sign-in",
+        &body(json!({})),
+    )
+    .await;
+    assert_eq!(code, 404);
+    let (code, _) = req(a, "DELETE", &format!("/api/sources/{id}"), b"").await;
+    assert_eq!(code, 200);
+}

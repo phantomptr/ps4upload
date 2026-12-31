@@ -1,4 +1,4 @@
-//! Saved network sources (SMB, FTP, SFTP, WebDAV, NFS) packages can come from: `sources_list`,
+//! Saved network sources (SMB, FTP, SFTP, WebDAV, NFS, cloud drives) packages can come from: `sources_list`,
 //! `sources_test`, `sources_browse`, `sources_fetch`. Adding one takes a password, which belongs
 //! in the app.
 
@@ -17,7 +17,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "Saved sources",
             description: "The network sources (NAS, servers) saved in this engine, with their \
                           ids. Never their passwords: `has_secret` says whether one is saved. \
-                          The user adds a source in the app.",
+                          The user adds a source in the app. A cloud drive (`cloud`) is read \
+                          only, and signed in to there too: `sign_in` is `ok`, `none` or `again`.",
             kind: Kind::Read,
             schema: object(json!({}), &[]),
             run: route!(path: "/api/sources", done: "The saved sources."),
@@ -43,7 +44,9 @@ pub(super) fn tools() -> Vec<ToolDef> {
             title: "List a source's folder",
             description: "One page of a folder on a saved source. `cursor` from an answer asks \
                           for the next page. A .pkg found here can be installed with \
-                          install_pkg (src is its remote:// path) or scanned with library_scan.",
+                          install_pkg (src is its remote:// path) or scanned with library_scan. \
+                          Baidu allows an app few requests an hour (10 for one it has not \
+                          reviewed): open only the folders you need there.",
             kind: Kind::Read,
             schema: object(
                 json!({
