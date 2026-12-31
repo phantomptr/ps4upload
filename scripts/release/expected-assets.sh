@@ -81,3 +81,8 @@ LICENSE
 SHA256SUMS
 latest.json
 EOF
+# The helper that starts by itself from any payload sender (from 14.0.21), always under the same name:
+# a jailbreak page can link to releases/latest/download/ps4upload-helper.bin.
+if [ "$(printf '%s\n' "$v" 14.0.20 | sort -V | tail -1)" != 14.0.20 ]; then
+  echo ps4upload-helper.bin
+fi

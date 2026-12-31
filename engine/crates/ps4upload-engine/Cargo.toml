@@ -39,6 +39,8 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 zip = { version = "9", default-features = false, features = ["deflate"] }
 # The checksums of a folder downloaded as a zip (folder_zip.rs). Already in the tree through zip.
 crc32fast = "1.5"
+# Packs the helper into the one-file helper (one_file.rs).
+flate2 = "1"
 # The Downloads folder for bug reports: the lookup the desktop app's own downloads use.
 dirs = "7"
 # The PS4's games list: its app.db and addcont.db are copied over and read here (bundled SQLite).
@@ -132,6 +134,4 @@ trash = "5.2"
 tokio = { version = "1", features = ["test-util"] }
 # Writes the small tar the route tests send (the same pin as ps4upload-ava1's reader).
 tar = { version = "0.4.46", default-features = false }
-# Unpacks ps4upload-fpkg's package fixtures (in the tree already through ps4upload-ava1).
-flate2 = "1"
 ps4upload-ava1 = { path = "../ps4upload-ava1", features = ["test-node"] }

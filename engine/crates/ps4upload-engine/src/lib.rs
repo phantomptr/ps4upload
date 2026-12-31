@@ -120,6 +120,7 @@ pub mod net;
 pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
+mod one_file;
 mod openapi;
 pub mod ops;
 mod own_loader;
@@ -538,6 +539,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/nexhen", get(nexhen::status))
+        .route("/api/payloads/helper-file", get(one_file::file))
+        .route(
+            "/api/ps4/goldhen/helper",
+            get(one_file::status).post(one_file::put),
+        )
         .route("/api/ps4/nexhen/autoload", post(nexhen::autoload))
         .route("/api/ps4/pair", post(api::pair))
         .route("/api/ps4/pair/forget", post(api::pair_forget))
@@ -2207,6 +2213,7 @@ async fn payload_send(
                     auto: false,
                 },
             );
+            one_file::refresh_copy(&st, host2.clone());
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
     }

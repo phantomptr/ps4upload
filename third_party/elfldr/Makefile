@@ -22,7 +22,7 @@ endif
 
 CFLAGS := -fPIC -Wall -Werror -mstackrealign
 
-all: elfldr-ps4.elf binstart-ps4.bin
+all: elfldr-ps4.elf binstart-ps4.bin elfldr-carrier.small
 
 socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
 	$(CC) $(CFLAGS) $^ -o $@
@@ -55,7 +55,30 @@ binstart-ps4.bin: elfldr-ps4.bin elfldr-ps4.elf
 	head -c $$(( $$(wc -c < elfldr-ps4.bin) - $$(wc -c < elfldr-ps4.elf) - 4 )) elfldr-ps4.bin > $@
 	tail -c +$$(( $$(wc -c < $@) + 1 )) elfldr-ps4.bin | head -c $$(wc -c < elfldr-ps4.elf) | cmp - elfldr-ps4.elf
 
+# The carrier: the same loader with room for one program, PS4Upload's helper, which it starts by itself
+# once it listens (carried.c). Kept without its empty room (elfldr-carrier.small): who fills it puts
+# the room back (carrier.py does it here, own_loader.rs in the engine). Not a line of the loader is
+# changed for it: its call of listen() goes through carried.c, which starts the program after it.
+PAYLOAD_SRC := ../../payload/src
+carrier/socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c carried.c $(PAYLOAD_SRC)/inflate.c
+	@mkdir -p carrier
+	$(CC) $(CFLAGS) -Dlisten=carrier_listen -I$(PAYLOAD_SRC) $^ -o $@
+	$(STRIP) $@
+
+carrier/socksrv_elf.c: carrier/socksrv.elf
+	cd carrier && xxd -i socksrv.elf > socksrv_elf.c
+
+# (bootstrap-elf.c is copied beside it: an include looks in its own folder first.)
+carrier/elfldr-carrier.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c carrier/socksrv_elf.c
+	cp bootstrap-elf.c carrier/
+	$(CC) $(CFLAGS) -I. carrier/bootstrap-elf.c elfldr.c elfread.c pt.c notify.c -o $@
+	$(STRIP) $@
+
+elfldr-carrier.small: carrier/elfldr-carrier.elf carrier.py
+	python3 carrier.py shrink carrier/elfldr-carrier.elf $@
+
 clean:
+	rm -rf carrier
 	rm -f *.o socksrv.elf socksrv_elf.c elfldr_elf.c elfldr-ps4.bin
 
 .INTERMEDIATE: socksrv.elf socksrv_elf.c elfldr_elf.c bootstrap-bin.o elfldr-ps4.bin

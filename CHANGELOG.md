@@ -6,6 +6,11 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The helper as one file, `ps4upload-helper.bin`.** It starts the ELF loader and the helper by itself: from a
+  jailbreak page, any payload sender, or a USB stick. Get it in **Payloads > Send** or from the release. Not tested
+  on a PS4 yet.
+- **GoldHEN can start the helper at every boot.** On Connection, under **After a restart**, one button puts the file on
+  the PS4 and the steps for GoldHEN's AutoRun are beside it. The app keeps it up to date. Not tested on a PS4 yet.
 - **Hide or pin Play and Rooms** in the sidebar, like every other screen. **Edit** beside **Pinned** shows arrows to
   change the order.
 - **New here?** While no PS4 is added, Home and Add a PS4 link to the first steps: from the network to your first

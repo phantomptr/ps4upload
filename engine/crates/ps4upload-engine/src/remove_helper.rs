@@ -147,6 +147,14 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<Body>) -> Response
         Ok(None) => {}
         Err(why) => failed.push(json!({ "path": crate::nexhen::PAYLOADS_INI, "why": why })),
     }
+    // The one-file helper in GoldHEN's folder would start it again the same way.
+    let one_file = crate::one_file::on_ps4();
+    if c.fs_stat(&addr, &one_file).await.is_ok() {
+        match delete(&c, &addr, &one_file).await {
+            Ok(()) => removed.push(one_file),
+            Err(why) => failed.push(json!({ "path": one_file, "why": why })),
+        }
+    }
     // The PS4 leaves the owner's Tailscale and forgets its keys there (they are in `ava`).
     crate::tailnet_api::sign_out(&c, &addr).await;
     // Last: the helper stops. What was done above may have been noted in a new start log: that goes

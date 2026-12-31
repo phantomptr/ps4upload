@@ -290,6 +290,12 @@ impl Client {
         })
     }
 
+    /// Stamps this engine's key alone into a helper ELF, for a file that is started again and again:
+    /// the helper trusts this engine; this engine keeps the helper's key when it first meets it.
+    pub fn stamp_key(&self, elf: &mut [u8]) -> Result<(), String> {
+        ava1::trust::stamp_program(elf, Some(&self.me.public()), || None)
+    }
+
     fn dial(&self, host: &str) -> String {
         let port = self.ports.get(host).copied().unwrap_or(self.port);
         ps4upload_core::payload::join_host_port(host, port)

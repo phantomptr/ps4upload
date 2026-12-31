@@ -98,7 +98,16 @@ on **ELF Loader**.
    the same ELF loader once more as a `.bin` file, which GoldHEN's loader was first made for, and
    remembers which way worked for this PS4.
 
-You do this again after each PS4 restart, unless GoldHEN starts the ELF loader for you:
+You do this again after each PS4 restart, unless GoldHEN starts the helper for you:
+
+1. Once the helper runs, open **Connection**, the PS4's card, **After a restart**, and press **Put the
+   helper in /data/payloads**. That puts `ps4upload-helper.bin` there: one file that starts the ELF loader
+   and the helper.
+2. On the PS4, open GoldHEN > **LaunchPad**, highlight `ps4upload-helper.bin`, press **Square** and choose
+   **Add to AutoRun queue**. This needs a recent GoldHEN (2.4b18.10 or newer).
+
+From then on the helper starts together with GoldHEN, and the app keeps that file up to date. Not tested
+on a PS4 yet. If it doesn't work for you, let GoldHEN start only the ELF loader:
 
 1. Download `elfldr.elf` from the [ELF loader's releases](https://github.com/ps4-payload-dev/elfldr/releases)
    (the version for your firmware, from the table above). For the one that comes with PS4Upload, once
@@ -108,9 +117,32 @@ You do this again after each PS4 restart, unless GoldHEN starts the ELF loader f
 3. On the PS4, open GoldHEN > **LaunchPad**, highlight `elfldr.elf`, press **Square** and choose
    **Add to AutoRun queue**. This needs a recent GoldHEN (2.4b18.10 or newer).
 
+### Without the app: the helper as one file
+
+`ps4upload-helper.bin` starts the ELF loader on port 9021 and then the helper, all by itself. You don't need
+another file. It works on the same firmware as the ELF loader that comes with PS4Upload (4.00 to 14.04).
+Not tested on a PS4 yet.
+
+**Where to get it:** in the app under **Payloads > Send**, "The helper as a file", or from
+[the latest release](https://github.com/phantomptr/ps4upload/releases/latest/download/ps4upload-helper.bin).
+The app's own file lets that app in right away. The one from the release lets in the devices of your home
+network, unless you turned on asking for new ones.
+
+**How to start it:**
+
+- **A payload sender** on a computer or phone: send it to GoldHEN's port 9090.
+- **A jailbreak page (host)**: offer it like any other `.bin` payload. The link above always gives the
+  latest version.
+- **A USB stick**: put it in a folder named `payloads`, plug the stick into the PS4 and start it in
+  GoldHEN > **LaunchPad**.
+- **At every boot**: see the AutoRun steps above.
+
+An ELF loader already runs on port 9021? Then send `ps4upload-<version>.elf` there instead: it is only the
+helper.
+
 ### Good to know
 
-- **Don't send the helper itself to port 9090.** Every payload there shares one process, so one that
+- **Don't send the `.elf` helper to port 9090.** Every payload there shares one process, so one that
   crashes takes the others with it. Use port 9021.
 - **Don't test ports 9021 and 9090 with a port scanner.** The loader takes any connection for a
   payload and may stop listening until the PS4 restarts.

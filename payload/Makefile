@@ -222,6 +222,9 @@ ifeq ($(shell uname -sm),Linux x86_64)
 endif
 	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_binstart_selftest tests/elfldr_binstart_selftest.c
 	./$(B)/host/elfldr_binstart_selftest ../third_party/elfldr/binstart-ps4.bin $(B)/host/elfldr_binstart_prog.elf
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/carried_selftest tests/carried_selftest.c src/inflate.c
+	python3 ../third_party/elfldr/carrier.py fill ../third_party/elfldr/elfldr-ps4.elf $(B)/host/helper.bin
+	./$(B)/host/carried_selftest $(B)/host/helper.bin ../third_party/elfldr/elfldr-ps4.elf
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
 	./$(B)/host/proc_rules_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c src/notify.c -lpthread

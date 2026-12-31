@@ -549,6 +549,21 @@ export async function getNexhen(addr: string, opts?: RequestOptions): Promise<Ne
   return parseNexhen(obj(await request(`/api/ps4/nexhen?addr=${encodeURIComponent(addr)}`, opts)));
 }
 
+/** The helper as a download: `bin`, one file for any payload sender; `elf`, for a running ELF loader. */
+export function helperFileUrl(kind: "bin" | "elf"): string {
+  return `${ENGINE_URL}/api/payloads/helper-file?kind=${kind}`;
+}
+
+/** Whether the one-file helper is in the folder GoldHEN's LaunchPad lists. */
+export async function getGoldhenHelper(addr: string, opts?: RequestOptions): Promise<boolean> {
+  return obj(await request(`/api/ps4/goldhen/helper?addr=${encodeURIComponent(addr)}`, opts)).on === true;
+}
+
+/** Puts the one-file helper there (again: with this app's version). */
+export async function putGoldhenHelper(addr: string): Promise<boolean> {
+  return obj(await request("/api/ps4/goldhen/helper", { method: "POST", json: { addr }, timeoutMs: 120000 })).on === true;
+}
+
 /** Starts the helper with nexHEN at every boot (on), or stops that (off). */
 export async function setNexhenAutoload(addr: string, on: boolean, opts?: RequestOptions): Promise<NexhenState> {
   return parseNexhen(

@@ -37,6 +37,16 @@ For this build that is byte for byte what the SDK links as `elfldr-ps4.bin`, whi
 checks. `payload/tests/elfldr_binstart_selftest.c` runs the start code for real on Linux, in front
 of a small program. It has not been tried on a PS4 yet.
 
+## With the helper in it: ps4upload-helper.bin
+
+One file that starts the loader and PS4Upload's helper, for whoever starts it without the app. It is the
+same loader, not a line of it changed, built once more with `carried.c` (ours): a program packed into it is
+unpacked, checked and started in a process of its own once port 9021 listens, exactly as if it had been sent
+there. `elfldr-carrier.small` is that build without its empty room and is checked in; `carrier.py` and the
+engine (`one_file.rs`) put the helper into it and `binstart-ps4.bin` in front. The helper never runs in GoldHEN's own
+process, which every payload sent to port 9090 shares. `payload/tests/carried_selftest.c` runs the unpacking
+code here. Not tried on a PS4 yet.
+
 ## Rebuilding
 
 With the PS4 Payload SDK installed, and `xxd`:
@@ -45,5 +55,5 @@ With the PS4 Payload SDK installed, and `xxd`:
 make elfldr        # from the repo root
 ```
 
-`elfldr-ps4.elf` and `binstart-ps4.bin` are checked in, so building the engine needs no SDK. After
+`elfldr-ps4.elf` and `binstart-ps4.bin` and `elfldr-carrier.small` are checked in, so building the engine needs no SDK. After
 changing a source, build them again and refresh `ps4upload.patch`.
