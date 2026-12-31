@@ -33,7 +33,7 @@ import { useTr } from "../../state/lang";
 import { phaseText } from "../../lib/rpPhaseText";
 import { useAndroidPipStore } from "../../lib/androidPip";
 import { isTauriEnv } from "../../lib/tauriEnv";
-import { isLinuxDesktop, isMobile, isPlayStationPortal } from "../../lib/platform";
+import { hasMouse, isLinuxDesktop, isMobile, isPlayStationPortal } from "../../lib/platform";
 import {
   streamRefusal,
   stopEngineSession,
@@ -644,6 +644,7 @@ export function StreamPanel({
   const kbmKeys = useKbmRelease({
     stage,
     playing,
+    full,
     onReleased: () => {
       releases.current++;
       rpInput.held.clear();
@@ -1199,7 +1200,7 @@ export function StreamPanel({
     );
   }
 
-  const showBar = !playing || (chrome && !kbm.locked) || settingsOpen || fitOpen || gameOpen;
+  const showBar = !playing || (chrome && !kbm.locked && !kbm.taken) || settingsOpen || fitOpen || gameOpen;
   const muted = prefs.muted || prefs.volume === 0;
   // Full screen on an upright phone: the picture across the top, the controller below it.
   const portraitFull = compact && full && portrait;
@@ -1327,9 +1328,10 @@ export function StreamPanel({
           onContextMenu={running ? (e) => e.preventDefault() : undefined}
           onPointerDown={(e) => {
             // Whether the mouse was captured at each of the last two presses: a double click
-            // whose first press was already captured belongs to the game.
+            // whose first press was already captured belongs to the game. So does one while the web
+            // view has taken the lock.
             firstClickCaptured.current = downCaptured.current;
-            downCaptured.current = isCaptured();
+            downCaptured.current = isCaptured() || kbm.taken;
             onPointer(e, "down");
           }}
           onPointerMove={(e) => onPointer(e, "move")}
@@ -1409,7 +1411,7 @@ export function StreamPanel({
             </div>
           )}
           {/* While the stream has the keyboard and mouse: the key that gives them back. */}
-          {playing && kbmKeys.held && prefs.kbmChip && !kbm.captureHint && !settingsOpen && !pip && !kbmKeys.hint && (
+          {playing && kbmKeys.held && prefs.kbmChip && hasMouse() && !kbm.captureHint && !settingsOpen && !pip && !kbmKeys.hint && (
             <KbmReleaseChip low={showBar && !compact} />
           )}
           {playing && kbmKeys.hint && !settingsOpen && !pip && (

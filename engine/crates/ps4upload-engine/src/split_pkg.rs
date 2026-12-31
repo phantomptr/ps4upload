@@ -62,6 +62,38 @@ pub fn named_as_later_part(name: &str) -> bool {
     })
 }
 
+/// Whether `other` is named as a later part of the package whose first file is `first`, both in one
+/// folder: `Game_2.pkg` of `Game_0.pkg` or `Game.pkg`, `Game.pkg.1` of `Game.pkg`, `Game.pkg.002` of
+/// `Game.pkg.001`. By name only, so a package of its own that is named like a part counts too.
+pub fn named_with(first: &str, other: &str) -> bool {
+    fn stem(name: &str) -> Option<&str> {
+        let cut = name.len().checked_sub(4)?;
+        name.get(cut..)?
+            .eq_ignore_ascii_case(".pkg")
+            .then(|| &name[..cut])
+    }
+    if first.eq_ignore_ascii_case(other) || !named_as_later_part(other) {
+        return false;
+    }
+    let whole = |name| dotted_number(name).map_or(name, |(lead, _)| lead);
+    let Some(first) = stem(whole(first)) else {
+        return false;
+    };
+    let base = match named_part_zero(&format!("{first}.pkg")) {
+        Some((base, _, _)) => base.to_string(),
+        None => first.to_string(),
+    };
+    let Some(later) = stem(whole(other)) else {
+        return false;
+    };
+    let lead = if dotted_number(other).is_some() {
+        later
+    } else {
+        later.rsplit_once('_').map_or(later, |(lead, _)| lead)
+    };
+    lead.eq_ignore_ascii_case(&base) || lead.eq_ignore_ascii_case(first)
+}
+
 /// A file named as a later part whose first bytes are `head` has no package header: it is one.
 pub fn is_later_part(name: &str, head: &[u8]) -> bool {
     named_as_later_part(name) && head.len() >= 4 && !is_package_head(head)
@@ -283,6 +315,29 @@ mod tests {
     }
 
     /// The sets the helper finds are the ones the list of packages on a PS4 shows.
+    #[test]
+    fn later_parts_are_told_by_their_first_file() {
+        for (first, later) in [
+            ("Game_0.pkg", "Game_1.pkg"),
+            ("Game_00.pkg", "Game_07.pkg"),
+            ("Game.pkg", "Game.pkg.0"),
+            ("Game.pkg.001", "Game.pkg.002"),
+            ("Ünï_0.pkg", "Ünï_3.PKG"),
+        ] {
+            assert!(named_with(first, later), "{first} {later}");
+        }
+        for (first, other) in [
+            ("Game_0.pkg", "Game_0.pkg"),
+            ("Game_0.pkg", "Games_1.pkg"),
+            ("Game.pkg", "Game2.pkg"),
+            ("Game.pkg.001", "Other.pkg.002"),
+            ("Game_0.pkg", "é"),
+            ("é", "Game_1.pkg"),
+        ] {
+            assert!(!named_with(first, other), "{first} {other}");
+        }
+    }
+
     #[test]
     fn parts_on_a_ps4_are_the_helpers() {
         let cases = include_str!("../../../../tests/pkg-parts-cases.txt");

@@ -63,12 +63,21 @@ pub struct SendBody {
     /// A person said yes to what the send cuts off: only the helper's cooldown is still checked.
     #[serde(default)]
     pub(crate) confirm: bool,
+    /// Send the ELF loader as raw code: for a loader that runs raw code only (the route says more).
+    #[serde(default)]
+    pub(crate) raw: bool,
 }
 
-/// `POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.
+/// `POST /api/ps4/payloads/send {addr, path, port?, raw?}` → `{ok, bytes, port, helper, status}`.
 /// The file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an
 /// ELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.
 /// Port: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.
+///
+/// `raw: true` sends the ELF loader as raw code: start code in front of it that loads and runs it,
+/// for a loader that jumps into what it is sent and knows no ELF files (a GoldHEN whose BinLoader
+/// on 9090 starts none). Only for an ELF loader the engine keeps (its own build from
+/// `POST /api/payloads/elf-loader`, or a release of the catalog's `elfldr` downloaded here), and
+/// not to port 9021.
 pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -118,8 +127,33 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
         Ok(v) => v,
         Err(e) => return json_err(StatusCode::NOT_FOUND, format!("read {path}: {e}")),
     };
-    let elf = payload::is_elf(&image);
-    let is_bin = path.to_ascii_lowercase().ends_with(".bin");
+    // (Of the file as it is on this computer, also when it goes out as raw code.)
+    let file_sha = crate::payload_catalog::sha256_hex(&image);
+    let mut image = image;
+    let mut elf = payload::is_elf(&image);
+    // Made raw code here: no longer an ELF, whatever the file is called.
+    let mut made_raw = false;
+    if b.raw && elf {
+        if port == ps4upload_core::LOADER_PORT {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "raw: port 9021 takes ELF files only; raw code goes to a loader for raw payloads (such as 9090)",
+            );
+        }
+        if !crate::own_loader::is_kept_loader(&st, &path) {
+            return api_err(
+                StatusCode::BAD_REQUEST,
+                "bad_request",
+                "raw: only the ELF loader is sent as raw code: PS4Upload's own build, or a release of it downloaded in Payloads",
+            );
+        }
+        image = crate::own_loader::raw_form(&image);
+        elf = false;
+        made_raw = true;
+    }
+    // (`raw` with a .bin that is raw code already: it goes as it is, below.)
+    let is_bin = made_raw || path.to_ascii_lowercase().ends_with(".bin");
     if !elf && !is_bin {
         return api_err(
             StatusCode::BAD_REQUEST,
@@ -145,6 +179,25 @@ pub async fn send(State(st): State<AppState>, Json(b): Json<SendBody>) -> Respon
     let Some(_slot) = st.sending.take(&addr) else {
         return busy();
     };
+    // Which file it is, in the log and among what the PS4 says while it starts (a bug report has
+    // both): the same size can be more than one build.
+    let named = format!(
+        "{} (sha256 {}…){}",
+        std::path::Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        &file_sha[..12],
+        if made_raw {
+            ", made raw code for a loader that starts no ELF"
+        } else {
+            ""
+        }
+    );
+    ps4upload_core::clog!(Info, "payload", "{named} goes to {addr} port {port}");
+    if port == ps4upload_core::LOADER_PORT || port == ps4upload_core::BIN_LOADER_PORT {
+        ps4upload_core::start_log::note(&addr, &format!("next: {named}"));
+    }
     let pass = crate::helper_send::Pass::new(b.confirm, b.force);
     if let Err(r) = crate::helper_send::check(&st, &addr, &image, pass).await {
         return *r;

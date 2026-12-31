@@ -15,7 +15,7 @@
  *     is started (asked before a game is uninstalled to be installed again)
  *   {"op":"start_url","url","content_id","type","size","patch"} -> the same as start (Stream & install)
  *   {"op":"uninstall","title_id","what":"game"|"patch"} -> {ok:true, title_id} | {ok:false, err}
- *     (still_there: the PS4 took it, and the game's package was there 15 s later)
+ *     (still_there: the PS4 took it, and the game's, or the update's, package was there 15 s later)
  *     (err game_running while that title runs: its files are never taken from under it;
  *      "gone":"1": a game whose files are gone and whose home screen entry stayed, see uninstall)
  *   {"op":"uninstall_addon","title_id","label"} -> {ok:true, title_id, label, path}
@@ -268,6 +268,8 @@ static int install_over(bgft_download_param_ex_t *p, int refused, int *task) {
 
 static int start_parts(const char *path, const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len);
 
+static int task_state(int task);
+
 static int start_local(const char *body, size_t len, int check, uint8_t *out, size_t cap, size_t *out_len) {
     char path[1024], url[1040], name[PKG_PARTS_NAME_MAX];
     pkg_info_t info;
@@ -338,6 +340,9 @@ static int start_local(const char *body, size_t len, int check, uint8_t *out, si
                      "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"already_installed\":%s,\"content_id\":\"%s\"}",
                      (unsigned)rc, already_installed(rc) ? "true" : "false",
                      info.content_id);
+    /* The PS4 reads the file on its own from here on: Clean Up asks. */
+    pkg_serve_set_state(task_state);
+    pkg_serve_whole(path, task);
     return reply(out, cap, out_len,
                  "{\"ok\":true,\"task\":%d,\"content_id\":\"%s\",\"title_id\":\"%s\",\"type\":\"%s\",\"size\":%llu,\"patch\":%s}",
                  task, info.content_id, info.title_id, info.bgft_type, (unsigned long long)info.size,
@@ -520,25 +525,36 @@ static int status(const char *body, size_t len, uint8_t *out, size_t cap, size_t
 #define UNINSTALL_GONE_WAIT_MS 15000
 #define UNINSTALL_GONE_STEP_MS 250
 
-static int game_pkg_there(const char *tid) {
-    static const char *const roots[] = { "/user/app", "/mnt/ext0/user/app", "/mnt/ext1/user/app" };
+int install_pkg_there(const char *tid, int patch) {
+    static const char *const roots[] = { "", "/mnt/ext0", "/mnt/ext1" };
     char path[96];
     struct stat st;
     size_t i;
     for (i = 0; i < sizeof roots / sizeof *roots; i++) {
-        snprintf(path, sizeof path, "%s/%s/app.pkg", roots[i], tid);
+        snprintf(path, sizeof path, patch ? "%s/user/patch/%s/patch.pkg" : "%s/user/app/%s/app.pkg", roots[i], tid);
         if (stat(path, &st) == 0) return 1;
     }
     return 0;
 }
 
-static int game_pkg_goes(const char *tid, int wait_ms) {
+static int pkg_goes(const char *tid, int patch, int wait_ms) {
     int waited;
-    for (waited = 0; game_pkg_there(tid) && waited < wait_ms; waited += UNINSTALL_GONE_STEP_MS)
+    for (waited = 0; install_pkg_there(tid, patch) && waited < wait_ms; waited += UNINSTALL_GONE_STEP_MS)
         usleep(UNINSTALL_GONE_STEP_MS * 1000);
-    if (!game_pkg_there(tid)) return 1;
-    fprintf(stderr, "[install] uninstall %s: its package is still there %d ms after the PS4 took it\n", tid, waited);
+    if (!install_pkg_there(tid, patch)) return 1;
+    fprintf(stderr, "[install] uninstall %s: its %s is still there %d ms after the PS4 took it\n", tid,
+            patch ? "update" : "package", waited);
     return 0;
+}
+
+/* The wait for the installer's lock can be as long as another install's start: a game opened in that
+ * time is seen here, right before it is asked for. B.mu is held; 1: it was let go, and `out` answers. */
+static int runs_now(const char *tid, uint8_t *out, size_t cap, size_t *out_len, int *rc) {
+    if (proc_title_running(tid) != 1) return 0;
+    pthread_mutex_unlock(&B.mu);
+    fprintf(stderr, "[install] uninstall %s refused: it is running now\n", tid);
+    *rc = reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\"}");
+    return 1;
 }
 
 /* {"op":"uninstall","title_id":"CUSA12345","what":"game"|"patch"}: the game (with its patch and
@@ -569,13 +585,14 @@ static int uninstall(const char *body, size_t len, uint8_t *out, size_t cap, siz
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_installed\"}");
     }
+    if (runs_now(tid, out, cap, out_len, &rc)) return rc;
     start_tracef("SONY uninstall %s %s begin", patch ? "patch of" : "game", tid);
     rc = patch ? sceAppInstUtilAppUnInstallPat(tid) : sceAppInstUtilAppUnInstall(tid);
     start_tracef("SONY uninstall %s end rc=0x%x", tid, (unsigned)rc);
     pthread_mutex_unlock(&B.mu);
     fprintf(stderr, "[install] uninstall %s %s: rc=0x%x\n", patch ? "patch" : "game", tid, (unsigned)rc);
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
-    if (!patch && !game_pkg_goes(tid, UNINSTALL_GONE_WAIT_MS))
+    if (!pkg_goes(tid, patch, UNINSTALL_GONE_WAIT_MS))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"still_there\"}");
     return reply(out, cap, out_len, "{\"ok\":true,\"title_id\":\"%s\"}", tid);
 }
@@ -626,6 +643,7 @@ static int uninstall_addon(const char *body, size_t len, uint8_t *out, size_t ca
         pthread_mutex_unlock(&B.mu);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"unavailable\",\"why\":\"%s\"}", B.why);
     }
+    if (runs_now(tid, out, cap, out_len, &rc)) return rc;
     start_tracef("SONY uninstall add-on %s %s begin", tid, label);
     rc = sceAppInstUtilAppUnInstallAddcont(tid, label);
     start_tracef("SONY uninstall add-on %s %s end rc=0x%x", tid, label, (unsigned)rc);

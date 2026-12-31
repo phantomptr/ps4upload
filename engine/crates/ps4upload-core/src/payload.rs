@@ -437,13 +437,14 @@ fn evict_one(host: &str, shutdown: &Shutdown, lc: &Lifecycle) -> (bool, bool) {
 
 /// Before a send to the console's own loaders (9021, and 9090 for raw payloads): waits out nexHEN
 /// starting there, which is about to replace them ([`crate::nexhen`]). The timings to send with: a
-/// refused loader is tried again for longer while nexHEN may be starting.
-fn settle_for_loader(host: &str, port: u16, lc: &Lifecycle) -> Lifecycle {
+/// refused loader is tried again for longer while nexHEN may be starting. `klog`: whether the
+/// PS4's kernel log port answered, where that is known already (it is not asked a second time).
+fn settle_for_loader(host: &str, port: u16, lc: &Lifecycle, klog: Option<bool>) -> Lifecycle {
     let mut lc = lc.clone();
     if port != crate::LOADER_PORT && port != crate::BIN_LOADER_PORT {
         return lc;
     }
-    let s = crate::nexhen::settle_before_loader_send(host);
+    let s = crate::nexhen::settle_before_loader_send(host, klog);
     if let Some(note) = &s.note {
         crate::clog!(Info, "payload", "loader {host}: {note}");
     }
@@ -451,6 +452,31 @@ fn settle_for_loader(host: &str, port: u16, lc: &Lifecycle) -> Lifecycle {
         lc.refused_retry = lc.refused_retry.max(crate::nexhen::PATIENT_REFUSED_RETRY);
     }
     lc
+}
+
+/// Before a send to one of the PS4's loader ports: its kernel log is listened to from now on, for
+/// what the payload says while it starts ([`crate::start_log`]). Whether this send is one of
+/// those, and whether the log port answered (None: not asked).
+fn hear_the_start(host: &str, port: u16) -> (bool, Option<bool>) {
+    let loader = port == crate::LOADER_PORT || port == crate::BIN_LOADER_PORT;
+    (
+        loader,
+        loader.then(|| crate::start_log::listen(host)).flatten(),
+    )
+}
+
+/// How the send went, as a line among what the PS4 said.
+fn note_the_send(heard: bool, host: &str, port: u16, what: &str, failed: Option<&String>) {
+    if !heard {
+        return;
+    }
+    crate::start_log::note(
+        host,
+        &match failed {
+            None => format!("sent {what} to port {port}"),
+            Some(e) => format!("sending {what} to port {port} failed: {e}"),
+        },
+    );
 }
 
 /// Whether a failed send never reached a loader: nothing took the connection on its port (refused,
@@ -558,15 +584,27 @@ pub fn send_payload_with(
         image
     };
     let addr = join_host_port(host, port);
-    let lc = &settle_for_loader(host, port, lc);
-    let mut stream = connect_loader(host, port, lc)?;
-    let evicted = helper && evict_running_helper(host, &shutdown, lc);
-    write_image(&mut stream, to_send, &addr, lc.stall)?;
-    // EOF on the write side is the loader's "go": the bytes are already in the send buffer.
-    stream
-        .shutdown(std::net::Shutdown::Write)
-        .map_err(|e| format!("half-close {addr}: {e}"))?;
+    // (The PS4's kernel log first: it is connected before anything else asks the PS4 anything.)
+    let (heard, klog) = hear_the_start(host, port);
+    let lc = &settle_for_loader(host, port, lc, klog);
     let n = to_send.len() as u64;
+    let what = match helper.then(|| helper_version_in(to_send)).flatten() {
+        Some(v) => format!("the helper {v} ({n} bytes)"),
+        None if helper => format!("the helper ({n} bytes)"),
+        None => format!("an ELF of {n} bytes"),
+    };
+    let sent = (|| {
+        let mut stream = connect_loader(host, port, lc)?;
+        let evicted = helper && evict_running_helper(host, &shutdown, lc);
+        write_image(&mut stream, to_send, &addr, lc.stall)?;
+        // EOF on the write side is the loader's "go": the bytes are already in the send buffer.
+        stream
+            .shutdown(std::net::Shutdown::Write)
+            .map_err(|e| format!("half-close {addr}: {e}"))?;
+        Ok::<bool, String>(evicted)
+    })();
+    note_the_send(heard, host, port, &what, sent.as_ref().err());
+    let evicted = sent?;
     crate::clog!(
         Info,
         "payload",
@@ -617,12 +655,18 @@ pub fn send_raw_with(
         return Err("the payload is empty".into());
     }
     let addr = join_host_port(host, port);
-    let lc = &settle_for_loader(host, port, lc);
-    let mut stream = connect_loader(host, port, lc)?;
-    write_image(&mut stream, image, &addr, lc.stall)?;
-    stream
-        .shutdown(std::net::Shutdown::Write)
-        .map_err(|e| format!("half-close {addr}: {e}"))?;
+    let (heard, klog) = hear_the_start(host, port);
+    let lc = &settle_for_loader(host, port, lc, klog);
+    let sent = (|| {
+        let mut stream = connect_loader(host, port, lc)?;
+        write_image(&mut stream, image, &addr, lc.stall)?;
+        stream
+            .shutdown(std::net::Shutdown::Write)
+            .map_err(|e| format!("half-close {addr}: {e}"))
+    })();
+    let what = format!("raw code of {size} bytes");
+    note_the_send(heard, host, port, &what, sent.as_ref().err());
+    sent?;
     crate::clog!(Info, "payload", "sent {size} raw bytes to {addr}");
     Ok(SentPayload {
         bytes: size,

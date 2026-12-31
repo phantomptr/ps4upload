@@ -95,3 +95,31 @@ test("it fits on a phone", async ({ page }) => {
   await expect(page.getByTestId("ask-shutdown")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("a page asked for on another PS4 opens there, not the page last used with it", async ({ page }) => {
+  const other = { addr: "192.0.2.20", name: "Bedroom" };
+  await page.addInitScript(
+    ([a, b]) => {
+      localStorage.setItem("ps4upload.consoles.v1", JSON.stringify({ consoles: [a, b], selected: a.addr }));
+      // Settings: a switch goes back to the page last used there.
+      localStorage.setItem("ps4upload.console_switch", "last");
+      localStorage.setItem("ps4upload.console_routes.v1", JSON.stringify({ [b.addr]: { route: "/files", at: 1 } }));
+    },
+    [TEST_PS4, other],
+  );
+  await mockEngine(page, (path) =>
+    path === "/api/ps4/games" ? { body: { games: [{ title_id: "CUSA00001", name: "Harbor Lights", version: "01.00", size: 1 }] } } : undefined,
+  );
+  await page.goto("/#/games");
+  await expect(page.getByText("Harbor Lights").first()).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: /just say it/ }).fill("play Harbor Lights on Bedroom");
+  const card = page.getByTestId("ask-play");
+  await card.getByRole("button").last().click();
+  await expect(page.getByRole("combobox", { name: /just say it/ })).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#\/games\/CUSA00001/);
+  // And it stays there: the switch has landed.
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => location.hash)).toMatch(/^#\/games\/CUSA00001/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("ps4upload.consoles.v1") ?? "{}").selected)).toBe(other.addr);
+});

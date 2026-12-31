@@ -31,6 +31,10 @@ describe("network advice", () => {
     expect(keys(null, t(10 * 1024 * 1024))).toContain("net_up_ok");
     expect(keys(null, t(60 * 1024 * 1024))).toContain("net_up_fast");
     expect(keys(null, t(60 * 1024 * 1024, false))).toContain("net_not_cleaned");
+    // Stopped or failed: the file is there all the same.
+    for (const state of ["cancelled", "failed"])
+      expect(keys(null, parseSpeedTest({ id: "n", state, phase: "done", bytes: 1, cleaned: false }))).toContain("net_not_cleaned");
+    expect(keys(null, parseSpeedTest({ id: "n", state: "running", phase: "upload", bytes: 1, cleaned: null }))).not.toContain("net_not_cleaned");
     expect(keys(null, t(60 * 1024 * 1024), 5)).toContain("net_limit_note");
     expect(keys(null, t(60 * 1024 * 1024))).toContain("net_ps4_side");
     expect(keys(null, null)).toEqual([]);

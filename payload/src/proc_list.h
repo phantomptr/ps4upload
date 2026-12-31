@@ -22,6 +22,9 @@ int proc_game_in_front(int *pid, char *title, size_t cap);
 /* The title id of app `app_id` (the PS4's big app, say): 1 with it, 0 when no process has that
  * app id, -1 when the process table cannot be read. */
 int proc_app_title(uint32_t app_id, char *title, size_t cap);
+/* Whether any game's or app's process is there (Minion's own window does not count): 1 yes, 0 no, -1
+ * when the process table cannot be read. */
+int proc_game_runs(void);
 int proc_list_rpc(uint8_t *out, size_t cap, size_t *out_len);
 int proc_kill_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int net_ports_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);

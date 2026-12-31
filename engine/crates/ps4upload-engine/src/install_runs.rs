@@ -211,6 +211,21 @@ pub fn over(url: &str) -> bool {
         })
 }
 
+/// The link the running install `task` on `addr` was given.
+pub(crate) fn url_of(addr: &str, task: i64) -> Option<String> {
+    let host = ps4upload_ava1::client::host_of(addr);
+    let task = task.to_string();
+    let runs = runs().lock().unwrap_or_else(|e| e.into_inner());
+    runs.iter().rev().find_map(|r| {
+        let r = r.lock().unwrap_or_else(|e| e.into_inner());
+        (r.state == "running"
+            && r.task.as_deref() == Some(task.as_str())
+            && ps4upload_ava1::client::host_of(&r.addr).eq_ignore_ascii_case(&host))
+        .then(|| r.url.clone())
+        .flatten()
+    })
+}
+
 /// The packages on the PS4 `host` (lower case) that an install the engine follows reads now:
 /// their paths on the PS4.
 pub fn installing_from(host: &str) -> Vec<String> {
@@ -646,6 +661,27 @@ pub struct AddrQuery {
     pub limit: Option<usize>,
 }
 
+/// An error answer when this PS4 cannot reach the package server; a check that could not be made
+/// is none. Asked before something on the PS4 is removed to make place for a package from here.
+pub async fn must_reach(st: &AppState, addr: &str) -> Result<(), Box<Response>> {
+    let Ok(ip) = crate::pkg_host::lan_ip_for(addr) else {
+        return Ok(());
+    };
+    let Ok(port) = st.pkg_host.ensure_listening().await else {
+        return Ok(());
+    };
+    let r = find_reach(st, addr, ip, port).await;
+    if r.passable() {
+        return Ok(());
+    }
+    Err(Box::new(api_err(
+        StatusCode::BAD_GATEWAY,
+        "console_cannot_reach",
+        r.error
+            .unwrap_or_else(|| "the PS4 cannot reach this computer".into()),
+    )))
+}
+
 /// `GET /api/ps4/install/reach?addr=` — can this PS4 reach the package server?
 /// `{"ok", "host", "port", "engine_ok", "console": "ok"|"failed"|"not_checked", "error"?}`.
 pub async fn reach_route(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> Response {
@@ -747,7 +783,7 @@ pub async fn history_route(State(st): State<AppState>, Query(q): Query<AddrQuery
     Json(json!({ "addr": addr, "runs": all })).into_response()
 }
 
-fn num(v: &Value, k: &str) -> u64 {
+pub(crate) fn num(v: &Value, k: &str) -> u64 {
     v.get(k)
         .and_then(|x| {
             x.as_u64()

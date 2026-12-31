@@ -2,7 +2,7 @@
  * The app's own settings (the language is in state/lang.ts), kept in localStorage.
  */
 import { create } from "zustand";
-import { cleanHidden, cleanPinned, FIXED_NAV } from "../layout/navItems";
+import { cleanHidden, cleanPinned, FIXED_NAV, storedHidden } from "../layout/navItems";
 import { KEEP_PS4_AWAKE, type KeepPs4Awake } from "../lib/keepPs4Awake";
 import { normalize } from "../lib/ps4Path";
 import { registerSettingReload } from "../lib/liveSettings";
@@ -29,7 +29,8 @@ export interface Settings {
   startFolder: string;
   /** The size of everything in the app: 1 is as designed (see UI_SCALE_STEPS). */
   uiScale: number;
-  /** Sidebar screens to leave out (their routes, like "/cheats"). Never Home or Settings. */
+  /** Sidebar screens to leave out (their routes, like "/cheats"). Never Home or Settings. Stored
+   *  as storedHidden writes them. */
   hiddenNav: string[];
   /** Sidebar screens shown first, in pin order. */
   pinnedNav: string[];
@@ -71,7 +72,7 @@ export function cleanUiScale(v: unknown): number {
 export { FIXED_NAV };
 
 /** A stored list of screens as kept: routes starting with "/", no repeats, no fixed screens (the
- *  ones above the sidebar's sections, and Settings, where a hidden screen is brought back). */
+ *  ones that always have their place, and Settings, where a hidden screen is brought back). */
 export function cleanNavList(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   const out: string[] = [];
@@ -134,7 +135,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
   set: (patch) => {
     set(patch);
     const { set: _set, ...values } = get();
-    safeSetItem(STORAGE_KEY, JSON.stringify(values));
+    safeSetItem(STORAGE_KEY, JSON.stringify({ ...values, hiddenNav: storedHidden(values.hiddenNav) }));
     if (patch.theme) applyTheme();
     if (patch.uiScale !== undefined) applyUiScale();
   },

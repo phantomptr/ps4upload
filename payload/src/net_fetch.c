@@ -32,6 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "minion_server.h"
 #include "plog.h"
 
 #ifdef NET_FETCH_HOST_TEST
@@ -249,6 +250,8 @@ typedef struct {
     int err; /* -E_* of the last low-level failure under TLS */
     long long deadline;
     const net_fetch_opts_t *o;
+    int redirected; /* this address came from a server's answer, not from the link itself */
+    int home;       /* every server so far was at an address of the home network */
 #ifdef NET_FETCH_HOST_TEST
     int fake;
     char host[HOST_CAP];
@@ -317,12 +320,36 @@ static int plain_write(conn_t *c, const void *buf, size_t len) {
 }
 
 /* Loopback, "this network", link-local, multicast and reserved addresses are refused: a server (a
- * redirect) must not point the helper at the console's own services. LAN servers are fine. */
+ * redirect) must not point the helper at the console's own services. LAN servers are fine; what a
+ * redirect may name besides is net_fetch_hop_ok's. */
 static int addr_ok(uint32_t ip) {
 #ifdef NET_FETCH_HOST_TEST
     if ((ip >> 24) == 127 && net_fetch_test_loopback) return 1;
 #endif
     return (ip >> 24) != 0 && (ip >> 24) != 127 && (ip >> 16) != 0xa9fe && (ip >> 28) < 14;
+}
+
+/* An address of a home network (or of a carrier's or a tailnet's: 100.64/10), host order. */
+static int is_private(uint32_t ip) {
+    return (ip >> 24) == 10 || (ip >> 20) == 0xac1 || (ip >> 16) == 0xc0a8 || (ip >> 22) == (0x64400000u >> 22);
+}
+
+int net_fetch_hop_ok(uint32_t ip, int redirected, int home, const uint32_t *own, int n_own) {
+    int i;
+    if (!redirected) return 1;
+    for (i = 0; i < n_own; i++)
+        if (own[i] == ip) return 0;
+    return home || !is_private(ip);
+}
+
+/* The console's own addresses, host order: how many. */
+static int own_addrs(uint32_t *out, int cap) {
+    char a[MAX_ADDRS * 2][16];
+    struct in_addr in;
+    int i, n = 0, got = minion_own_addrs(a, MAX_ADDRS * 2);
+    for (i = 0; i < got && n < cap; i++)
+        if (inet_pton(AF_INET, a[i], &in) == 1) out[n++] = ntohl(in.s_addr);
+    return n;
 }
 
 #ifdef NET_FETCH_HOST_TEST
@@ -545,15 +572,32 @@ static void conn_close(conn_t *c) {
 
 /* Opens the connection to host:port (TLS when tls). 0 or E_*. */
 static int conn_open(conn_t *c, const char *host, uint16_t port, int tls) {
-    uint32_t addrs[MAX_ADDRS];
+    uint32_t addrs[MAX_ADDRS], own[MAX_ADDRS * 2];
     struct in_addr literal;
-    int n = 0, seen = 0, is_literal = 0, rc = -E_UNREACH, i;
+    int n = 0, seen = 0, is_literal = 0, rc = -E_UNREACH, i, k, n_own;
     c->fd = -1;
     c->tls = tls;
     c->err = 0;
 #ifdef NET_FETCH_HOST_TEST
     c->fake = net_fetch_test != NULL;
-    if (c->fake) {
+#endif
+    if (inet_pton(AF_INET, host, &literal) == 1) {
+        seen = is_literal = 1;
+        if (addr_ok(ntohl(literal.s_addr))) addrs[n++] = ntohl(literal.s_addr);
+#ifdef NET_FETCH_HOST_TEST
+    } else if (c->fake) {
+        addrs[n++] = 0x08080808; /* a name stands for a server on the internet */
+#endif
+    } else {
+        n = lookup(host, addrs, MAX_ADDRS, &seen);
+    }
+    n_own = c->redirected ? own_addrs(own, MAX_ADDRS * 2) : 0;
+    for (i = k = 0; i < n; i++)
+        if (net_fetch_hop_ok(addrs[i], c->redirected, c->home, own, n_own)) addrs[k++] = addrs[i];
+    n = k;
+#ifdef NET_FETCH_HOST_TEST
+    if (c->fake && n) {
+        c->home = c->home && is_private(addrs[0]);
         snprintf(c->host, sizeof c->host, "%s", host);
         c->port = port;
         c->req[0] = '\0';
@@ -563,12 +607,6 @@ static int conn_open(conn_t *c, const char *host, uint16_t port, int tls) {
         return 0;
     }
 #endif
-    if (inet_pton(AF_INET, host, &literal) == 1) {
-        seen = is_literal = 1;
-        if (addr_ok(ntohl(literal.s_addr))) addrs[n++] = ntohl(literal.s_addr);
-    } else {
-        n = lookup(host, addrs, MAX_ADDRS, &seen);
-    }
     if (is_cancelled(c)) return E_CANCELLED;
     /* A checked certificate is matched to a name: a link with an address cannot be checked. */
     if (tls && is_literal) return E_TLS;
@@ -585,6 +623,7 @@ static int conn_open(conn_t *c, const char *host, uint16_t port, int tls) {
         conn_close(c);
         return -rc;
     }
+    c->home = c->home && is_private(addrs[i]);
 #ifdef NET_FETCH_HOST_TEST
     if (tls) {
         conn_close(c);
@@ -978,6 +1017,7 @@ typedef struct {
     char path[URL_CAP];
     char line[LINE_CAP + 1];
     char req[REQ_CAP];
+    const char *step; /* what it was doing: 30 places end in "failed" */
 } job_t;
 
 /* The caller's request headers: "Name: value\r\n" lines of printable bytes. */
@@ -1011,6 +1051,8 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
     int first_bytes = o && o->first_bytes, i;
     j->c.o = o;
     j->c.fd = -1;
+    j->c.redirected = 0;
+    j->c.home = 1;
     j->c.deadline = now_ms() + ms;
     j->r.c = &j->c;
     *status = 0;
@@ -1033,10 +1075,13 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
                      "Accept-Encoding: identity\r\nConnection: close\r\n%s\r\n",
                      j->path, j->host, port_s, PS4UPLOAD_VERSION, extra);
         if (n < 0 || (size_t)n >= sizeof j->req) return E_BAD_URL;
+        j->step = "connecting";
         rc = conn_open(&j->c, j->host, port, tls);
         if (rc) return rc;
+        j->step = "asking";
         rc = conn_write(&j->c, j->req, (size_t)n);
         j->r.pos = j->r.end = j->r.head_used = 0;
+        if (!rc) j->step = "reading the answer's head";
         if (!rc) rc = -read_head(&j->r, &j->h, j->line);
         if (rc) {
             conn_close(&j->c);
@@ -1045,10 +1090,12 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
         *status = j->h.status;
         if (is_redirect(j->h.status) && j->h.has_location) {
             conn_close(&j->c);
+            j->step = "following a redirect";
             if (i >= REDIRECTS) return E_FAILED;
             if (net_fetch_resolve(cur, j->h.location, next, URL_CAP) != 0) return E_FAILED;
             /* Never from https to plain http. */
             if (tls && !prefix_ci(next, "https://")) return E_FAILED;
+            j->c.redirected = 1;
             continue;
         }
         if (j->h.status < 200 || j->h.status > 299) {
@@ -1057,6 +1104,7 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
         }
 
         /* The body. */
+        j->step = "reading the file";
         if (j->h.has_len && j->h.len > max && !first_bytes) {
             conn_close(&j->c);
             return E_TOO_BIG;
@@ -1105,7 +1153,8 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
 static void log_fail(const char *what, job_t *j, int e, int status) {
     char tok[24];
     set_err(tok, sizeof tok, e, status);
-    PLOG(PLOG_INFO, PLOG_GENERAL, "fetch: %s from %.80s: %s", what, j->host[0] ? j->host : "(no host)", tok);
+    PLOG(PLOG_INFO, PLOG_GENERAL, "fetch: %s from %.80s: %s (%s)", what, j->host[0] ? j->host : "(no host)", tok,
+         j->step ? j->step : "before it began");
 }
 
 int net_fetch_mem(const char *url, size_t max, char **body, size_t *len, const net_fetch_opts_t *o, char *err,

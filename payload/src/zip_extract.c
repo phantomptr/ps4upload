@@ -16,6 +16,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "inflate.h"
+#include "json_lite.h"
 #include "path_policy.h"
 #include "zip_index.h"
 
@@ -262,7 +263,7 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
     zip_dir_t dir;
     struct stat st;
     struct statvfs vfs;
-    uint64_t files, bytes, pos, end, i, room, reserve, left;
+    uint64_t files, bytes, pos, end, i, room, reserve, left, done = 0;
     zip_entry_t e;
     int rc = AVA1_STATUS_OK, r;
     size_t len;
@@ -280,8 +281,10 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         clock_gettime(CLOCK_REALTIME, &ts);
         x->part_tag = ((uint64_t)ts.tv_sec << 30) ^ (uint64_t)ts.tv_nsec ^ ((uint64_t)getpid() << 48) ^ (uint64_t)(uintptr_t)x;
     }
-    if (apps_json_str((const char *)args, n, "path", zpath, sizeof zpath) != 0 ||
-        apps_json_str((const char *)args, n, "dest", x->dest, sizeof x->dest) != 0) {
+    (void)json_lite_bool;
+    /* (a name may have a quote or a backslash in it) */
+    if (json_lite_str((const char *)args, n, "path", zpath, sizeof zpath) != 1 ||
+        json_lite_str((const char *)args, n, "dest", x->dest, sizeof x->dest) != 1) {
         ava1_op_message(c, "zip_bad_request");
         rc = AVA1_ERR_PROTOCOL;
         goto out;
@@ -364,10 +367,15 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         }
         left -= e.usize;
         rc = write_entry(x, &e, path);
-        if (rc == AVA1_STATUS_OK) ava1_op_add(c, 1, 0);
+        if (rc == AVA1_STATUS_OK) {
+            ava1_op_add(c, 1, 0);
+            done++;
+        }
     }
     if (rc == AVA1_ERR_CANCELLED) ava1_op_message(c, "cancelled");
 out:
+    if (rc != AVA1_STATUS_OK && rc != AVA1_ERR_CANCELLED)
+        fprintf(stderr, "[files] unzip into %.300s: status %d, %llu files done\n", x->dest, rc, (unsigned long long)done);
     if (x->zfd >= 0) close(x->zfd);
     if (x->out_fd >= 0) close(x->out_fd);
     free(x);

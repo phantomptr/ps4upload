@@ -33,6 +33,15 @@ export function isPlayStationPortal(): boolean {
   return isAndroid() && /Bengal for arm64 Build\/\d+\.\d+\.\d+-/i.test(ua());
 }
 
+/** Whether this device has a mouse or a trackpad: where a keyboard and mouse are played with. A
+ *  phone, a tablet, a TV and a PlayStation Portal have none, and their picture says nothing about
+ *  getting the keyboard and mouse back (reported from a real Portal: "Ctrl+Alt to release" sat on
+ *  the picture). */
+export function hasMouse(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return true;
+  return !isPlayStationPortal() && window.matchMedia("(any-pointer: fine)").matches;
+}
+
 export function isWindows(): boolean {
   return /windows/i.test(ua());
 }

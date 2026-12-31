@@ -2,7 +2,10 @@
 #include "zip_index.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "text_name.h"
 
 static uint16_t u16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
@@ -13,14 +16,13 @@ static uint64_t u64(const uint8_t *p) { return (uint64_t)u32(p) | ((uint64_t)u32
 #define SIG_Z64_EOCD 0x06064b50u
 #define SIG_CENTRAL 0x02014b50u
 #define SIG_LOCAL 0x04034b50u
+/* The end record and the longest comment after it. */
+#define ZIP_TAIL (65536u + 22u)
 
-int zip_find_dir(zip_read_fn rd, void *ctx, uint64_t file_size, zip_dir_t *dir) {
-    uint8_t buf[65536 + 22];
-    uint64_t start;
-    size_t n, i;
-    if (file_size < 22) return -1;
-    n = file_size < sizeof buf ? (size_t)file_size : sizeof buf;
-    start = file_size - n;
+/* zip_find_dir with its buffer: the last `n` bytes of the file, read into buf. */
+static int find_dir(zip_read_fn rd, void *ctx, uint64_t file_size, zip_dir_t *dir, uint8_t *buf, size_t n) {
+    uint64_t start = file_size - n;
+    size_t i;
     if (rd(ctx, start, buf, n) != 0) return -3;
     for (i = n - 22 + 1; i-- > 0;) {
         const uint8_t *p = buf + i;
@@ -56,6 +58,17 @@ int zip_find_dir(zip_read_fn rd, void *ctx, uint64_t file_size, zip_dir_t *dir) 
         return 0;
     }
     return -1;
+}
+
+int zip_find_dir(zip_read_fn rd, void *ctx, uint64_t file_size, zip_dir_t *dir) {
+    size_t n = file_size < ZIP_TAIL ? (size_t)file_size : ZIP_TAIL;
+    uint8_t *buf;
+    int rc;
+    if (file_size < 22) return -1;
+    if (!(buf = malloc(n))) return -3; /* not on the stack: a job's thread has 512 KiB of it for everything */
+    rc = find_dir(rd, ctx, file_size, dir, buf, n);
+    free(buf);
+    return rc;
 }
 
 int zip_next_entry(zip_read_fn rd, void *ctx, uint64_t *pos, uint64_t end, zip_entry_t *e) {
@@ -135,6 +148,9 @@ int zip_name_ok(const char *name) {
         unsigned char c = (unsigned char)*p;
         if (c < 0x20 || c == 0x7f || c == '\\' || c == ':') return 0;
     }
+    /* A name that is no UTF-8 would be listed with '?' and could not be named again: not opened, not
+     * renamed, not deleted. */
+    if (!text_utf8_ok(name, len)) return 0;
     seg = name;
     for (;;) {
         const char *slash = strchr(seg, '/');

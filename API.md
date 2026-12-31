@@ -17,7 +17,8 @@ web UI image also serves the app at `/` (README, "Docker / web UI"). JSON in and
 "reason": "<token>", "code": "<token>"}` (`code` is the same token as `reason`, for clients that
 read `code`; on a PS4's own refusal `code` is the PS4's code, `0x80990088`, as it always was). `reason` tokens the app acts on: `helper_not_running`, `not_paired`,
 `unsupported` (HTTP 501: the helper doesn't have it), `busy`, `bad_request`, `not_found`,
-`unreachable`. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
+`unreachable`. A route this engine does not have: 404 with an empty body, or `no_route` from an engine
+that serves the app too. `addr` is the PS4's IP or host name. A call that needs a PS4 and names none goes to
 the one PS4 on the saved list (`GET /api/consoles/shared`) when exactly one is saved; with none or
 several saved it is refused, 400 `missing addr`. Where `addr` is optional with its own meaning (a
 filter, every PS4, the other PS4 of a copy) it stays as given.
@@ -72,6 +73,7 @@ Routes can change between versions: `info.version` says which engine it describe
 | `GET /api/logs/level`, `POST /api/logs/level` `{"detailed":true}` | `{"detailed","until_ms"}`: the engine's detailed logs; they turn off by themselves after a day |
 | `GET /api/logs/recent?limit=200` | `{"lines":[{"ts":ms,"level":"info","source":"payload","message":"..."}]}` |
 | `GET /api/openapi.json` | This API as an OpenAPI 3.1 document (above) |
+| `GET /api/data-folder` | `{"ok","problem"}`: whether the engine can write to its data folder. `problem` (null when fine) is `{"dir","owner","user","error","command","restart","read_only"}`: owner and user as `uid:gid`, `command` repairs it in Docker, `restart` when only a restart of the engine is missing |
 | `GET /api/update/check` | `{"ok":true,"current":"0.0.1","latest":"0.0.2"\|null,"newer":bool,"url":"https://github.com/phantomptr/ps4upload/releases/tag/v0.0.2","prerelease":bool,"notes","assets":[],"docker":bool,"friends_playing":[{"console","friends":[names]}],"published_at","checked_at":unix_s}`. `docker`: this engine runs in a container. `friends_playing`: who plays through a Play Room now (an update ends their game). `assets` lists the published filenames. Use `channel=stable` for GitHub's Latest release or omit it to include prereleases. Use `refresh=1` to refresh the cached answer. GitHub not answering returns 502 `unreachable`. |
 
 The update check asks GitHub's releases list for phantomptr/ps4upload (pre-releases included,
@@ -93,10 +95,14 @@ drafts left out; 10 s timeout) and keeps the answer for an hour (a failure for t
 | `GET /api/ps4/helper-silence?addr=` | `{"silence":{"at_unix_ms","helper_from","firmware","model","bytes_sent","seconds_after_send","sent_by":"by_hand"\|"automatic","hold_until_unix_ms"},"answered_since","held"}` or `{"silence":null}`: the PS4 stopped answering at all (no discovery reply, the helper's port silent) within 90 seconds of a helper send, before the new helper answered. For 30 minutes after, or until a person sends the helper, it is not sent by itself (PS4Upload Play's Host). The PS4 is not asked. Not tested on a PS4 yet |
 | `POST /api/payload/send?host=&port=9021` | body = ELF, or empty for the bundled helper. `{"ok":true,"bytes":n}`; nothing took the connection on the port (no loader runs there, nothing was sent): 502 `loader_closed`; a send that broke after the connect: 502 `unreachable` |
 | `POST /api/ps4/shutdown?addr=` | `{"ok":true}` (stops the helper, not the console) |
+| `GET /api/payloads/helper-file?kind=bin\|elf` | The helper as a download, with this engine's key in it. `bin` (the default): `ps4upload-helper.bin`, raw code that starts the ELF loader and then the helper, for any payload sender. `elf`: for an ELF loader that runs already (port 9021) |
+| `GET /api/ps4/goldhen/helper?addr=` | `{"on","path"}`: whether `ps4upload-helper.bin` is in `/data/payloads`, which GoldHEN's LaunchPad lists. Whether AutoRun starts it is set on the PS4 and not known here |
+| `POST /api/ps4/goldhen/helper` `{"addr"}` | `{"on":true,"path"}`: puts it there. Every later helper send keeps that copy at the same version |
 | `GET /api/ps4/nexhen?addr=` | `{"installed","running","autoload","helper_file","fan_target"}`: nexHEN's folder (/data/nexHEN) is there; it runs (its package installer answers on 12800); the helper is listed `?autoload` in its payloads.ini and its file is there; the fan target it holds in °C (null: none), which it puts back every few seconds, over the app's |
 | `POST /api/ps4/nexhen/autoload` `{"addr","on"}` | the same: on puts this engine's helper in /data/nexHEN/payloads/ps4upload.elf and lists it first in payloads.ini with `?autoload` (nexHEN starts it at every boot); off takes the line out. Other lines stay. No nexHEN folder: 404 `no_nexhen` |
 | `POST /api/ps4/remove-helper` `{"addr","keep_np_backup"?:true}` | `{"ok","removed":[paths],"kept":[paths],"failed":[{"path","why"}],"helper_stopped"}`: deletes PS4Upload's own files in /data/ps4upload one by one (never the pairing keys `ava` or the snapshots `backups`; `np-backup` unless `keep_np_backup` is false), then stops the helper. Nothing outside /data/ps4upload. Not tried on a PS4 yet |
 | `POST /api/ps4/pair` `{"addr","code"}` | `{"ok":true}`: pairs with a helper this engine didn't send (code shown on the TV) |
+| `POST /api/ps4/pair/forget` `{"addr"}` | `{"ok":true,"had_key"}`: after `wrong_console`, when the person says the PS4 is theirs: the key kept for that address is forgotten and the next call keeps the one that answers. Nothing changes on the PS4 |
 | `GET /api/ps4/logs?addr=&file=startup\|stderr\|events&tail=65536` | `{"file","path","size","text","truncated":bool}`: the end of one of the helper's logs in `/data/ps4upload` (`startup.log`, `stderr.log`, `ava1_events.log`), at most `tail` bytes (max 1048576); a cut start begins at the next whole line. Not there yet: 404 `not_found` |
 
 A helper that runs but has not let this engine in answers `GET /api/ps4/status` with
@@ -162,7 +168,7 @@ AI agents never see `login_url`. Not tested on a PS4 yet.
 
 | Route | Answer |
 |---|---|
-| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `loader_closed`; a send that broke after the connect: 502 `unreachable` |
+| `POST /api/ps4/payloads/send` `{"addr","path":"<.elf or .bin on this computer>","port"?: 9021,"raw"?: false}` | `{"ok":true,"bytes":n,"port","helper":bool,"status"}`; another send to this PS4 running: 409 `busy`; no such file: 404 `not_found`; nothing answers on the port: 502 `loader_closed`; a send that broke after the connect: 502 `unreachable`. `"raw":true` sends the ELF loader as raw code (start code in front of it that loads and runs it), for a loader that knows no ELF files, such as a GoldHEN whose BinLoader on 9090 starts none. Only an ELF loader the engine keeps goes that way (its own build, or a release of the catalog's `elfldr` downloaded here), and never to port 9021: 400 `bad_request` otherwise |
 
 The same send as the helper's: the file is read only when it is a `.elf` or `.bin`, at most
 64 MiB. A `.elf` must start with the ELF header. A `.bin` that is not an ELF is sent as it is,
@@ -216,7 +222,7 @@ answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
 | `GET /api/payloads/sources/{id}/releases` | `{"releases":[{"tag","name","prerelease","published_at","asset","asset_url","size","files":[{"name","size"}]}]}`, as read in the last hour. `id`: a source's, or a catalog entry's. `files`: the payload files a download may take, the usual one first |
 | `POST /api/payloads/sources/{id}/download` `{"tag"?,"file"?}` | The source, the download `current`; send its `path` with `POST /api/ps4/payloads/send`. A catalog entry's `id` works too: it is a source once it is downloaded. Not the size the release lists: 502 `download_cut_short`; not its SHA-256, when it lists one: 502 `checksum_mismatch`; a .elf that is not one: 502 `not_payload`; a site that answers 403 to programs and gives the file to web browsers only: 502 `browser_only` (nothing kept) |
 | `POST /api/payloads/sources/{id}/rollback` `{"tag"?}` | The source, the kept copy before the current one (or `tag`) current again; none kept: 409 `none` |
-| `POST /api/payloads/elf-loader` | `{"path","size","sha256"}`: PS4Upload's own build of the ELF loader (built into the engine) as a file on this computer, for the firmwares its releases don't start on; send its `path` with `POST /api/ps4/payloads/send` |
+| `POST /api/payloads/elf-loader` | `{"path","size","sha256"}`: PS4Upload's own build of the ELF loader (built into the engine) as a file on this computer, for the firmwares its releases don't start on; send its `path` with `POST /api/ps4/payloads/send` (with `"raw":true` where the PS4's loader runs raw code only) |
 | `POST /api/payloads/updates/check?kept=` | `{"checked_at","updates":[{"id","name","current","latest","newer","error"?}]}`. `kept=true` takes what was read in the last hour instead of asking every project again |
 | `GET /api/payloads/updates` | The last check (`checked_at` null before the first) |
 
@@ -227,7 +233,8 @@ the app. A source is a GitHub repository (releases from `api.github.com`) or a G
 on the local network without TLS). A release's file is the asset whose name holds `asset_hint`
 (the catalog's names the PS4 build, like `ftpsrv-ps4.elf`), else the one named for the PS4, else the
 first `.elf`, else `.bin`; never one named for the PS5. The newest full release first. Downloads go to the data folder's `payloads/<id>/<tag>-<hash>/` (the tag made safe for a folder name, and 8 hex digits of its SHA-256), the last 3 of
-each source kept; repository failures are 502 `repos_unreachable`. Not tried on a PS4 yet.
+each source kept; a repository that does not answer is 502 `repos_unreachable`, one that is gone 404
+`not_found`, GitHub's limit on requests 502 `rate_limited`, any other answer 502 `source_error`. Not tried on a PS4 yet.
 
 ## Files on the PS4
 
@@ -323,7 +330,7 @@ PS4 in `play-history.json` in the data folder. Not tested on a PS4 yet.
 | `POST /api/ps4/addon/uninstall` `{"addr","title_id","content_id"}` (or `"label"`, the last 16 letters and digits of the content ID, for `content_id`) | `{"ok":true,"title_id","label","path"}` once the add-on's folder is gone: the PS4 removes that one installed add-on, as Settings › Storage does, and its package files are not touched. The add-on's own title ID (in its content ID) is used. Not installed: 404 `not_found`; its game is running: 409 `game_running`; the PS4 said no: 409 `refused` (`code`); still there 15 s later: 409 `still_there`. Not tested on a PS4 yet |
 | `GET /api/ps4/temps?addr=` | `{"ok":true,"cpu":54,"soc":53,"cpu_usage_pct":23}`: Celsius, and how busy the processor was since the look before, in percent (`null` when the PS4 does not say, and for the usage at the first look; a helper from before it leaves it out). Cheap: fine to poll every few seconds |
 | `GET /api/ps4/hw/info?addr=` | `{"ok":true,"model","cpus","memory","sdk_version","uptime_s"}`: the processor's name, its cores, memory in bytes, the system software as `0xMMmm0000` (9.00 is `0x09000000`) and seconds since it started, from the helper's sysctls; each `null` when the PS4 does not say. A helper from before this: 502 `unsupported`. Not tried on a PS4 yet |
-| `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool,"app_id":n}` |
+| `GET /api/ps4/apps/running?addr=` | `{"ok":true,"running":bool\|null,"app_id":n}`: null when the PS4 did not say (never "no game is open") |
 | `POST /api/ps4/apps/launch` `{"addr","title_id"}` | `{"ok":true,"app_id":n}`; the PS4 says no: 409 `refused` (`x-ps4-code`); 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (2026-12-08: the system UI crashed after a launch) |
 | `POST /api/ps4/apps/stop` `{"addr"}` | `{"ok":true,"stopped":bool}`; 403 `experimental_off` until Settings › Experimental turns it on — **not safe yet** (the helper died in the call) |
 | `GET /api/settings/experimental` | `{"launch_games":bool}`: the owner's experimental switches (off by default), kept in `experimental.json` in the data folder |
@@ -398,7 +405,7 @@ restart; nothing of that is on disk. Not tested on a PS4 yet.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/np/state?addr=&slot=` | `{"ok","slot","user_id","activated","signed_in","online_id","dob","sub_account","offline_adult","age","login_flag","files":{"auth_dat","config_dat","account_dat","token_dat"},"backup","backup_slot"}`; unreadable numbers are `null`. `signed_in`: an online id and auth.dat |
-| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable`; its site gives the file to web browsers only: 502 `browser_only` (download it there and use `path`) |
+| `POST /api/ps4/np/fetch` | `{"tag","file","path","size","sha256","info"}`: the newest release's PS4 build, kept under Payloads › sources (`np-fake-signin`). Releases unreachable: 502 `repos_unreachable` (or as under Payload catalog); its site gives the file to web browsers only: 502 `browser_only` (download it there and use `path`) |
 | `POST /api/ps4/np/check` `{"path"}` | `{"file","size","sha256","elf","known_good","wrong":null\|{"version","why":"ps5_build"\|"outdated"}}` for a `.elf` on this computer |
 | `POST /api/ps4/np/signin` `{"addr","slot","path","port"?}` | `{"ok","slot","user_id","backup":{"created","copy"},"sent":{"bytes","port"},"sha256"}`. A known wrong build: 400 `wrong_build` (with `wrong`). The user must be the one using the PS4 (409 `not_foreground`) and activated (409 `not_activated`). A backup the PS4 cannot take: 409 `io`, nothing sent. The engine keeps a copy of the backup in `<data folder>/np-backups/<addr>/` (`copy`), then sends the file to the ELF loader (port 9021 by default). Restart the PS4 afterwards |
 | `POST /api/ps4/np/restore` `{"addr","slot"}` | `{"ok","slot","user_id","written","failed","skipped"}`: every value readable before the sign-in is written back and read back (`skipped` were not readable and stay as the sign-in wrote them); files absent before are removed; the backup is renamed `.restored`. No backup: 404 `not_found`; part of it not put back: 409 `io`, the backup kept |
@@ -917,7 +924,7 @@ itself: everything happens in the output folder. A work folder inside the game (
 | `POST /api/ps4/install/preflight` `{"addr","paths":["<.pkg on this computer>",…]}` | `{"firmware","free","need","ok","items":[{"path","file","package","why"?,"ok","checks":[{"check","state",…}]}]}`: checks before installing, nothing changes |
 | `GET /api/ps4/install/probe?addr=` | `{"ok":true,"available":bool,"why"}`: the PS4's background installer can be used |
 | `POST /api/ps4/install` `{"addr","path":"/data/pkg/x.pkg","over"?:bool}` | `{"ok":true,"task":n,"content_id","title_id","type":"PS4GD"\|"PS4AC"\|"PS4AL"\|"PS4DP","size","patch","install_id"}`; the PS4 says no: 409 `refused`, `x-ps4-code` (0x80990088: already installed). When the PS4's own installer cannot be used and nexHEN runs there, nexHEN's installs it: the same answer, with `"via":"nexhen"` (`install/stream` too). A `path` that is the first of a package in parts (`Game.pkg` with `Game.pkg.0`…, `Game_0.pkg` with `Game_1.pkg`…) installs them all as one: the answer has `"parts"`. The parts are only read. 409 `part_missing`, `part_size` or `part_foreign`, with the part's name after the first `: ` of `error`, when they are not a whole package |
-| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy"}`: done when `transferred` = `length`. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
+| `GET /api/ps4/install/status?addr=&task=` | `{"ok":true,"task","transferred","length","error":"0x00000000","rest_sec","preparing","local_copy","lately"?}`: done when `transferred` = `length`. `lately` (`{"bytes_per_sec","reading"}`) while the PS4 fetches the package from this computer: how fast the last half minute went, and whether reading the package here took the time; only after an even flow without pauses. An install through nexHEN also has `"via":"nexhen"`, and `message` when it failed (`error` `nexhen_failed`, `nexhen_paused` or `nexhen_stuck`) |
 
 | `POST /api/ps4/install/stream` `{"addr","src":"<.pkg on this computer>","over"?:bool}` | **Stream & install**: `{"ok":true,"task","content_id","title_id","type","size","patch","url","install_id"}`; follow it with `install/status`. The PS4 cannot reach this computer (the reach check below): 502 `console_cannot_reach`. `src` can also be a package installed on another PS4 (`ps4://<address>/user/app/<title>/app.pkg`, as `GET /api/ps4/match` lists them): read from there and passed on, never over anything (`over`: 409 `exists`); also 409 `exists`, `no_room`, `match_locked`, `match_firmware` or `match_needs_game` |
 | `GET /api/ps4/install/links` | `{"links":[{"id","name","url","size","sent","requests","idle_s","src"}]}`: the packages this computer is serving to a PS4's installer (Stream & install), the most recently asked for first. `sent` counts every byte sent (a part asked for again counts again); `name` is the content ID |
@@ -932,9 +939,13 @@ itself: everything happens in the output folder. A work folder inside the game (
 take an `http://` or `https://` link as `src`/`path`. The engine asks the link for its size
 (`HEAD`, else a one-byte ranged `GET`) and reads the package header with a ranged read, refuses
 what is not a whole PS4 package (400 `not_a_package`; a missing link 404 `not_found`; a link this
-computer cannot reach 502 `link_unreachable`), then hands the link itself to the PS4's installer
+computer cannot reach 502 `link_unreachable`, one whose server answers without giving the file 502
+`link_refused`), then hands the link itself to the PS4's installer
 (`start_url`): the PS4 downloads it straight from there, so the link must work from the PS4's
 network. The answer adds `"ranges"` (the server answers byte ranges). Not tried on a PS4 yet.
+While other devices may use the engine (`PS4UPLOAD_ALLOW_IP` names some, or Minion is on), it opens
+no link that leads to its own computer or a link-local address (502 `link_unreachable`);
+`PS4UPLOAD_ALLOW_LOCAL_LINKS=1` allows them.
 
 `install/preflight` reads the PS4's status (firmware), the free space of its internal storage
 (`/user`, what the installer can use) and its games list once, then checks each package in the
@@ -983,9 +994,9 @@ a 5 GB game installed in about 40 s; an installed package answers 0x80990088.
 | Route | Answer |
 |---|---|
 | `GET /api/ps4/saves?addr=` | `{"titles":[{"user":"10c8cf6e","title_id","size","mtime","saves":[{"name","size","complete","mtime"}]}]}`; `mtime`: when it last changed (Unix seconds, left out when the PS4 does not say) |
-| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest, else the backup folder of the automatic backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file |
+| `POST /api/ps4/saves/backup` `{"addr","title_id","dest"?}` | `{"ok":true,"title_id","folder","files","bytes"}`: every save of the title into `<dest, else the backup folder of the automatic backups>/<title>/<YYYYMMDD-HHMMSS>/<user>/` plus `backup.json`. A half of a save the PS4 does not have leaves no file. When a file cannot be copied nothing is kept: 502 `unreachable` (the PS4 did not answer), 422 `refused` (it does not give the file), 409 `file_keeps_changing`, 507 `no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder cannot be written) |
 
-| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; uploads to this PS4 running or waiting: 409 `uploads_running` (the saves would wait behind them, and go over what is played meanwhile); nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title): 400 `wrong_title`. Each save is its image, then its key, and the key is sent only once the image is on the PS4: an image that fails leaves the PS4's own save as it was and its key `failed` with `reason: "other_half"` (retry the image; the key then follows by itself; cancel the image and the key is cancelled). An image that arrived whose key then failed or was cancelled: the image the PS4 had before goes back from `safety_backup` as a new transfer, and the key's transfer ends `failed` with `reason: "undone"`, as does an image's that had failed all the same (its `error` names that transfer; `POST /api/transfers/{id}/retry` on it: 409 `undone`). Right before each file is sent, with Retry too, the PS4 is looked at again: a game that runs fails the transfer with `reason: "game_running"` (but for the key of an image that is there already: it completes the save), a save that is not the one in `safety_backup` any more with `reason: "save_changed"`, and nothing is written. The image from before goes back once the PS4 answers and no game runs. A restore the engine stopped in the middle of is finished, or undone, when the PS4 answers again; one that can be neither, or still waits after an hour, is in `cut_off` of `GET /api/ps4/saves/backups` and a failed transfer names its safety backup. Not tested on a PS4 yet |
+| `POST /api/ps4/saves/restore` `{"addr","title_id","folder":"<a backup folder>"}` | `{"ok":true,"title_id","folder","safety_backup","transfers":[ids],"users":[..],"skipped":[{"user","why"}]}`; a game running: 409 `game_running`; uploads to this PS4 running or waiting: 409 `uploads_running` (the saves would wait behind them, and go over what is played meanwhile); nothing that fits: 400 `nothing_to_restore`; a backup of another game (its `backup.json`, else the folder it is in, names the title), or a folder with no whole backup in it: 400 `wrong_title`. `folder` in the answer is the backup used: a game's folder of several stands for the newest whole one (its `backup.json` is written last; one without it was cut short). Each save is its image, then its key, and the key is sent only once the image is on the PS4: an image that fails leaves the PS4's own save as it was and its key `failed` with `reason: "other_half"` (retry the image; the key then follows by itself; cancel the image and the key is cancelled). An image that arrived whose key then failed or was cancelled: the image the PS4 had before goes back from `safety_backup` as a new transfer, and the key's transfer ends `failed` with `reason: "undone"`, as does an image's that had failed all the same (its `error` names that transfer; `POST /api/transfers/{id}/retry` on it: 409 `undone`). Right before each file is sent, with Retry too, the PS4 is looked at again: a game that runs fails the transfer with `reason: "game_running"` (but for the key of an image that is there already: it completes the save), a save that is not the one in `safety_backup` any more with `reason: "save_changed"`, and nothing is written. The image from before goes back once the PS4 answers and no game runs. A restore the engine stopped in the middle of is finished, or undone, when the PS4 answers again; one that can be neither, or still waits after an hour, is in `cut_off` of `GET /api/ps4/saves/backups` and a failed transfer names its safety backup. Not tested on a PS4 yet |
 
 Saves are `/user/home/<user>/savedata/<title>/sdimg_<name>` (the encrypted image) and
 `<name>.bin` (its key). A backup copies them as they are, read-only on the PS4; it goes back to the
@@ -1021,7 +1032,7 @@ an account: it loads for the same account. Not tried on a PS4 yet.
 | `GET /api/ps4/saves/folders?addr=&from=local\|drive` | `{"folders":[{"path","backups":[{"file","stamp","size","tag"}]}],"console","console_id","console_name"?}`: each chosen PS4 folder with its backups on this computer or on the PS4 drive, newest first; `tag` `beforerestore` for the copy made before a restore |
 | `GET /api/ps4/saves/folders/check?path=` | `{"ok","path"?,"error"?}`: whether that PS4 folder can be backed up with the saves, its path made plain |
 | `POST /api/ps4/saves/folders/restore` `{"addr","from","path","file"}` | `{"ok","files","kept"}`: the folder backup's files written back into that PS4 folder, over the ones there; what it held is zipped first (`kept`, tagged `beforerestore`); files the backup does not have stay. Not tried on a PS4 yet |
-| `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server type that can't be written (NFS): 409 `unsupported`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable` |
+| `POST /api/ps4/saves/auto/server-test` `{"source","folder"}` | `{"ok":true,"folder"}`: the folder made and a small test file written, read back and removed there. Unknown server: 404; a server that can't be written (NFS) or won't let this user: 400 `source_refused`; sign-in refused: 502 `source_auth`; unreachable: 502 `source_unreachable`; any other answer: 502 `source_error` |
 | `POST /api/ps4/saves/auto/run` `{"addr"}` | 202 `{"started":true}`; one running for that PS4: 409 `busy` |
 | `GET /api/ps4/saves/backups?title_id=` | `{"dir","backups":[{"title_id","folder","created","auto","before_restore","name"?,"console","console_id"?,"console_now"?,"console_name"?,"users","files","bytes","moment"?}],"cut_off":[{"title_id","user","save","console","safety_backup","at_ms","why"}]}`, newest first (`console`: the PS4's address when it was made; `console_id`: which PS4 that was, whatever its address; `console_now`: where that PS4 last answered, when that is another address; `console_name`: its name on the list of saved PS4s; `cut_off`: restores that were cut off and could be neither finished nor undone, or not yet after an hour, kept 30 days or until the save is restored again or its safety backup is deleted): the backups in `dir` and, with another folder chosen for backups, those in the engine's own `save-backups` too (the copies made before a restore) |
 | `GET /api/ps4/saves/backups/picture?folder=&name=` | the picture of a backup's `moment` (a JPEG at most 480 pixels wide or high): its `folder` and `moment.picture` in the list. Not one of them: 404 |
@@ -1117,7 +1128,7 @@ on a PS4 yet.
 | `POST /api/ps4/cleanup/scan` `{"addr"}` | the scan's status (as disk usage's), with its `id`; another walk on this PS4: 409 `busy` |
 | `GET /api/ps4/cleanup/scan/{id}` | the status; once done also `"items":[{"path","kind":"package"\|"partial"\|"empty_folder","size","mtime"}],"total_bytes"`. An `.ava-part` that an upload from this engine is still writing, waits to write or will resume into is not listed; nor is one under the folder an extract this engine started on the PS4 still unpacks into (its `.zip-<16 hex>.ava-part` files), nor a `.pkg` that an install this engine follows reads now or that an install waiting in the queue will read. An `.ava-part` written to in the last ten minutes is not listed either: this app may be uploading it from another computer. A partial folder's `mtime` is the last write anywhere in it |
 | `POST /api/ps4/cleanup/scan/{id}/cancel` | the status, with what was found so far |
-| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload or an extract on the PS4 is still using (or the folder it goes into), an `.ava-part` written to in the last ten minutes, or a `.pkg` an install reads or waits for; `changed` a folder that is not empty any more |
+| `POST /api/ps4/cleanup/delete` `{"addr","paths":[...]}` | `{"jobs":[{"path","job"}],"refused":[{"path","reason":"not_allowed"\|"busy"\|"changed"}]}`: one delete job each (see Jobs); `busy` is an `.ava-part` an upload or an extract on the PS4 is still using (or the folder it goes into), an `.ava-part` written to in the last ten minutes, or a `.pkg` an install reads or waits for; `changed` a folder that is not empty any more. `busy`: an upload, an extract or an install still needs it; `later`: the PS4 was still busy with the ones before it (it keeps 32 jobs), ask for it again |
 
 The scan walks `/data` (12 folders deep, 50,000 folders, 5 minutes at most) and lists `.pkg` files
 (installing copies the game, so the file is not needed afterwards), unfinished uploads (a
@@ -1208,7 +1219,8 @@ with a key made for this install (`sources.key`, readable by this user only); th
 the bug report never show one, and a server's error that echoes one has it replaced by `***`.
 SFTP host keys and FTPS (and pinned WebDAV) certificates are trusted on first use: an unknown or
 changed one fails with reason `source_host_key` and its `host_key` fingerprint to accept. Other
-failures: `source_auth` (sign-in refused), `source_unreachable`, `not_found` (no such source,
+failures: `source_auth` (sign-in refused), `source_unreachable` (no answer), `source_refused` (it
+answered, and will not or cannot do this), `source_error` (any other answer), `not_found` (no such source,
 file or folder); each has a plain `hint` when there is one. A session is kept per source for two
 minutes and signed in again after a dropped connection. Not tried with a PS4 yet.
 
@@ -1374,11 +1386,11 @@ a week are removed when the next one starts.
 
 | Route | Answer |
 |---|---|
-| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?,"paused"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one; `paused`: added paused, it waits for a resume |
+| `POST /api/transfers/archive` `{"addr","archive":"<local .zip, .7z, .rar or tar>","dest":"<PS4 folder>","password"?,"excludes"?:[..],"job_id"?,"paused"?}` | `{"id"}`; it does not fit: 507 `no_room`. An earlier transfer's `job_id` resumes that one, which needs room only for what is left: when that does not fit, the transfer ends `failed` with `no_room` before it sends anything; `paused`: added paused, it waits for a resume |
 | `POST /api/transfers/archive/check` `{"addr","archive","dest","password"?,"excludes"?:[..]}` | `{"format":"zip"\|"7z"\|"rar"\|"tar","files","left_out","bytes","free_bytes":n\|null,"fits":bool\|null}` (changes nothing; a compressed tar is decoded once to list it, and the listing stops when the request is dropped). Into a USB drive (`/mnt/usbN`), two names that differ only in capital letters: 409 `name_clash` with both names, as the upload itself answers before sending anything |
 | `POST /api/transfers` `{"addr","src":"<local file or folder, or a remote:// path>","dest":"<PS4 folder>","job_id"?,"paused"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it; `paused`: added paused, it waits for a resume |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null,"bytes_sent","written_bps","bottleneck":"network"\|"source"\|"disk"\|"workers"\|"memory"\|null}],"bandwidth_cap_mbps"}` (`bytes_done` is what the PS4 has written, `bytes_sent` what it received, `written_bps` how fast it writes; `bottleneck` is what holds a running upload back, as the transfer measures it: the network, reading the source on this computer, the PS4's drive, the PS4 still creating files, or its full receive window). The 500 newest that ended are kept; one that waits, runs or is paused always |
-| `POST /api/transfers` `{"addr","src":"<local file or folder, a remote:// path, or an http(s) link>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it. A link: this computer downloads it piece by piece as it goes to the PS4, saved under the link's file name; it is looked at first: no file name in it 400 `bad_request`, a server that does not answer byte ranges 400 `unsupported`, not there 404 `not_found`, not reached 502 `link_unreachable` |
+| `POST /api/transfers` `{"addr","src":"<local file or folder, a remote:// path, or an http(s) link>","dest":"<PS4 folder>","job_id"?}` | `{"id"}`; an earlier transfer's `job_id` resumes it. A link: this computer downloads it piece by piece as it goes to the PS4, saved under the link's file name; it is looked at first: no file name in it 400 `bad_request`, a server that does not answer byte ranges 400 `unsupported`, not there 404 `not_found`, not reached 502 `link_unreachable`, not given by its server 502 `link_refused` |
 | `GET /api/transfers` | `{"transfers":[{"id","addr","src","dest","state":"queued"\|"running"\|"paused"\|"done"\|"failed"\|"cancelled","bytes_done","bytes_total","files_done","files_total","speed_bps","error","reason","paused_by":"user"\|"send_now"\|null,"send_now","stalled","stalled_s","job_id","placed","archive":"zip"\|"7z"\|"rar"\|"tar"\|null}],"bandwidth_cap_mbps"}`. The 500 newest that ended are kept; one that waits, runs or is paused always |
 | `POST /api/transfers/{id}/cancel` | `{"ok":true}` |
 | `POST /api/transfers/{id}/retry` | `{"ok":true}` (resumes from what is already on the PS4); one a save restore undid (`reason: "undone"`): 409 `undone` |
@@ -1470,7 +1482,8 @@ when the package cannot be installed now (it is gone, or the PS4 cannot reach th
 nothing is uninstalled and the item fails with that reason.
 Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed` (with the PS4's
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
-`interrupted`.
+`interrupted`. An upload that is `done` has `code` `changed_while_sent` when some of its files were written to
+while they were being sent; `error` names them, and the PS4 may have a mix of old and new.
 
 ## Alerts on the owner's phone
 
@@ -1585,13 +1598,21 @@ there.
 
 | Route | Answer |
 |---|---|
-| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `POST /api/bugreport` `{"addr"?: "...", "what_happened"?: "...", "app_log"?: [..lines..], "since_ms"?: <unix ms: engine log lines from then on>, "app_version"?: "...", "device"?: "<one line about the device the app runs on, at most 900 characters>"}` | `{"path":"<zip path>","name":"ps4upload-report-YYYYMMDD-HHMMSS.zip","bytes":n}` |
+| `GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` | That report as a download (`application/zip`), for a page in a browser and for the phone app, whose reports lie where the person cannot reach them. Only the `name` a `POST /api/bugreport` answered is taken, never a path: 400 `bad_request`; none of that name: 404 `not_found` |
 | `POST /api/bugreport/ai-help` `{"title":"...", "detail"?, "app_version"?, "platform"?, "helper_version"?, "firmware"?, "app_log"?: [{"ts":<unix ms>,"level":"error","message":"..."}]}` | `{"text":"..."}`: the error as a question to paste into an AI app, with the engine's and the app's log lines around it (at most 40), masked like a bug report. Nothing is sent anywhere. |
 
 The zip holds `report.json` (app/engine versions, OS, console status, firmware), `report.md`
 (readable summary), `logs/engine.log`, `logs/app.jsonl`, and from the PS4 when reachable
 `console/startup.log`, `console/startup.log.old`, `console/stderr.log`, `console/stderr.log.old`,
-`console/ava1_events.log`. Addresses and user names
+`console/ava1_events.log`, `console/ava1_events.log.old`, `console/startup-fallback.log` (the
+helper's, from when it could not make its folder) and `console/minion.log`. `logs/events.jsonl` is
+the end of the event journal, and `logs/update.log` the desktop app's own updates, when there is one.
+`logs/ps4-start-kernel.log` is what the PS4's kernel said while the
+last payloads started there (the ELF loader, the helper), with a line for each send and how it
+went: the engine listens on the PS4's kernel log port (3232, GoldHEN's and nexHEN's Klog Server)
+for 40 seconds after a send to port 9021 or 9090, so this is there when no helper runs. It never
+writes to that port; `PS4UPLOAD_START_LOG=0` turns the listening off. Addresses and user names
 are masked (`<ip-1>`), never keys. Written to the user's Downloads folder (desktop) or the app's
 data folder (phone), returned as `path`.
 

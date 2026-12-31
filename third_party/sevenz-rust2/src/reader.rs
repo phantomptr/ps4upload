@@ -16,6 +16,14 @@ use crate::{
 };
 
 const MAX_MEM_LIMIT_KB: usize = usize::MAX / 1024;
+/// The most a compressed header may unpack to, and the memory its decoder may take: it is unpacked
+/// before a caller can look at anything.
+const HEADER_MAX_BYTES: u64 = 64 << 20;
+const HEADER_MEM_LIMIT_KB: usize = 128 << 10;
+/// Coders, and streams between them, in one block. 7-Zip writes at most a handful; each is one
+/// more reader around the last, so a long crafted chain would overflow the stack.
+const MAX_CODERS: usize = 16;
+const MAX_CODER_STREAMS: u64 = 64;
 
 /// Upper bound for eagerly pre-allocating an output buffer from an archive-declared
 /// (untrusted) uncompressed size. The buffer still grows to the real size as data is
@@ -455,6 +463,9 @@ impl Archive {
         reader.seek(SeekFrom::Start(block_offset))?;
         let coder_len = block.coders.len();
         let unpack_size = block.get_unpack_size();
+        if unpack_size > HEADER_MAX_BYTES {
+            return Err(Error::other("the header is too large to read"));
+        }
         let pack_size = archive.pack_sizes[first_pack_stream_index];
         let input_reader = BoundedReader::new(reader, pack_size);
         let mut decoder: Box<dyn Read> = Box::new(input_reader);
@@ -470,7 +481,7 @@ impl Archive {
                     block.get_unpack_size_at_index(index),
                     coder,
                     password,
-                    MAX_MEM_LIMIT_KB,
+                    HEADER_MEM_LIMIT_KB,
                     thread_count,
                 )?;
                 decoder = Box::new(next);
@@ -1034,6 +1045,9 @@ impl Archive {
         let mut block = Block::default();
 
         let num_coders = bounded_count(read_variable_u64(header)?, limit, "num coders")?;
+        if num_coders > MAX_CODERS {
+            return Err(Error::other("too many coders in one block"));
+        }
         let mut coders = Vec::with_capacity(num_coders);
         let mut total_in_streams: u64 = 0;
         let mut total_out_streams: u64 = 0;
@@ -1067,6 +1081,9 @@ impl Archive {
                 .ok_or_else(|| Error::other("coder stream counts exceed available input"))?;
             if total_in_streams > limit as u64 || total_out_streams > limit as u64 {
                 return Err(Error::other("coder stream counts exceed available input"));
+            }
+            if total_in_streams > MAX_CODER_STREAMS || total_out_streams > MAX_CODER_STREAMS {
+                return Err(Error::other("too many coder streams in one block"));
             }
             if has_attributes {
                 let properties_size =
@@ -1104,6 +1121,14 @@ impl Archive {
             // out-of-range index.
             if bp.in_index >= total_in_streams as u64 || bp.out_index >= total_out_streams as u64 {
                 return Err(Error::other("bind pair references an out-of-range stream"));
+            }
+            // A stream is bound once. Bound twice, the coders could form a ring, and the walk
+            // along them would never end.
+            if bind_pairs
+                .iter()
+                .any(|b: &BindPair| b.in_index == bp.in_index || b.out_index == bp.out_index)
+            {
+                return Err(Error::other("a coder stream is bound twice"));
             }
             bind_pairs.push(bp);
         }

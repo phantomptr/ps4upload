@@ -8,6 +8,7 @@ import { KeptScreens, keepRecent } from "./layout/KeptScreens";
 import { lazyWithReload } from "./lib/lazyWithReload";
 import { startWarmingScreens } from "./lib/warmScreens";
 import { recallRoute, rememberRoute, routeAfterSwitch } from "./lib/consoleRoutes";
+import { arrived, destinationOf } from "./state/selectAndGo";
 import { gamePageLink } from "./lib/gamesTab";
 import { ConnectHub } from "./screens/ConnectHub";
 import { useConsolesStore } from "./state/consoles";
@@ -98,7 +99,8 @@ interface Tree {
 
 /** Switching console keeps the page on show, now about the other PS4; or, when chosen in Settings,
  *  goes back to the page last used with it. The rule is lib/consoleRoutes. The route is remembered for
- *  the PS4 it was used with, across restarts. Here, above the per-console trees: inside one, the
+ *  the PS4 it was used with, across restarts. A switch made for a page (state/selectAndGo) lands on
+ *  that page. Here, above the per-console trees: inside one, the
  *  console never changes.
  *
  *  Answers the address to show. Right after a switch that is already the one the address bar gets
@@ -113,9 +115,12 @@ function useConsoleRouteMemory(): Location {
   const [last, setLast] = useState<{ addr: string; from?: Location; to?: string }>({ addr });
   if (addr !== last.addr) {
     // A switch from one console to another (not the first console added).
-    const to = last.addr && addr && !tvScreen ? routeAfterSwitch(route, recallRoute(addr)) : null;
+    const asked = destinationOf(addr);
+    const to =
+      !last.addr || !addr ? null : asked !== null ? (asked === route ? null : asked) : tvScreen ? null : routeAfterSwitch(route, recallRoute(addr));
     setLast(to ? { addr, from: location, to } : { addr });
   }
+  useEffect(arrived, [addr]);
   // Until the address has changed.
   const to = last.from === location ? last.to : undefined;
   useEffect(() => {

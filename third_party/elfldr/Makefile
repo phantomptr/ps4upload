@@ -22,7 +22,7 @@ endif
 
 CFLAGS := -fPIC -Wall -Werror -mstackrealign
 
-all: elfldr-ps4.elf
+all: elfldr-ps4.elf binstart-ps4.bin elfldr-carrier.small
 
 socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
 	$(CC) $(CFLAGS) $^ -o $@
@@ -36,7 +36,49 @@ elfldr-ps4.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c socksrv_elf.c
 	$(CC) $(CFLAGS) $(filter-out socksrv_elf.c,$^) -o $@
 	$(STRIP) $@
 
-clean:
-	rm -f *.o socksrv.elf socksrv_elf.c
+# The same loader as raw code, for a loader that jumps into what it is sent and knows no ELF files
+# (a GoldHEN whose BinLoader starts none): upstream's bootstrap-bin.c in front of the ELF, as in
+# upstream's own elfldr.bin. Only its start code is kept (binstart-ps4.bin): the engine puts it
+# in front of the ELF loader it sends, this build or a release, and the ELF's length behind it. The
+# last line checks the layout that relies on.
+elfldr_elf.c: elfldr-ps4.elf
+	xxd -i $^ | sed 's/elfldr_ps4_elf/elfldr_elf/g' > $@
 
-.INTERMEDIATE: socksrv.elf socksrv_elf.c
+bootstrap-bin.o: bootstrap-bin.c elfldr_elf.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+elfldr-ps4.bin: bootstrap-bin.o
+	$(LD) -T bin_x86_64.x -o $@ $<
+	$(OBJCOPY) -O binary --only-section=.text $@
+
+binstart-ps4.bin: elfldr-ps4.bin elfldr-ps4.elf
+	head -c $$(( $$(wc -c < elfldr-ps4.bin) - $$(wc -c < elfldr-ps4.elf) - 4 )) elfldr-ps4.bin > $@
+	tail -c +$$(( $$(wc -c < $@) + 1 )) elfldr-ps4.bin | head -c $$(wc -c < elfldr-ps4.elf) | cmp - elfldr-ps4.elf
+
+# The carrier: the same loader with room for one program, PS4Upload's helper, which it starts by itself
+# once it listens (carried.c). Kept without its empty room (elfldr-carrier.small): who fills it puts
+# the room back (carrier.py does it here, own_loader.rs in the engine). Not a line of the loader is
+# changed for it: its call of listen() goes through carried.c, which starts the program after it.
+PAYLOAD_SRC := ../../payload/src
+carrier/socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c carried.c $(PAYLOAD_SRC)/inflate.c
+	@mkdir -p carrier
+	$(CC) $(CFLAGS) -Dlisten=carrier_listen -I$(PAYLOAD_SRC) $^ -o $@
+	$(STRIP) $@
+
+carrier/socksrv_elf.c: carrier/socksrv.elf
+	cd carrier && xxd -i socksrv.elf > socksrv_elf.c
+
+# (bootstrap-elf.c is copied beside it: an include looks in its own folder first.)
+carrier/elfldr-carrier.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c carrier/socksrv_elf.c
+	cp bootstrap-elf.c carrier/
+	$(CC) $(CFLAGS) -I. carrier/bootstrap-elf.c elfldr.c elfread.c pt.c notify.c -o $@
+	$(STRIP) $@
+
+elfldr-carrier.small: carrier/elfldr-carrier.elf carrier.py
+	python3 carrier.py shrink carrier/elfldr-carrier.elf $@
+
+clean:
+	rm -rf carrier
+	rm -f *.o socksrv.elf socksrv_elf.c elfldr_elf.c elfldr-ps4.bin
+
+.INTERMEDIATE: socksrv.elf socksrv_elf.c elfldr_elf.c bootstrap-bin.o elfldr-ps4.bin

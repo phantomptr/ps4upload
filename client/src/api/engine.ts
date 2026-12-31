@@ -4,6 +4,7 @@
  * with a `kind` and `reason` the screens word for the user (lib/errorText.ts).
  */
 
+import type { DataFolderProblem } from "../lib/dataFolder";
 import { savedEngineUrl } from "../lib/engineUrl";
 
 /** The engine's usual port. */
@@ -45,6 +46,8 @@ export const ENGINE_URL = engineUrlFor(
 );
 
 const DEFAULT_TIMEOUT_MS = 8000;
+/** Starting a job on the PS4: the engine waits up to 10 s for one that was just there. */
+const JOB_START_TIMEOUT_MS = 30_000;
 /** The longest an answer that has begun may take to arrive. */
 const BODY_TIMEOUT_MS = 60_000;
 
@@ -355,6 +358,30 @@ export async function getEngineVersion(
   return { version: str(json, "version", "engine_version") ?? "" };
 }
 
+/** What keeps the engine from writing to its data folder; null when nothing does, or for an engine
+ *  without the route. */
+export async function getDataFolder(opts?: RequestOptions): Promise<DataFolderProblem | null> {
+  let json: Record<string, unknown>;
+  try {
+    json = obj(await request("/api/data-folder", opts));
+  } catch (e) {
+    if (e instanceof EngineError && e.status === 404) return null;
+    throw e;
+  }
+  const o = obj(json.problem);
+  const dir = str(o, "dir");
+  if (!dir) return null;
+  return {
+    dir,
+    owner: str(o, "owner"),
+    user: str(o, "user"),
+    error: str(o, "error") ?? "",
+    command: str(o, "command"),
+    restart: o.restart === true,
+    read_only: o.read_only === true,
+  };
+}
+
 /** Why a helper that answers has not let this device in: `code`, the TV shows a code to type;
  *  `closed`, it takes no new device (a helper from 0.0.8 or older); `approval`, it waits for a
  *  device that already uses the PS4 to allow this one; `blocked`, someone blocked this one. */
@@ -472,6 +499,11 @@ export async function pairConsole(
   });
 }
 
+/** The PS4 at this address is the person's although its helper has a new key: the old one is forgotten. */
+export async function acceptNewKey(addr: string): Promise<void> {
+  await request("/api/ps4/pair/forget", { method: "POST", json: { addr }, timeoutMs: 15000 });
+}
+
 /** Turns the helper on this PS4 off (it stays off until it is sent again). */
 /** Removes PS4Upload's own files from the PS4 (not its pairing keys; the sign-in backup only when
  *  `keepNpBackup` is false), then stops the helper. */
@@ -517,6 +549,21 @@ export async function getNexhen(addr: string, opts?: RequestOptions): Promise<Ne
   return parseNexhen(obj(await request(`/api/ps4/nexhen?addr=${encodeURIComponent(addr)}`, opts)));
 }
 
+/** The helper as a download: `bin`, one file for any payload sender; `elf`, for a running ELF loader. */
+export function helperFileUrl(kind: "bin" | "elf"): string {
+  return `${ENGINE_URL}/api/payloads/helper-file?kind=${kind}`;
+}
+
+/** Whether the one-file helper is in the folder GoldHEN's LaunchPad lists. */
+export async function getGoldhenHelper(addr: string, opts?: RequestOptions): Promise<boolean> {
+  return obj(await request(`/api/ps4/goldhen/helper?addr=${encodeURIComponent(addr)}`, opts)).on === true;
+}
+
+/** Puts the one-file helper there (again: with this app's version). */
+export async function putGoldhenHelper(addr: string): Promise<boolean> {
+  return obj(await request("/api/ps4/goldhen/helper", { method: "POST", json: { addr }, timeoutMs: 120000 })).on === true;
+}
+
 /** Starts the helper with nexHEN at every boot (on), or stops that (off). */
 export async function setNexhenAutoload(addr: string, on: boolean, opts?: RequestOptions): Promise<NexhenState> {
   return parseNexhen(
@@ -552,19 +599,21 @@ export interface SentPayload {
 }
 
 /** Send a payload file on this computer (.elf or .bin) to the PS4's loader on `port`. One send
- *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. */
+ *  at a time per PS4 (409 `busy`). Long timeout: the loader can be slow to answer. `raw`: the ELF
+ *  loader as raw code, for a loader that knows no ELF files (only the engine's ELF loader files). */
 export async function sendPayloadFile(
   addr: string,
   path: string,
   port: number,
-  opts?: RequestOptions,
+  opts?: RequestOptions & { raw?: boolean },
 ): Promise<SentPayload> {
+  const { raw, ...rest } = opts ?? {};
   const json = obj(
     await request("/api/ps4/payloads/send", {
       method: "POST",
-      json: { addr, path, port },
+      json: { addr, path, port, ...(raw ? { raw: true } : {}) },
       timeoutMs: 60000,
-      ...opts,
+      ...rest,
     }),
   );
   return {
@@ -895,6 +944,7 @@ export async function deletePath(
     await request("/api/ps4/fs/delete", {
       method: "POST",
       json: { addr, path },
+      timeoutMs: JOB_START_TIMEOUT_MS,
       ...opts,
     }),
   );
@@ -1313,6 +1363,12 @@ export interface BugReport {
   bytes: number;
 }
 
+/** A report made before, as a download from the engine: for a page in a browser and for the phone
+ *  app, whose reports lie where the person cannot reach them. */
+export function bugReportFileUrl(name: string, baseUrl = ENGINE_URL): string {
+  return `${baseUrl}/api/bugreport/file?name=${encodeURIComponent(name)}`;
+}
+
 export async function createBugReport(
   input: {
     addr?: string;
@@ -1322,10 +1378,16 @@ export async function createBugReport(
     screenshots?: { name: string; base64: string }[];
     /** Unix ms: only engine log lines from then on. */
     sinceMs?: number;
+    /** This app's version: the engine knows only its own. */
+    appVersion?: string;
+    /** One line about the device the app runs on (lib/deviceLine). */
+    device?: string;
   },
   opts?: RequestOptions,
 ): Promise<BugReport> {
   const body: Record<string, unknown> = {};
+  if (input.appVersion) body.app_version = input.appVersion;
+  if (input.device) body.device = input.device;
   if (input.sinceMs !== undefined) body.since_ms = Math.floor(input.sinceMs);
   if (input.addr) body.addr = input.addr;
   if (input.whatHappened) body.what_happened = input.whatHappened;
@@ -1598,6 +1660,8 @@ export async function getRunningApp(
   const json = obj(
     await request(`/api/ps4/apps/running?addr=${q(addr)}`, opts),
   );
+  // Null: the PS4 did not say. An answer that did not come, never "no game is open".
+  if (json.running === null) throw new EngineError("bad_response", "the PS4 did not say whether a game is open");
   const titleId = typeof json.title_id === "string" && json.title_id ? json.title_id : undefined;
   return { running: json.running === true, appId: num(json.app_id), ...(titleId ? { titleId } : {}) };
 }
@@ -1622,12 +1686,12 @@ export async function powerTick(addr: string): Promise<boolean> {
 }
 
 /** The engine or the helper can't do this yet: a route the engine doesn't know (404 with no
- *  reason), 501, or the helper's `unsupported`. */
+ *  reason, or `no_route` from one that serves the app too), 501, or the helper's `unsupported`. */
 export function needsNewerHelper(err: unknown): boolean {
   if (!(err instanceof EngineError) || err.kind !== "http") return false;
   if (err.reason === "unsupported") return true;
   if (err.status === 501) return true;
-  return err.status === 404 && !err.reason;
+  return err.status === 404 && (!err.reason || err.reason === "no_route");
 }
 
 // ---------------------------------------------------------------- Installing packages
@@ -2467,7 +2531,7 @@ export const jobUnknown = () => new EngineError("http", "the PS4 no longer lists
 export async function waitForJob(
   addr: string,
   id: string,
-  opts: { pollMs?: number; signal?: AbortSignal } = {},
+  opts: { pollMs?: number; signal?: AbortSignal; onLook?: (job: Job) => void } = {},
 ): Promise<Job | "gone"> {
   let failures = 0;
   for (;;) {
@@ -2477,6 +2541,7 @@ export async function waitForJob(
       failures = 0;
       const job = jobs.find((j) => j.id === id);
       if (!job) return "gone";
+      opts.onLook?.(job);
       if (job.state === "done" || job.state === "failed" || job.state === "cancelled") return job;
     } catch (e) {
       if (++failures >= JOB_LOOK_FAILURES) throw e;
@@ -5253,7 +5318,7 @@ export async function copyPath(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<CopyStarted> {
-  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/copy", { method: "POST", json: { addr, from, to, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   return { job: str(json, "job") };
 }
 
@@ -5265,7 +5330,7 @@ export async function movePath(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<CopyStarted> {
-  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/move", { method: "POST", json: { addr, from, to, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   return { job: str(json, "job") };
 }
 
@@ -5448,7 +5513,7 @@ export async function extractZip(
   overwrite = false,
   opts?: RequestOptions,
 ): Promise<string> {
-  const json = obj(await request("/api/ps4/fs/extract", { method: "POST", json: { addr, path, dest, overwrite }, ...opts }));
+  const json = obj(await request("/api/ps4/fs/extract", { method: "POST", json: { addr, path, dest, overwrite }, timeoutMs: JOB_START_TIMEOUT_MS, ...opts }));
   const job = str(json, "job");
   if (!job) throw new EngineError("bad_response", "the engine did not answer a job");
   return job;

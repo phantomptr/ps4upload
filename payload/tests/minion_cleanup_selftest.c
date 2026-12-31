@@ -86,6 +86,10 @@ static int exists(const char *rel) {
     return lstat(p, &st) == 0;
 }
 
+/* The file an install of the app's reads (pkg_serve.c, on the PS4). */
+static const char *g_installing = "";
+int pkg_serve_reads(const char *path) { return !strcmp(path, g_installing); }
+
 int main(void) {
     static mc_item_t it[64];
     mc_stats_t st;
@@ -153,6 +157,21 @@ int main(void) {
     }
     CHECK(!st.stopped_early && st.dirs > 0);
     CHECK(mc_scan(it, 2, &st) == 2 && st.stopped_early); /* never past max */
+
+    /* a package the app is installing: not offered, and not deleted when it began after the look */
+    g_installing = MC_ROOT "/game.pkg";
+    n = mc_scan(it, 64, &st);
+    CHECK(n == 5 && !listed(it, n, "game.pkg"));
+    {
+        mc_item_t one;
+        uint64_t freed;
+        char why[200];
+        memset(&one, 0, sizeof one);
+        snprintf(one.path, sizeof one.path, MC_ROOT "/game.pkg");
+        one.kind = MC_PACKAGE;
+        CHECK(mc_delete(&one, &freed, why, sizeof why) == -1 && !strcmp(why, "busy") && exists("game.pkg"));
+    }
+    g_installing = "";
 
     /* deletes, each checked again */
     n = mc_scan(it, 64, &st);

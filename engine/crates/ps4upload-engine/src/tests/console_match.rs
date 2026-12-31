@@ -484,6 +484,7 @@ async fn a_slot_that_appears_meanwhile_is_not_replaced() {
         key: half("TWO.bin").await.unwrap(),
         safety: dir.clone(),
         at_ms: crate::logs::now_ms(),
+        going_back: false,
         problem: None,
     };
     other.put(&save(USER, "CUSA00001", "sdimg_TWO"), b"played".to_vec());

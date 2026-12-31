@@ -103,8 +103,9 @@ QSTATIC int mq_format(const mq_item_t *items, int n, int paused, uint32_t next_i
         mb_json(out, it->content_id);
         mb_put(out, ",\"version\":");
         mb_json(out, it->version);
-        mb_printf(out, ",\"size\":%llu,\"done\":%llu,\"replace\":%s,\"err\":", (unsigned long long)it->size,
-                  (unsigned long long)it->done, it->replace ? "true" : "false");
+        mb_printf(out, ",\"size\":%llu,\"done\":%llu,\"replace\":%s%s,\"err\":", (unsigned long long)it->size,
+                  (unsigned long long)it->done, it->replace ? "true" : "false",
+                  it->replace == 2 ? ",\"removing\":true" : "");
         mb_json(out, it->err);
         mb_printf(out, ",\"added\":%lld,\"finished\":%lld}", (long long)(it->added_ms > 0 ? it->added_ms : 0),
                   (long long)(it->finished_ms > 0 ? it->finished_ms : 0));
@@ -148,6 +149,7 @@ QSTATIC int mq_parse(const char *text, size_t len, mq_item_t *items, int max, in
         if (mpk_json_u64(el[i], ell[i], "size", &v) == 1) it->size = v;
         if (mpk_json_u64(el[i], ell[i], "done", &v) == 1) it->done = v;
         if (mpk_json_bool(el[i], ell[i], "replace", &r) == 1) it->replace = r;
+        if (it->replace && mpk_json_bool(el[i], ell[i], "removing", &r) == 1 && r) it->replace = 2;
         if (mpk_json_u64(el[i], ell[i], "added", &v) == 1) it->added_ms = (int64_t)v;
         if (mpk_json_u64(el[i], ell[i], "finished", &v) == 1) it->finished_ms = (int64_t)v;
         if (it->id >= *next_id) *next_id = it->id + 1;
@@ -204,6 +206,12 @@ static void load_locked(void) {
     close(fd);
     buf[n] = 0;
     if (n <= 0 || mq_parse(buf, (size_t)n, g_q, MQ_MAX, &g_n, &g_paused, &g_next) != 0) {
+        if (n > 0) { /* kept beside: the next change writes a new one in its place */
+            char bad[540];
+            snprintf(bad, sizeof bad, "%s.bad", g_file);
+            fprintf(stderr, "[minion] the install queue could not be read: %s %s\n",
+                    rename(g_file, bad) == 0 ? "it is kept as" : "it could not be moved to", bad);
+        }
         g_n = 0;
         g_paused = 0;
         g_next = 1;
@@ -351,7 +359,7 @@ int mq_act(uint32_t id, const char *act) {
         it->done = 0;
         it->task = -1;
         it->finished_ms = 0;
-        if (act[1] == 'e' && act[2] == 'i') it->replace = 1; /* "reinstall" */
+        if (act[1] == 'e' && act[2] == 'i' && !it->replace) it->replace = 1; /* "reinstall" */
         rc = 0;
     }
     if (rc == 0) save_locked();
@@ -548,6 +556,54 @@ static void refusal(uint32_t id, const char *r) {
     }
 }
 
+/* The PS4 went on its way into rest mode, or off, since this one was picked: nothing more is asked of
+ * it. It waits again, for the wake: 1. */
+static int put_off(uint32_t id) {
+    int i;
+    if (!wake_falling_asleep()) return 0;
+    pthread_mutex_lock(&g_mu);
+    if ((i = find_locked(id)) >= 0 && g_q[i].state == MQ_STARTING) {
+        g_q[i].state = MQ_WAITING;
+        save_locked();
+    }
+    pthread_mutex_unlock(&g_mu);
+    return 1;
+}
+
+static void set_replace(uint32_t id, int replace) {
+    int i;
+    pthread_mutex_lock(&g_mu);
+    if ((i = find_locked(id)) >= 0) {
+        g_q[i].replace = replace;
+        save_locked();
+    }
+    pthread_mutex_unlock(&g_mu);
+}
+
+/* The files of the copy the PS4 is uninstalling: 1 when they are gone. Only looked at, for some ten
+ * minutes at most. */
+#define REMOVED_LOOKS 600
+static int removed(const char *tid, int patch) {
+    int n;
+    for (n = 0; install_pkg_there(tid, patch); n++) {
+        if (n >= REMOVED_LOOKS || quit_now()) return 0;
+        nap(g_tick);
+    }
+    return 1;
+}
+
+/* The PS4 no longer answers about the task of `info`: whether that is because it finished. By the
+ * package itself: a title's folder is there from the moment an install starts. */
+static int installed_now(const mpk_info_t *info) {
+    mg_game_t g;
+    int c;
+    if (info->kind == MPK_ADDON) return mg_addon_installed(info->h.title_id, info->h.content_id);
+    if (info->kind == MPK_GAME) return info->h.size > 0 && mg_app_pkg_size(info->h.title_id) >= info->h.size;
+    if (!info->version[0] || mg_find(info->h.title_id, &g) != 1) return 0;
+    c = mpk_ver_cmp(g.version, info->version);
+    return c >= 0 && c != MPK_VER_UNKNOWN;
+}
+
 static void run(const mq_item_t *it) {
     msrc_t s;
     mpk_info_t info;
@@ -592,17 +648,27 @@ static void run(const mq_item_t *it) {
             failf(it->id, "Minion cannot remove an add-on first: remove it on the PS4, then try again");
             goto out;
         }
+        if (put_off(it->id)) goto out;
         pthread_mutex_lock(&g_mu);
         g_uninstalling = it->id;
         pthread_mutex_unlock(&g_mu);
         __atomic_store_n(&g_needs_helper, 1, __ATOMIC_RELEASE);
         snprintf(body, sizeof body, "{\"op\":\"uninstall\",\"title_id\":\"%s\",\"what\":\"%s\"}", info.h.title_id,
                  info.kind == MPK_UPDATE ? "patch" : "game");
-        if (call_install(body, r, 1024) != 0) {
+        if (it->replace != 2 && call_install(body, r, 1024) != 0) {
             failf(it->id, "the uninstall before installing again failed");
             goto out;
         }
-        if (!reply_ok(r)) {
+        if (it->replace == 2 || strstr(r, "\"err\":\"still_there\"")) {
+            /* The PS4 took it and is not done with it: asked again it would be a second uninstall. */
+            set_replace(it->id, 2);
+            if (!removed(info.h.title_id, info.kind == MPK_UPDATE)) {
+                if (!quit_now())
+                    failf(it->id, "the PS4 took the uninstall, but the old files are still there: uninstall it on "
+                                  "the PS4, then start this again");
+                goto out;
+            }
+        } else if (!reply_ok(r)) {
             char e[24] = "", code[24] = "";
             (void)apps_json_str(r, strlen(r), "err", e, sizeof e);
             (void)apps_json_str(r, strlen(r), "code", code, sizeof code);
@@ -618,13 +684,10 @@ static void run(const mq_item_t *it) {
         __atomic_store_n(&g_needs_helper, 0, __ATOMIC_RELEASE);
         pthread_mutex_lock(&g_mu);
         g_uninstalling = 0;
-        if ((i = find_locked(it->id)) >= 0) {
-            g_q[i].replace = 0; /* done: a retry does not remove the new copy */
-            save_locked();
-        }
         pthread_mutex_unlock(&g_mu);
+        set_replace(it->id, 0); /* done: a retry does not remove the new copy */
     }
-    if (quit_now() || !still(it->id, MQ_STARTING)) goto out;
+    if (quit_now() || !still(it->id, MQ_STARTING) || put_off(it->id)) goto out;
 
     /* Handed to the installer. */
     switch (s.kind) {
@@ -656,6 +719,7 @@ static void run(const mq_item_t *it) {
         failf(it->id, "Minion cannot install this file");
         goto out;
     }
+    if (put_off(it->id)) goto out; /* (a share takes its time to open) */
     if (call_install(body, r, 1024) != 0) {
         failf(it->id, "the installer did not answer");
         goto out;
@@ -682,12 +746,9 @@ static void run(const mq_item_t *it) {
         if (quit_now() || !still(it->id, MQ_INSTALLING)) break; /* the helper stops, or the user stopped it */
         if (session) msmb_serve_keep(session); /* also while the PS4 has it paused or waiting */
         if (call_install(body, r, 1024) != 0 || !reply_ok(r)) {
-            mg_game_t g;
             if (++fails < LOST_AFTER) continue;
-            /* The task may be gone because it finished: the PS4's own list says. */
-            if (mg_find(info.h.title_id, &g) == 1 &&
-                (info.kind == MPK_GAME || (info.version[0] && mpk_ver_cmp(g.version, info.version) >= 0 &&
-                                           mpk_ver_cmp(g.version, info.version) != MPK_VER_UNKNOWN)))
+            /* The task may be gone because it finished: the package on the drive says. */
+            if (installed_now(&info))
                 finish(it->id, MQ_DONE, "");
             else
                 failf(it->id, "the PS4 stopped answering about this install: look at Notifications on the PS4");
@@ -724,6 +785,9 @@ out:
 static void *worker(void *arg) {
     mq_item_t *it = malloc(sizeof *it);
     (void)arg;
+    /* Saved shares an older helper left where the file methods read them move to their key folder
+     * now, on this thread (never on the helper's start), not when Sources is next opened. */
+    msmb_carry_over();
     while (it && !quit_now()) {
         int i, found = 0;
         pthread_mutex_lock(&g_mu);

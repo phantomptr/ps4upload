@@ -278,6 +278,7 @@ pub(crate) async fn fs_delete_job(State(st): State<AppState>, Json(b): Json<Path
         return bad_path();
     };
     let args = json!({ "path": path }).to_string();
+    crate::just_there::wait(&c, &addr).await;
     match c.job_run(&addr, gen::JOB_OP_DELETE, args.as_bytes()).await {
         Ok(id) => {
             let id = ava1::hex::encode(&id);
@@ -542,6 +543,27 @@ pub struct AddrOnly {
     addr: Option<String>,
 }
 
+/// `POST /api/ps4/pair/forget {addr}` → `{ok, had_key}`: the person says that the PS4 answering at
+/// this address is theirs although its helper has another key than before (`wrong_console`): the
+/// old key is forgotten, and the next call keeps the new one. Nothing changes on the PS4.
+pub async fn pair_forget(State(st): State<AppState>, Json(b): Json<AddrOnly>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    match c.forget_key(&addr).await {
+        Ok(had) => {
+            ps4upload_core::clog!(Info, "ava1", "the key kept for {addr} is forgotten");
+            Json(json!({ "ok": true, "had_key": had })).into_response()
+        }
+        Err(e) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("the list of keys: {e}"),
+        ),
+    }
+}
+
 /// `GET /api/ps4/jobs?addr=`
 pub async fn jobs(State(st): State<AppState>, Query(q): Query<AddrOnly>) -> Response {
     let (c, addr) = match client_and_addr(&st, q.addr) {
@@ -713,7 +735,7 @@ pub async fn transfer_add(State(st): State<AppState>, Json(b): Json<NewTransfer>
             Ok(Ok(_)) => {
                 return api_err(
                     StatusCode::BAD_REQUEST,
-                    "unsupported",
+                    "link_no_pieces",
                     "this link's server cannot send the file in pieces",
                 )
             }
@@ -1424,6 +1446,7 @@ pub async fn install_start(State(st): State<AppState>, Json(b): Json<InstallBody
         return missing_addr();
     };
     if let Some(c) = &st.client {
+        crate::just_there::wait(c, &addr).await;
         if crate::pkg_host::is_later_on_console(c, &addr, &path).await {
             return crate::pkg_host::later_part();
         }
@@ -1643,8 +1666,9 @@ pub struct InstallStatusQuery {
 }
 
 /// `GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,
-/// rest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: "nexhen"`,
-/// and `message` when it failed.
+/// rest_sec, preparing, local_copy, lately?}`. An install nexHEN's installer took also says
+/// `via: "nexhen"`, and `message` when it failed. `lately` (`{bytes_per_sec, reading}`): how the PS4
+/// fetched the package from this computer in the last half minute, after an even flow only.
 pub async fn install_status(
     State(st): State<AppState>,
     Query(q): Query<InstallStatusQuery>,
@@ -1673,22 +1697,44 @@ pub(crate) async fn install_state(
     addr: Option<String>,
     task: i64,
 ) -> Result<Value, Box<Response>> {
-    if crate::nexhen::is_task(task) {
-        let Some(addr) = need_addr(addr) else {
-            return Err(Box::new(crate::missing_addr()));
-        };
-        return crate::nexhen::install_status(&addr, task).await;
-    }
     let host = need_addr(addr.clone()).unwrap_or_default();
-    let now = text_call_value(
-        st,
-        addr,
-        gen::METHOD_PKG_INSTALL,
-        json!({ "op": "status", "task": task.to_string() }),
-    )
-    .await;
-    // A failed one was taken off the PS4's list: it is told as it ended, not as unknown.
-    now.or_else(|e| st.queue.install_failure(&host, task).ok_or(e))
+    let mut now = if crate::nexhen::is_task(task) {
+        if host.is_empty() {
+            return Err(Box::new(crate::missing_addr()));
+        }
+        crate::nexhen::install_status(&host, task).await
+    } else {
+        let now = text_call_value(
+            st,
+            addr,
+            gen::METHOD_PKG_INSTALL,
+            json!({ "op": "status", "task": task.to_string() }),
+        )
+        .await;
+        // A failed one was taken off the PS4's list: it is told as it ended, not as unknown.
+        now.or_else(|e| st.queue.install_failure(&host, task).ok_or(e))
+    };
+    if let Ok(v) = &mut now {
+        say_lately(st, &host, task, v);
+    }
+    now
+}
+
+/// While the PS4 fetches the package from this computer: how fast that went lately, where a cause
+/// can be named (serve_pace.rs).
+fn say_lately(st: &AppState, host: &str, task: i64, v: &mut Value) {
+    use crate::install_runs::{num, token_of, url_of};
+    if num(v, "transferred") >= num(v, "length") {
+        return;
+    }
+    let url = url_of(host, task);
+    let lately = url
+        .as_deref()
+        .and_then(token_of)
+        .and_then(|t| st.pkg_host.lately(t));
+    if let (Some(o), Some(l)) = (v.as_object_mut(), lately) {
+        o.insert("lately".into(), json!(l));
+    }
 }
 
 /// The PS4's own installer could not be used for this one (`failed`, its answer): nexHEN's, when it
@@ -1774,6 +1820,61 @@ pub async fn helper_log(State(st): State<AppState>, Query(q): Query<HelperLogQue
 }
 
 /// `POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`
+#[derive(Deserialize)]
+pub struct ReportFileQuery {
+    name: Option<String>,
+}
+
+/// `GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` → that report, made before
+/// with `POST /api/bugreport`, as a download. For a page in a browser and for the phone app: their
+/// reports lie where the person cannot reach them. Only a report's own name is taken, never a
+/// path: 400 `bad_request`. None of that name: 404 `not_found`.
+pub async fn bugreport_file(
+    State(st): State<AppState>,
+    Query(q): Query<ReportFileQuery>,
+) -> Response {
+    let name = q.name.unwrap_or_default();
+    if !crate::bugreport::is_report_name(&name) {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "name: a report's name, as POST /api/bugreport answered it",
+        );
+    }
+    let none = || {
+        api_err(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            format!("no report {name}"),
+        )
+    };
+    let Some(dir) = crate::bugreport::report_dir(st.report_dir.as_deref(), st.data_dir.as_deref())
+    else {
+        return none();
+    };
+    let path = dir.join(&name);
+    // A file of its own, no link to another: the folder may be Downloads, where anything can lie.
+    match tokio::fs::symlink_metadata(&path).await {
+        Ok(m) if m.is_file() && m.len() <= crate::bugreport::REPORT_FILE_MAX => {}
+        _ => return none(),
+    }
+    match tokio::fs::read(&path).await {
+        Ok(bytes) => (
+            [
+                (header::CONTENT_TYPE, "application/zip".to_string()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    disposition_as("attachment", &name),
+                ),
+                (header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => none(),
+    }
+}
+
 pub async fn bugreport(
     State(st): State<AppState>,
     body: Option<Json<crate::bugreport::Request>>,

@@ -137,7 +137,9 @@ impl WebUi {
         if path == "api" || path.starts_with("api/") {
             return crate::api_err(
                 StatusCode::NOT_FOUND,
-                "not_found",
+                // Not `not_found`: that is what a route says of a game, a file or a drive that
+                // is gone, and the app would tell the person so.
+                "no_route",
                 format!("no such route: /{path}"),
             );
         }
@@ -295,6 +297,10 @@ mod tests {
         for path in ["/assets/gone-abc123.js", "/api/nope"] {
             assert_eq!(get(&ui, path).await.0, StatusCode::NOT_FOUND, "{path}");
         }
+        // A route that is missing is told apart from a thing that is.
+        let (_, _, body) = get(&ui, "/api/nope").await;
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["reason"], "no_route");
     }
 
     #[tokio::test]

@@ -962,14 +962,22 @@ async fn send_saves(st: &AppState, copy: &Copied) -> Result<Vec<String>, Box<Res
                 .map_err(internal)?,
             safety: copy.folder.clone(),
             at_ms: crate::logs::now_ms(),
+            going_back: false,
             problem: None,
         });
     }
-    let (mut ids, mut watched) = (Vec::new(), Vec::new());
+    let (mut ids, mut watched, mut failed) = (Vec::new(), Vec::new(), None);
     for p in pairs_to_send {
-        let sent = pairs::send(&st.transfers, c, st.data_dir.as_deref(), p).map_err(internal)?;
-        ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
-        watched.push(sent);
+        match pairs::send(&st.transfers, c, st.data_dir.as_deref(), p) {
+            Ok(sent) => {
+                ids.extend([sent.image_id.clone(), sent.key_id.clone()]);
+                watched.push(sent);
+            }
+            Err(e) => {
+                failed = Some(e);
+                break;
+            }
+        }
     }
     tokio::spawn(pairs::watch(
         st.transfers.clone(),
@@ -977,6 +985,10 @@ async fn send_saves(st: &AppState, copy: &Copied) -> Result<Vec<String>, Box<Res
         st.data_dir.clone(),
         watched,
     ));
+    // (After the watch began: the ones already on their way are looked after all the same.)
+    if let Some(e) = failed {
+        return Err(internal(e));
+    }
     ps4upload_core::clog!(
         Info,
         "match",

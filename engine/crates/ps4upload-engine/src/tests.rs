@@ -683,6 +683,121 @@ async fn a_payload_file_goes_to_the_loader() {
     assert_eq!(loader.join().unwrap(), raw_bin);
 }
 
+/// GoldHEN's loader before it knew ELF files runs raw code only: the ELF loader then goes there
+/// with start code in front of it, and nothing else does.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_elf_loader_goes_as_raw_code_when_asked() {
+    crate::logs::init(None);
+    let dir = TempDir::new("payload-raw");
+    let mut st = state(None);
+    st.data_dir = Some(dir.0.clone());
+    let a = start(st).await;
+    let (code, own) = req(a, "POST", "/api/payloads/elf-loader", b"").await;
+    assert_eq!(code, 200, "{own}");
+    let path = own["path"].as_str().unwrap().to_string();
+    let elf = std::fs::read(&path).unwrap();
+    assert!(ps4upload_core::payload::is_elf(&elf));
+    let send = |v: serde_json::Value| async move {
+        req(a, "POST", "/api/ps4/payloads/send", &body(v)).await
+    };
+
+    let (port, loader) = fake_loader();
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": path, "port": port, "raw": true })).await;
+    assert_eq!(code, 200, "{v}");
+    let got = loader.join().unwrap();
+    assert_eq!(v["bytes"], got.len());
+    assert_eq!(v["helper"], false);
+    // Start code, the very file, its length: what the ELF loader's own elfldr.bin is made of.
+    assert!(!ps4upload_core::payload::is_elf(&got));
+    let start = got.len() - elf.len() - 4;
+    assert!(start > 0);
+    assert_eq!(&got[start..got.len() - 4], &elf[..]);
+    assert_eq!(got[got.len() - 4..], (elf.len() as u32).to_le_bytes());
+    assert_eq!(got, crate::own_loader::raw_form(&elf));
+    // The log names the file by what is on this computer, not by what went out.
+    let named = format!(
+        "elfldr.elf (sha256 {}…), made raw code",
+        &crate::payload_catalog::sha256_hex(&elf)[..12]
+    );
+    let (_, log) = req(a, "GET", "/api/logs/recent?limit=2000", b"").await;
+    assert!(
+        log["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|l| l["message"].as_str().is_some_and(|m| m.contains(&named))),
+        "{named}"
+    );
+
+    // Without `raw` the same file goes as the ELF it is.
+    let (port, loader) = fake_loader();
+    let (code, v) = send(json!({ "addr": "127.0.0.1", "path": path, "port": port })).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(loader.join().unwrap(), elf);
+
+    // A release of it kept in Payloads counts as well.
+    let kept = dir.0.join("payloads").join("elfldr");
+    std::fs::create_dir_all(kept.join("v0.7")).unwrap();
+    let release = kept.join("v0.7").join("elfldr.elf");
+    std::fs::write(&release, b"\x7FELF a release of the loader").unwrap();
+    std::fs::write(
+        kept.join("versions.json"),
+        json!({ "current": "v0.7", "versions": [{ "tag": "v0.7", "file": "elfldr.elf",
+            "path": release.to_string_lossy(), "size": 28, "downloaded_at": 1 }] })
+        .to_string(),
+    )
+    .unwrap();
+    let (port, loader) = fake_loader();
+    let (code, v) = send(
+        json!({ "addr": "127.0.0.1", "path": release.to_string_lossy(), "port": port, "raw": true }),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(
+        loader.join().unwrap(),
+        crate::own_loader::raw_form(b"\x7FELF a release of the loader")
+    );
+
+    // Nothing listens on `closed`: a guard that let a send through would fail differently (502).
+    let closed = closed_port();
+    // Any other ELF is not made raw code: the start code is the ELF loader's.
+    let other = dir.file("tool.elf", b"\x7FELF a user's payload");
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": other, "port": closed, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    assert!(v["error"].as_str().unwrap().contains("ELF loader"), "{v}");
+    // Port 9021 is an ELF loader's: raw code is not for it.
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": path, "port": 9021, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    assert!(v["error"].as_str().unwrap().contains("9021"), "{v}");
+    // A .elf that is no ELF stays refused.
+    let not_elf = dir.file("broken.elf", b"not an ELF");
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": not_elf, "port": closed, "raw": true })).await;
+    assert_eq!(
+        (code, v["reason"].as_str()),
+        (400, Some("bad_request")),
+        "{v}"
+    );
+    // A .bin that is raw code already goes as it is.
+    let bin = dir.file("elfldr.bin", b"raw code already");
+    let (port, loader) = fake_loader();
+    let (code, v) =
+        send(json!({ "addr": "127.0.0.1", "path": bin, "port": port, "raw": true })).await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(loader.join().unwrap(), b"raw code already");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_payload_send_checks_the_file_and_port_first() {
     let dir = TempDir::new("payload-guards");
@@ -2056,10 +2171,17 @@ async fn a_bug_report_zip_with_masked_addresses() {
     .unwrap();
     st.data_dir = Some(data);
     let a = start(st).await;
+    // What the PS4's kernel said while a payload started, and the engine's line about the send.
+    ps4upload_core::start_log::note(
+        "127.0.0.1:9130",
+        "sent an ELF of 199984 bytes to port 9090, asked by 10.0.0.7",
+    );
     let req_body = body(json!({
         "addr": "127.0.0.1",
         "what_happened": "it stopped at 10.0.0.7",
         "app_log": [{"msg": "sent to 10.0.0.7"}, "plain line"],
+        "app_version": "14.0.21",
+        "device": format!("phone app on a PlayStation Portal | Android 13\n| controllers: Wireless Controller{}", "x".repeat(2000)),
     }));
     let (code, v) = req(a, "POST", "/api/bugreport", &req_body).await;
     assert_eq!(code, 200, "{v}");
@@ -2094,12 +2216,37 @@ async fn a_bug_report_zip_with_masked_addresses() {
         md.contains("it stopped at <ip-2>") && md.contains("Firmware: 9.00"),
         "{md}"
     );
+    // The app's own version and device: one line, and no longer than a report needs.
+    assert!(md.contains("- App: 14.0.21\n"), "{md}");
+    let device = md
+        .lines()
+        .find_map(|l| l.strip_prefix("- App's device: "))
+        .unwrap();
+    assert!(
+        device.starts_with(
+            "phone app on a PlayStation Portal | Android 13 | controllers: Wireless Controllerxxx"
+        ),
+        "{device}"
+    );
+    assert_eq!(device.chars().count(), crate::bugreport::DEVICE_MAX);
     let app = read("logs/app.jsonl");
     assert_eq!(app, "{\"msg\":\"sent to <ip-2>\"}\nplain line\n");
     let rj: serde_json::Value = serde_json::from_str(&read("report.json")).unwrap();
     assert_eq!(rj["console"]["reachable"], true);
     assert_eq!(rj["engine_version"], VERSION);
     let _ = read("logs/engine.log");
+    let started = read(crate::bugreport::START_LOG);
+    assert!(
+        started.contains("sent an ELF of 199984 bytes to port 9090, asked by <ip-2>"),
+        "{started}"
+    );
+    assert!(
+        rj["console_logs"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(crate::bugreport::START_LOG)),
+        "{rj}"
+    );
     // The console not answering is no failure: the report says so.
     let b = start({
         let mut st = state(Some(Arc::new(
@@ -2120,6 +2267,41 @@ async fn a_bug_report_zip_with_masked_addresses() {
     .await;
     assert_eq!(code, 200, "{v}");
     assert_ne!(v["name"], name);
+
+    // The report again, as a download: by its own name only.
+    let (code, head, bytes) = raw(a, "GET", &format!("/api/bugreport/file?name={name}"), b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(bytes, std::fs::read(&path).unwrap());
+    assert!(
+        head.contains("application/zip") && head.contains(&format!("filename=\"{name}\"")),
+        "{head}"
+    );
+    for bad in [
+        "".to_string(),
+        "report.json".to_string(),
+        format!("../reports/{name}"),
+        format!("{}/{name}", out.display()),
+        "ps4upload-report-20200101-000000.zip".to_string(),
+    ] {
+        let (code, v) = req(
+            a,
+            "GET",
+            &format!("/api/bugreport/file?name={}", bad.replace('/', "%2F")),
+            b"",
+        )
+        .await;
+        assert!(code == 400 || code == 404, "{bad}: {code} {v}");
+    }
+    // A link in the folder under a report's name is not followed.
+    #[cfg(unix)]
+    {
+        let secret = node.scratch().join("secret.txt");
+        std::fs::write(&secret, "not a report").unwrap();
+        let link = "ps4upload-report-20200101-000001.zip";
+        std::os::unix::fs::symlink(&secret, out.join(link)).unwrap();
+        let (code, _) = req(a, "GET", &format!("/api/bugreport/file?name={link}"), b"").await;
+        assert_eq!(code, 404);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2658,7 +2840,9 @@ async fn remote_play_ws_refuses_other_sites() {
 }
 mod access;
 mod alerts;
+mod archive_room;
 mod automations;
+mod bugreport;
 mod cheat_repos;
 mod cheats_live;
 mod console_apps;
@@ -3253,33 +3437,61 @@ async fn the_queue_installs_and_reinstalls_on_request() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went):
-/// once it is back it is asked again, and a game that is gone by then counts as uninstalled. One that
-/// stays away: the item says that the game may be gone, not that it could not be uninstalled.
+/// The PS4 goes away in the middle of "uninstall and install again" (its helper died, the power went,
+/// or the answer took too long): once it is back, its list of games says whether the game is gone, and
+/// only a PS4 that still lists it is asked again. One that stays away, or whose list cannot be read: the
+/// item says that the game may be gone, not that it could not be uninstalled.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    for comes_back in [true, false] {
+async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_whether_the_game_is_gone() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum After {
+        /// It went through, but nobody heard.
+        Gone,
+        /// It did not: the second one does.
+        Still,
+        /// Nobody can tell.
+        Unread,
+    }
+    for after in [After::Gone, After::Still, After::Unread] {
         let st = state(None);
         let asked = Arc::new(AtomicUsize::new(0));
+        let there = Arc::new(AtomicBool::new(true));
         // (What it counts as uninstalled: the install after it works.)
         let gone = Arc::new(AtomicUsize::new(0));
-        let (n, g) = (asked.clone(), gone.clone());
+        let (n, t, g) = (asked.clone(), there.clone(), gone.clone());
         let uninstall = move || {
-            let (n, g) = (n.clone(), g.clone());
+            let (n, t, g) = (n.clone(), t.clone(), g.clone());
             async move {
                 let first = n.fetch_add(1, Ordering::SeqCst) == 0;
-                if first || !comes_back {
-                    g.store(1, Ordering::SeqCst); // it went through, but nobody heard
+                if !first || after != After::Still {
+                    t.store(false, Ordering::SeqCst);
+                    g.store(1, Ordering::SeqCst);
+                }
+                if first {
                     let v = json!({"error": "the connection ended", "reason": "unreachable"});
                     return (StatusCode::BAD_GATEWAY, Json(v));
                 }
-                let v = json!({"error": "not installed", "reason": "not_found"});
-                (StatusCode::NOT_FOUND, Json(v))
+                (StatusCode::OK, Json(json!({"ok": true})))
+            }
+        };
+        let games = move || {
+            let there = there.load(Ordering::SeqCst);
+            async move {
+                if after == After::Unread {
+                    let v = json!({"error": "no answer", "reason": "unreachable"});
+                    return (StatusCode::BAD_GATEWAY, Json(v));
+                }
+                let mut games = vec![json!({"title_id": "CUSA00009"})];
+                if there {
+                    games.push(json!({"title_id": "CUSA00001"}));
+                }
+                (StatusCode::OK, Json(json!({ "games": games })))
             }
         };
         let api = Router::new()
             .route("/api/ps4/uninstall", post(uninstall))
+            .route("/api/ps4/games", get(games))
             .fallback_service(fake_install_api(gone.clone()));
         st.queue.attach(api, st.transfers.clone());
         let a = start(st).await;
@@ -3295,9 +3507,14 @@ async fn a_ps4_that_goes_away_during_the_uninstall_is_asked_again() {
         let (code, v) = req(a, "POST", &format!("/api/queue/{id}/resume"), &again).await;
         assert_eq!(code, 200, "{v}");
         let v = queue_wait(a, &id, |v| v["status"] == "done" || v["status"] == "failed").await;
-        if comes_back {
-            assert_eq!(v["status"], "done", "{v}");
-            assert_eq!(asked.load(Ordering::SeqCst), 2);
+        let times = asked.load(Ordering::SeqCst);
+        assert_eq!(
+            times,
+            if after == After::Still { 2 } else { 1 },
+            "{after:?}"
+        );
+        if after != After::Unread {
+            assert_eq!(v["status"], "done", "{after:?}: {v}");
             assert!(v["uninstall_first"].is_null(), "{v}");
         } else {
             assert_eq!(
@@ -3499,7 +3716,9 @@ fn the_queue_comes_back_after_a_restart() {
     drop(q);
     let kept: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let items = kept["items"].as_array().unwrap();
-    assert_eq!(items.len(), 2);
+    // What a newer engine put there stays, as it was, for the engine that knows it.
+    assert_eq!(items.len(), 3);
+    assert_eq!(items[2], json!({"id": "q3", "kind": "from a newer engine"}));
     assert_eq!(items[0]["status"], "interrupted");
     assert_eq!(items[0]["code"], "interrupted");
     assert_eq!(items[1]["status"], "queued");

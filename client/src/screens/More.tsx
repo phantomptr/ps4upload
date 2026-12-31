@@ -1,12 +1,14 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowDown, ArrowUp, ChevronRight, CloudDownload, Eye, EyeOff, LayoutGrid, Pin, PinOff, Search, X } from "lucide-react";
 import { EmptyState, Input, PageHeader } from "../components";
 import { t } from "../i18n";
 import {
-  FIXED_NAV_ITEMS,
+  ALL_NAV_ITEMS,
+  BELOW_PINNED_NAV_ITEMS,
   HELP_ITEMS,
   NAV_ITEMS,
+  TOP_NAV_ITEMS,
   filterNavItems,
   groupNavItems,
   navHref,
@@ -14,6 +16,7 @@ import {
   type NavItem,
 } from "../layout/navItems";
 import { arrangeNav, isArrangeable, movePin, toggleHidden, togglePin } from "../layout/navPrefs";
+import { focusMovedRow } from "../layout/pinFocus";
 import { ReloadButton, ThemeButton } from "../layout/TopBar";
 import { UpdateCheckButton } from "../layout/UpdateCheckButton";
 import { isDesktopApp } from "../lib/desktop";
@@ -25,7 +28,8 @@ const updates: NavItem = { to: "/settings?tab=app", key: "update_title", icon: C
 
 /**
  * Every screen, in the sidebar's sections, for a phone (the bottom bar's More): a search
- * on top (the PS4 on show is in the bar above), the pinned screens, then the sections; the theme, reload and
+ * on top (the PS4 on show is in the bar above), Home, Play and Rooms, the pinned screens, Bug Report
+ * and Thanks, then the sections; the theme, reload and
  * updates at the foot (notifications are in the bar on top). Any screen can be pinned; the Pinned group's Edit shows arrows to
  * reorder it without dragging. Hiding a screen from the sidebar is for wide windows, which have
  * one. A search finds a screen by its name in this language or in English.
@@ -37,8 +41,8 @@ export default function More() {
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
   // Help's own screens (What's new, About, Thanks) are here too; FAQ is Help itself.
-  const extras = useMemo(() => [updates, ...HELP_ITEMS.filter((i) => i.to !== "/faq" && !FIXED_NAV_ITEMS.some((f) => f.to === i.to))], []);
-  const all = useMemo(() => [...FIXED_NAV_ITEMS, ...NAV_ITEMS, ...extras], [extras]);
+  const extras = useMemo(() => [updates, ...HELP_ITEMS.filter((i) => i.to !== "/faq" && !ALL_NAV_ITEMS.some((f) => f.to === i.to))], []);
+  const all = useMemo(() => [...ALL_NAV_ITEMS, ...extras], [extras]);
   const found = useMemo(() => filterNavItems(all, query, tr, (k) => t("en", k)), [all, query, tr]);
   const searching = query.trim() !== "";
   const hiddenNav = useSettings((st) => st.hiddenNav);
@@ -87,7 +91,7 @@ export default function More() {
       ) : (
         <>
           <ul className="surface-panel mt-4 overflow-hidden p-1.5">
-            {FIXED_NAV_ITEMS.map((i) => (
+            {TOP_NAV_ITEMS.map((i) => (
               <Row key={i.to} item={i} />
             ))}
           </ul>
@@ -115,6 +119,11 @@ export default function More() {
               </ul>
             </section>
           )}
+          <ul className="surface-panel mt-6 overflow-hidden p-1.5">
+            {BELOW_PINNED_NAV_ITEMS.map((i) => (
+              <Row key={i.to} item={i} />
+            ))}
+          </ul>
           {groupNavItems(NAV_ITEMS).map((g) => (
             <section key={g.section} aria-labelledby={`more-${g.section}`} className="mt-6">
               <h2 id={`more-${g.section}`} className={`px-4 pb-2 ${sectionClass}`}>
@@ -157,13 +166,10 @@ function Row({ item, order }: { item: NavItem; order?: { first: boolean; last: b
   const isPinned = free && pinnedNav.includes(item.to);
   const hidden = free && hiddenNav.includes(item.to);
   /** Move, then keep the keyboard on this row (the list re-orders under it). */
-  const move = (delta: -1 | 1) => {
+  const move = (delta: -1 | 1, button: Element) => {
+    const list = button.closest("ul");
     set({ pinnedNav: movePin(hiddenNav, pinnedNav, item.to, delta) });
-    window.setTimeout(() => {
-      const row = document.querySelector(`[data-pin-row="${CSS.escape(item.to)}"]`);
-      const arrow = (d: number) => row?.querySelector<HTMLButtonElement>(`[data-move="${d}"]:not(:disabled)`);
-      (arrow(delta) ?? arrow(-delta) ?? row?.querySelector<HTMLButtonElement>("[data-pin-toggle]"))?.focus();
-    }, 0);
+    focusMovedRow(list, item.to, delta);
   };
   const current = navIsCurrent(item.to, pathname, search);
   return (
@@ -184,10 +190,10 @@ function Row({ item, order }: { item: NavItem; order?: { first: boolean; last: b
       {/* Beside the link, not in it: a button inside a link is not valid, and would open it. */}
       {order && (
         <>
-          <IconButton label={tr("nav_move_up_item", { name: label })} disabled={order.first} data-move="-1" onClick={() => move(-1)}>
+          <IconButton label={tr("nav_move_up_item", { name: label })} disabled={order.first} data-move="-1" onClick={(e) => move(-1, e.currentTarget)}>
             <ArrowUp size={16} aria-hidden />
           </IconButton>
-          <IconButton label={tr("nav_move_down_item", { name: label })} disabled={order.last} data-move="1" onClick={() => move(1)}>
+          <IconButton label={tr("nav_move_down_item", { name: label })} disabled={order.last} data-move="1" onClick={(e) => move(1, e.currentTarget)}>
             <ArrowDown size={16} aria-hidden />
           </IconButton>
         </>
@@ -196,7 +202,6 @@ function Row({ item, order }: { item: NavItem; order?: { first: boolean; last: b
         <IconButton
           label={tr(isPinned ? "nav_unpin_item" : "nav_pin_item", { name: label })}
           pressed={isPinned}
-          data-pin-toggle=""
           // A hidden screen that is pinned shows again: pinning it is asking for it.
           onClick={() =>
             set({
@@ -238,7 +243,7 @@ function IconButton({
   label: string;
   pressed?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   className?: string;
   children: ReactNode;
   [data: `data-${string}`]: string | undefined;

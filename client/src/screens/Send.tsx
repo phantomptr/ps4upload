@@ -38,7 +38,8 @@ import { consoleSettings, useConsoleSettingsStore } from "../state/consoleSettin
 import { useSettings } from "../state/settings";
 import { uploadTo, type UploadSaid } from "../state/uploadTo";
 import { UploadList } from "./Transfers";
-import { formatBytes, percent } from "../lib/format";
+import { formatBytes, formatSpeed, percent } from "../lib/format";
+import { slowInstallKey } from "../lib/slowHint";
 import { GAMES_LINK } from "../lib/gamesTab";
 import { faqLink, installFixes, type InstallFix } from "../lib/installFix";
 import { installStages } from "../lib/installStages";
@@ -443,10 +444,7 @@ function SendView({
                 onRemove={() => remove(item.id)}
                 onReinstall={() => setConfirm(item)}
                 onOver={() => installOver(item.id)}
-                onByCopy={() => {
-                  addByCopy(addr, [item.path]);
-                  remove(item.id);
-                }}
+                onByCopy={() => addByCopy(addr, [item.path], item.id)}
                 onResume={() => void change(resumeQueueItem(item.id))}
                 onPause={() => void change(pauseQueueItem(item.id))}
                 onMove={(to) => void change(moveQueueItem(item.id, to))}
@@ -701,6 +699,7 @@ function InstallRow({
     }
   };
   const pct = percent(item.transferred, item.length);
+  const slow = item.state === "installing" && !item.paused ? slowInstallKey(item.lately) : null;
   const tone =
     item.state === "done"
       ? "good"
@@ -831,6 +830,11 @@ function InstallRow({
         )}
         {(item.state === "uninstalling" || item.state === "starting") && <Spinner size={12} />}
       </div>
+      {slow && item.lately && (
+        <p className="text-xs text-[var(--color-muted)]" data-testid="install-slow">
+          {tr(slow, { speed: formatSpeed(item.lately.bytesPerSec) })}
+        </p>
+      )}
       <InstallStageRail stages={installStages(item)} pct={item.length > 0 ? pct : null} />
 
       {item.state === "already" && (

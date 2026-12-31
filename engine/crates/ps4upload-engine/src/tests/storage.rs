@@ -509,3 +509,74 @@ async fn cleanup_finds_leftovers_and_deletes_only_what_the_rules_allow() {
         assert_eq!(code, 400);
     }
 }
+
+/// The PS4 keeps only so many jobs: with more leftovers than that, each still gets its delete.
+#[tokio::test(flavor = "multi_thread")]
+async fn cleanup_deletes_more_than_the_ps4_has_room_for_jobs() {
+    let node = TestNode::start().await;
+    node.set_job_room(8);
+    let paths: Vec<String> = (0..40).map(|i| format!("/data/left/g{i}.pkg")).collect();
+    for p in &paths {
+        node.put(p, data(10));
+    }
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/delete",
+        &body(json!({"addr": "127.0.0.1", "paths": paths})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    assert_eq!(v["refused"], json!([]), "{v}");
+    assert_eq!(v["jobs"].as_array().unwrap().len(), 40);
+    for p in &paths {
+        assert!(!node.local_path(p).exists(), "{p}");
+    }
+}
+
+/// A file is judged new by the clock that stamped it, the PS4's: here it runs an hour behind, and a
+/// speed test wrote its file just now.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_files_age_is_told_by_the_ps4s_clock() {
+    let node = TestNode::start().await;
+    node.set_clock_ahead(-3600);
+    let client = node.client.clone();
+    let there = crate::cleanup::ps4_now(&client, "127.0.0.1").await;
+    let here = crate::logs::now_ms() / 1000;
+    assert!((3590..=3610).contains(&(here - there)), "{there} {here}");
+
+    let file = format!("{}/now.bin", crate::health::SPEEDTEST_DIR);
+    node.put(&file, data(10));
+    let stamp = std::time::SystemTime::now() - Duration::from_secs(3600);
+    std::fs::File::options()
+        .write(true)
+        .open(node.local_path(&file))
+        .unwrap()
+        .set_modified(stamp)
+        .unwrap();
+    let st = state(Some(node.client.clone()));
+    let found = crate::health::leftovers(&st, &client, "127.0.0.1").await;
+    assert!(!found.iter().any(|(p, _)| *p == file), "{found:?}");
+    // With the PS4's clock an hour on, it is old.
+    node.set_clock_ahead(0);
+    let found = crate::health::leftovers(&st, &client, "127.0.0.1").await;
+    assert!(found.iter().any(|(p, _)| *p == file), "{found:?}");
+}
+
+/// A list the PS4 did not send is no "nothing is missing", and no "there are no captures".
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_that_did_not_come_is_an_error() {
+    let node = TestNode::start().await;
+    let dir = TempDir::new("missing-unsure");
+    let (app_db, ac) = crate::games::tests::fixture(&dir.0);
+    node.put(crate::games::APP_DB, std::fs::read(app_db).unwrap());
+    node.put(crate::games::ADDCONT_DB, std::fs::read(ac).unwrap());
+    // Not a folder: the listing fails, and not because it is not there.
+    node.put("/user/app", b"x".to_vec());
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(dir.0.join("engine"));
+    let a = start(st).await;
+    let (code, v) = req(a, "GET", "/api/ps4/games/missing?addr=127.0.0.1", b"").await;
+    assert_ne!(code, 200, "{v}");
+}

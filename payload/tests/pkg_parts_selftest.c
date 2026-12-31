@@ -216,6 +216,56 @@ static int state(int task) {
 }
 
 /* Every way an install ends, with nobody following it. */
+static int whole_state(int task) {
+    (void)task;
+    return __atomic_load_n(&g_state, __ATOMIC_ACQUIRE);
+}
+
+/* Which files an install may still read: Clean Up leaves them alone. */
+static void test_reads(void) {
+    char url[128], p[600], name[64];
+    const char *err;
+    uint32_t id;
+    int i;
+    clean();
+    split(NAMED, 4);
+    pkg_serve_set_state(whole_state);
+    snprintf(p, sizeof p, "%s/Game_2.pkg", g_dir);
+    CHECK(!pkg_serve_reads(p));
+    id = pkg_serve_start(find("Game_0.pkg"), "A", url, sizeof url, &err);
+    CHECK(id && pkg_serve_reads(p)); /* a later part too */
+    snprintf(p, sizeof p, "%s/Other.pkg", g_dir);
+    CHECK(!pkg_serve_reads(p));
+    pkg_serve_stop(id);
+    snprintf(p, sizeof p, "%s/Game_2.pkg", g_dir);
+    CHECK(!pkg_serve_reads(p));
+
+    /* A whole one: while its task goes on, or the PS4 cannot say; not once it is over. */
+    pkg_serve_whole("/data/pkg/a.pkg", 21);
+    __atomic_store_n(&g_state, 1, __ATOMIC_RELEASE);
+    CHECK(pkg_serve_reads("/data/pkg/a.pkg") && pkg_serve_reads("/user/data/pkg/a.pkg") && !pkg_serve_reads("/data/pkg/b.pkg"));
+    __atomic_store_n(&g_state, -1, __ATOMIC_RELEASE);
+    CHECK(pkg_serve_reads("/data/pkg/a.pkg"));
+    __atomic_store_n(&g_state, 0, __ATOMIC_RELEASE);
+    CHECK(!pkg_serve_reads("/data/pkg/a.pkg"));
+    __atomic_store_n(&g_state, 1, __ATOMIC_RELEASE);
+    CHECK(!pkg_serve_reads("/data/pkg/a.pkg")); /* and it stays over */
+    pkg_serve_whole("/data/pkg/a.pkg", 22);
+    pkg_serve_whole("/data/pkg/c.pkg", 22); /* the number was handed out again */
+    CHECK(!pkg_serve_reads("/data/pkg/a.pkg") && pkg_serve_reads("/data/pkg/c.pkg"));
+    pkg_serve_task_over(22);
+    CHECK(!pkg_serve_reads("/data/pkg/c.pkg"));
+    for (i = 0; i < 40; i++) { /* more than are kept: the newest are */
+        snprintf(name, sizeof name, "/data/pkg/%d.pkg", i);
+        pkg_serve_whole(name, 100 + i);
+    }
+    CHECK(pkg_serve_reads("/data/pkg/39.pkg") && !pkg_serve_reads("/data/pkg/0.pkg"));
+    for (i = 0; i < 40; i++) pkg_serve_task_over(100 + i);
+    CHECK(!pkg_serve_reads("/data/pkg/39.pkg"));
+    __atomic_store_n(&g_state, 1, __ATOMIC_RELEASE);
+    CHECK(gone_within(5000));
+}
+
 static void test_ends(void) {
     uint8_t *got = malloc(SIZE + 1);
     char url[128], target[128], p[600];
@@ -431,6 +481,7 @@ int main(int argc, char **argv) {
     test_names();
     test_later();
     test_served();
+    test_reads();
     test_ends();
     clean();
     rmdir(g_dir);

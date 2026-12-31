@@ -374,7 +374,8 @@ pub(crate) fn addon_target(
             if b.len() != 36 || b[6] != b'-' || b[19] != b'-' {
                 return None;
             }
-            (cid[7..16].to_string(), cid[20..].to_string())
+            // (`get`: a text of 36 bytes can have a letter of several bytes at a cut.)
+            (cid.get(7..16)?.to_string(), cid.get(20..)?.to_string())
         }
         None => (
             title_id.unwrap_or_default().trim().to_string(),
@@ -462,6 +463,14 @@ pub async fn usb_eject(State(st): State<AppState>, Json(b): Json<EjectBody>) -> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_content_id_with_a_letter_of_two_bytes_is_refused() {
+        // 36 bytes, the dashes in place, and a cut in the middle of a letter.
+        let bad = "UP0000-CUSA0721é_0-DLCONE0000000000";
+        assert_eq!((bad.len(), bad.as_bytes()[6]), (36, b'-'));
+        assert_eq!(super::addon_target(None, Some(bad), None), None);
+    }
+
     #[test]
     fn usb_mount_points() {
         assert!(super::usb_mount_point("/mnt/usb0"));

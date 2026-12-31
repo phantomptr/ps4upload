@@ -9,8 +9,6 @@ import {
   chmodPath,
   copyPath,
   extractZip,
-  JOB_LOOK_FAILURES,
-  listJobs,
   movePath,
   writeTextFile,
   type FsEntry,
@@ -25,7 +23,7 @@ import { errorText } from "../lib/errorText";
 import { destProblem, modeLetters, parseMode, textFits } from "../lib/fileOps";
 import { formatBytes, percent } from "../lib/format";
 import { join, validName } from "../lib/ps4Path";
-import { errorWords, useActivity } from "../state/activity";
+import { errorWords, followJob, useActivity, usePs4Jobs } from "../state/activity";
 import { useTr } from "../state/lang";
 import { formatDate } from "../lib/formatDate";
 
@@ -121,8 +119,10 @@ export function CopyMoveDialog({
     try {
       const r = op === "copy" ? await copyPath(addr, from, dest, overwrite) : await movePath(addr, from, dest, overwrite);
       logAction(`${op}: ${from} -> ${dest}${r.job ? ` (job ${r.job})` : ""}`);
-      if (r.job) onStarted({ id: r.job, op, name: entry.name, act });
-      else {
+      if (r.job) {
+        void followJob(act, { addr, id: r.job, ...(op === "move" ? { move: { from, to: dest } } : {}) });
+        onStarted({ id: r.job, op, name: entry.name, act });
+      } else {
         finish(act, "done");
         onMoved(dest);
       }
@@ -352,9 +352,8 @@ export function TextFileDialog({
   );
 }
 
-const POLL_MS = 700;
-
-/** A running copy or move: its progress (asked of the helper), Stop, and how it ended. */
+/** A running copy, move or unzip: its progress, Stop, and how it ended. It is followed in
+ *  state/activity.ts (`followJob`), whether this is on screen or not. */
 export function FileJobCard({
   addr,
   job,
@@ -365,61 +364,18 @@ export function FileJobCard({
   onEnd: (outcome: "done" | "failed" | "stopped", error?: string) => void;
 }) {
   const tr = useTr();
-  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const progress = usePs4Jobs((s) => s.byAct[job.act]);
+  const end = progress?.end;
+  const said = useRef(false);
   const endRef = useRef(onEnd);
-  const trRef = useRef(tr);
   useEffect(() => {
     endRef.current = onEnd;
-    trRef.current = tr;
-  }, [onEnd, tr]);
+  }, [onEnd]);
   useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let failures = 0;
-    const tick = async () => {
-      try {
-        const jobs = await listJobs(addr, { quiet: true });
-        if (stopped) return;
-        failures = 0;
-        const j = jobs.find((x) => x.id === job.id);
-        if (j && !["done", "failed", "cancelled"].includes(j.state)) {
-          setProgress({ done: j.done, total: j.total });
-          timer = setTimeout(() => void tick(), POLL_MS);
-          return;
-        }
-        const { finish } = useActivity.getState();
-        if (j?.state === "failed") {
-          const cancelled = j.error === "cancelled";
-          finish(job.act, cancelled ? "stopped" : "failed", cancelled ? {} : { error: j.error });
-          endRef.current(cancelled ? "stopped" : "failed", j.error);
-        } else if (j?.state === "cancelled") {
-          finish(job.act, "stopped");
-          endRef.current("stopped");
-        } else if (j) {
-          finish(job.act, "done");
-          endRef.current("done");
-        } else {
-          const error = trRef.current("err_job_unknown");
-          finish(job.act, "failed", { error });
-          endRef.current("failed", error);
-        }
-      } catch (e) {
-        if (stopped) return;
-        // One missed answer is no end: the PS4 may only be busy with this very job.
-        if (++failures < JOB_LOOK_FAILURES) {
-          timer = setTimeout(() => void tick(), POLL_MS);
-          return;
-        }
-        useActivity.getState().finish(job.act, "failed", { error: errorWords(e) });
-        endRef.current("failed", errorWords(e));
-      }
-    };
-    timer = setTimeout(() => void tick(), 200);
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-    };
-  }, [addr, job.id, job.act]);
+    if (!end || said.current) return;
+    said.current = true;
+    endRef.current(end.outcome, end.errorKey ? tr(end.errorKey) : end.error);
+  }, [end, tr]);
   const label = tr(
     job.op === "copy" ? "fileops_copying_name" : job.op === "move" ? "fileops_moving_name" : "unzip_running_name",
     { name: job.name },
@@ -433,7 +389,7 @@ export function FileJobCard({
             {tr("cancel")}
           </Button>
         </div>
-        <ProgressBar label={label} value={progress.total > 0 ? percent(progress.done, progress.total) : null} />
+        <ProgressBar label={label} value={progress && progress.total > 0 ? percent(progress.done, progress.total) : null} />
       </div>
     </Card>
   );
@@ -473,6 +429,7 @@ export function UnzipDialog({
     try {
       const job = await extractZip(addr, from, dest, overwrite);
       logAction(`unzip: ${from} -> ${dest} (job ${job})`);
+      void followJob(act, { addr, id: job });
       onStarted({ id: job, op: "extract", name: entry.name, act });
     } catch (err) {
       finish(act, "failed", { error: errorWords(err) });

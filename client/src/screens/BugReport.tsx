@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, FileArchive, FolderOpen, ImagePlus, Loader2, MessageCircle, MessageSquare, Send, ShieldAlert, X } from "lucide-react";
+import { Download, ExternalLink, FileArchive, FolderOpen, ImagePlus, Loader2, MessageCircle, MessageSquare, Send, Share2, ShieldAlert, X } from "lucide-react";
 import { DISCORD_URL, GITHUB_URL, SECURITY_REPORT_URL } from "../lib/support";
 
 /** A name, not words to translate. */
@@ -18,11 +18,13 @@ const DOING = [
 import { Badge } from "../components/Badge";
 import { BUG_DRAFT_KEY, draftJson, includedParts, parseDraft, shotProblem } from "../lib/bugDraft";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
-import { createBugReport, type BugReport as Report } from "../api/engine";
+import { bugReportFileUrl, createBugReport, type BugReport as Report } from "../api/engine";
+import { canShareCaptures, shareCapture } from "../lib/captureShare";
+import { deviceLine } from "../lib/deviceLine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
 import { appLogForReport, logAction, REPORT_RANGES, type ReportRange } from "../lib/appLog";
-import { canShowInFolder, showInFolder } from "../lib/desktop";
+import { canShowInFolder, isDesktopApp, showInFolder } from "../lib/desktop";
 import { openLink } from "../lib/webLink";
 import { errorText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
@@ -49,6 +51,37 @@ export default function BugReport() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revealError, setRevealError] = useState(false);
+  // The Android app: the report lies in the app's own folder, so it is handed to another app.
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const shareStop = useRef<AbortController | null>(null);
+  useEffect(() => () => shareStop.current?.abort(), []);
+  const shareOut = async (r: Report) => {
+    const stop = new AbortController();
+    shareStop.current?.abort();
+    shareStop.current = stop;
+    setSharing(true);
+    setShareError(null);
+    logAction("bug report: share from the phone");
+    try {
+      await shareCapture(bugReportFileUrl(r.name), r.name, () => undefined, stop.signal);
+    } catch (e) {
+      if (!stop.signal.aborted) setShareError(errorText(tr, e));
+    } finally {
+      if (!stop.signal.aborted) setSharing(false);
+    }
+  };
+  /** A page in a browser: the report lies on the engine's computer, and the browser fetches it. */
+  const browserDownload = (r: Report) => {
+    logAction("bug report: download in the browser");
+    const a = document.createElement("a");
+    a.href = bugReportFileUrl(r.name);
+    a.download = r.name;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
   const page = useRef<HTMLDivElement>(null);
   // Each time the page opens (a kept screen runs this again when it comes back).
   useEffect(() => (page.current ? keepKeyboardShut(page.current) : undefined), []);
@@ -58,6 +91,7 @@ export default function BugReport() {
     setError(null);
     setReport(null);
     setRevealError(false);
+    setShareError(null);
     logAction("bug report: create");
     try {
       setReport(
@@ -70,6 +104,8 @@ export default function BugReport() {
             return { appLog: appLogForReport(sinceMs), sinceMs };
           })(),
           screenshots: shots.map((s) => ({ name: s.name, base64: s.base64 })),
+          appVersion: __APP_VERSION__,
+          device: deviceLine(),
         }),
       );
       setWhat("");
@@ -213,6 +249,31 @@ export default function BugReport() {
                 </Button>
                 {revealError && <p className="mt-1 text-[var(--color-bad)]">{tr("show_in_folder_failed")}</p>}
               </div>
+            )}
+            {canShareCaptures() ? (
+              <div>
+                <Button
+                  onClick={() => void shareOut(report)}
+                  loading={sharing}
+                  leftIcon={<Share2 className="h-4 w-4" aria-hidden />}
+                  data-testid="bug-report-share"
+                >
+                  {tr("share_go")}
+                </Button>
+                {shareError && (
+                  <p role="alert" className="mt-1 text-[var(--color-bad)]">
+                    {shareError}
+                  </p>
+                )}
+              </div>
+            ) : (
+              !isDesktopApp() && (
+                <div>
+                  <Button onClick={() => browserDownload(report)} leftIcon={<Download className="h-4 w-4" aria-hidden />} data-testid="bug-report-download">
+                    {tr("download")}
+                  </Button>
+                </div>
+              )
             )}
             <p>{tr("bug_attach_note")}</p>
             <p>

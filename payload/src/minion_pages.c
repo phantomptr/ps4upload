@@ -413,6 +413,8 @@ static void page_status(mpg_t *pg, int status, mnav_t nav, const char *title, mb
 
 void mp_result(mpg_t *pg, mnav_t nav, const char *kind, const char *html, const char *back) {
     mb_t b;
+    /* The one place every page's failure passes: the bug report has it then. */
+    if (!strcmp(kind, "bad")) minion_log_failed(pg->req->path, html);
     mb_init(&b);
     mp_note(&b, kind, html);
     mp_link_button(&b, back ? back : "/", mp_tr(pg, "minion_back", "Back"), "");
@@ -440,7 +442,7 @@ int mp_check(mpg_t *pg) {
     }
     if (!ok) {
         mb_t b;
-        fprintf(stderr, "[minion] a form without its page's token was refused (%s)\n", pg->req->path);
+        minion_log_refused(pg->req->path, "a form without its page's token");
         mb_init(&b);
         mb_put(&b, "<div class=\"note bad\">");
         mp_t(&b, pg, "minion_stale", "This page is out of date. Go back, reload the page and try again.");

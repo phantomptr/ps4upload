@@ -680,7 +680,7 @@ static void coll_add_page(mpg_t *pg) {
 
 /* A folder to pick from: its folders, "Add this folder", up. */
 static void coll_pick(mpg_t *pg) {
-    char src[MPK_SRC_CAP], id[9], rel[MPK_SRC_CAP], err[64], label[MPK_SRC_CAP + 200];
+    char src[MPK_SRC_CAP], id[9], rel[MPK_SRC_CAP], err[64] = "no_memory", label[MPK_SRC_CAP + 200];
     mi_entry_t *e = NULL;
     int n = -1, i, more = 0, shown = 0, root = 0;
     mb_t b, h;
@@ -831,7 +831,7 @@ static void coll_remove_ask(mpg_t *pg) {
 
 static void coll_remove(mpg_t *pg) {
     char src[MPK_SRC_CAP];
-    int i, k;
+    int i, k, rc = 0;
     if (!mp_check(pg)) return;
     if (mp_form(pg, "src", src, sizeof src) == 1) {
         pthread_mutex_lock(&g_mu);
@@ -840,10 +840,15 @@ static void coll_remove(mpg_t *pg) {
             if (strcmp(g_folders[i], src)) memmove(g_folders[k++], g_folders[i], MPK_SRC_CAP);
         if (k != g_nfolders) {
             g_nfolders = k;
-            (void)folders_save_locked();
+            rc = folders_save_locked();
+            if (rc != 0) g_nfolders = -1; /* the file still has it: read again */
             scan_drop_locked();
         }
         pthread_mutex_unlock(&g_mu);
+    }
+    if (rc != 0) {
+        mp_fail(pg, NAV_COLLECTION, "the folder could not be taken off the list", "/collection");
+        return;
     }
     mp_redirect(pg, "/collection");
 }

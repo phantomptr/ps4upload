@@ -26,6 +26,7 @@
 //!
 //! Settings and what was last backed up are kept in `<data dir>/save-auto-backup.json`.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -665,11 +666,13 @@ impl AutoBackup {
             self.lock().consoles.entry(key.clone()).or_default().ps4_id = Some(id.clone());
         }
         let ps4 = ps4.as_deref();
-        let mut being_written = titles_being_written(&st.transfers.list(), addr);
-        being_written.extend(crate::save_pairs::titles_under_way(
-            st.data_dir.as_deref(),
-            addr,
-        ));
+        // Asked for each game: a restore can begin while the games before it are copied.
+        let being_restored = |tid: &str| {
+            titles_being_written(&st.transfers.list(), addr).contains(tid)
+                || crate::save_pairs::titles_under_way(st.data_dir.as_deref(), addr)
+                    .iter()
+                    .any(|t| t == tid)
+        };
         let dir = self.dir(st.data_dir.as_deref());
         let settings = self.settings();
         let keep = settings.keep.clamp(1, 50);
@@ -708,8 +711,22 @@ impl AutoBackup {
                 tid: t.title_id.clone(),
                 user: by_user.then(|| t.user.clone()),
                 title_dir: if by_user {
-                    dir.join(user_folder(&t.user, names.get(&t.user)))
-                        .join(title_folder(&t.title_id, games.get(&t.title_id)))
+                    // A name the PS4 did not give this time (a list that failed) moves nothing:
+                    // everything would be copied once more, beside the versions there are.
+                    let (user, game) = (names.get(&t.user), games.get(&t.title_id));
+                    let before = |part| folder_before(&known, &dir, &t, part);
+                    dir.join(
+                        user.is_none()
+                            .then(|| before(0))
+                            .flatten()
+                            .unwrap_or_else(|| user_folder(&t.user, user)),
+                    )
+                    .join(
+                        (settings.game_names && game.is_none())
+                            .then(|| before(1))
+                            .flatten()
+                            .unwrap_or_else(|| title_folder(&t.title_id, game)),
+                    )
                 } else {
                     dir.join(&t.title_id)
                 },
@@ -798,7 +815,7 @@ impl AutoBackup {
             let mut made: Option<PathBuf> = None;
             if !changed {
                 // Unchanged: nothing to copy here.
-            } else if being_written.contains(&tid) {
+            } else if being_restored(&tid) {
                 // A restore is half-way: one save's key is there and its image still on the way.
                 // A copy taken now would be of a save that never was, and would push out a
                 // version that was. The next pass takes it.
@@ -829,7 +846,7 @@ impl AutoBackup {
                 let (files, bytes) = match result {
                     Ok(v) => v,
                     Err((_, reason, msg)) => {
-                        if reason == "unreachable" {
+                        if crate::transfers::went_away(reason) {
                             runs = Runs::Unsaid;
                         }
                         out.waiting
@@ -845,6 +862,13 @@ impl AutoBackup {
                     let _ = std::fs::remove_dir_all(&folder);
                     out.waiting.push(json!({ "title_id": tid, "why": why }));
                     self.item_step(&run_id, &row, step, Some(words));
+                    continue;
+                }
+                // Nor is one of a save that a restore began to write meanwhile.
+                if being_restored(&tid) {
+                    let _ = std::fs::remove_dir_all(&folder);
+                    let words = "its saves are being restored";
+                    self.item_step(&run_id, &row, step::SKIPPED, Some(words));
                     continue;
                 }
                 if let Some(id) = ps4 {
@@ -910,7 +934,10 @@ impl AutoBackup {
                         self.item_dest(&run_id, &row, "drive", step::VERIFIED, None, None);
                         if n > 0 {
                             copy.copied += 1;
-                            saves_extra::prune_drive(&c, addr, drive, &dir, folder, keep).await;
+                            let mine =
+                                |console: &str, id: Option<&str>| is_of(console, id, &key, ps4);
+                            saves_extra::prune_drive(&c, addr, drive, &dir, folder, keep, mine)
+                                .await;
                         }
                     }
                     Err(e) => {
@@ -1038,6 +1065,13 @@ impl AutoBackup {
                 return;
             }
         };
+        // Nothing in it any more (the app that filled it was removed): a zip of nothing would be
+        // the newest version, and push out the last one that holds something.
+        if files.is_empty() {
+            let why = "the folder is empty on the PS4";
+            self.item_step(run_id, row, step::SKIPPED, Some(why));
+            return;
+        }
         let size: u64 = files.iter().map(|f| f.1).sum();
         self.run_update(run_id, |r| {
             if let Some(it) = r.item(row) {
@@ -1256,15 +1290,15 @@ struct Unit {
 
 /// The users' names on the PS4, by their folder (`10000001`).
 async fn user_names(c: &Client, addr: &str) -> HashMap<String, String> {
-    let Ok(body) = c
-        .call(
+    let asked = crate::folder_zip::waiting(saves::COPY_WAITS, || {
+        c.call(
             addr,
             ps4upload_ava1::gen::METHOD_USER_LIST,
             b"{}",
             Duration::from_secs(15),
         )
-        .await
-    else {
+    });
+    let Ok((body, _)) = asked.await else {
         return HashMap::new();
     };
     let v: Value = serde_json::from_slice(&body).unwrap_or_default();
@@ -1278,6 +1312,32 @@ async fn user_names(c: &Client, addr: &str) -> HashMap<String, String> {
             (!name.is_empty()).then(|| (format!("{id:08x}"), name.to_string()))
         })
         .collect()
+}
+
+/// By user: the name of the folder in `dir` that holds this user's backups (`part` 0), or of the one
+/// in it that holds this game's (1), as this PS4's last backups went; the last one's first.
+fn folder_before(
+    known: &BTreeMap<String, TitleState>,
+    dir: &Path,
+    t: &TitleSaves,
+    part: usize,
+) -> Option<String> {
+    let of_user = format!("{}/", t.user);
+    let last = known
+        .iter()
+        .filter(|(unit, _)| unit.starts_with(&of_user))
+        .filter(|(unit, _)| part == 0 || unit[of_user.len()..] == *t.title_id)
+        .filter_map(|(_, s)| {
+            let rel = Path::new(&s.folder).strip_prefix(dir).ok()?;
+            let parts: Vec<_> = rel.iter().map(|p| p.to_string_lossy()).collect();
+            let [user, game, version] = parts.as_slice() else {
+                return None;
+            };
+            let its = [user, game][part];
+            Some((version.to_string(), its.to_string()))
+        })
+        .max()?;
+    Some(last.1)
 }
 
 /// Characters a folder name can't hold, made plain; at most 60 characters.
@@ -1552,11 +1612,20 @@ enum Runs {
     Nothing,
     /// A game or app is open.
     Game,
-    /// It did not answer this time.
+    /// It did not answer this time, or could not say.
     Unsaid,
 }
 
 impl Runs {
+    /// The helper's `running`: `null` when the PS4 did not say, which is no "nothing runs".
+    fn said(v: &Value) -> Self {
+        match v.get("running").and_then(Value::as_bool) {
+            Some(true) => Self::Game,
+            Some(false) => Self::Nothing,
+            None => Self::Unsaid,
+        }
+    }
+
     /// Why saves wait, if they do: the pass's reason, the row's step and its words.
     fn in_the_way(self) -> Option<(&'static str, &'static str, &'static str)> {
         match self {
@@ -1588,14 +1657,7 @@ async fn what_runs(c: &Client, addr: &str, wait_for: Duration) -> Runs {
         )
     });
     match asked.await {
-        Ok((r, _)) => {
-            let v = serde_json::from_slice::<Value>(&r).unwrap_or_default();
-            if v.get("running") == Some(&Value::Bool(true)) {
-                Runs::Game
-            } else {
-                Runs::Nothing
-            }
-        }
+        Ok((r, _)) => Runs::said(&serde_json::from_slice::<Value>(&r).unwrap_or_default()),
         Err(e) if ps4upload_ava1::classify(&e).reason == ps4upload_ava1::client::UNSUPPORTED => {
             Runs::Nothing
         }
@@ -1737,11 +1799,21 @@ pub fn versions_in(dirs: &[PathBuf], title: Option<&str>) -> Vec<Version> {
     out
 }
 
-/// The automatic backups this PS4 made in a game's folder, newest first. This PS4: for a backup
-/// that says which PS4 made it, the one with that id (`ps4`, [`ps4_id`]), whatever its address was
-/// then; for any other, the one at that address. Another PS4 that had the address before (a replaced one, two that swapped) keeps
-/// its backups: they are the only copy of its saves, and they once counted towards this one's
-/// `keep` and were removed for it.
+/// Whether a backup that says it is of the PS4 at `console`, with the id `id`, is of this one: for a
+/// backup that says which PS4 made it, the one with that id (`ps4`, [`ps4_id`]), whatever its
+/// address was then; for any other, the one at that address.
+fn is_of(console: &str, id: Option<&str>, console_key: &str, ps4: Option<&str>) -> bool {
+    match (id, ps4) {
+        (Some(theirs), Some(mine)) => theirs == mine,
+        // One that does not say (an older engine made it) is taken as this PS4's, as before.
+        _ => host_key(console) == console_key,
+    }
+}
+
+/// The automatic backups this PS4 made in a game's folder ([`is_of`]), newest first; those from a
+/// clock that was ahead last. Another PS4 that had the address before (a replaced one, two that
+/// swapped) keeps its backups: they are the only copy of its saves, and they once counted towards
+/// this one's `keep` and were removed for it.
 fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version> {
     let name = title_dir
         .file_name()
@@ -1749,15 +1821,14 @@ fn autos(title_dir: &Path, console_key: &str, ps4: Option<&str>) -> Vec<Version>
         .unwrap_or_default();
     let mut found = Vec::new();
     versions_of(title_dir, title_of_folder(name).unwrap_or(name), &mut found);
-    found.sort_by(|a, b| b.created.cmp(&a.created).then(b.folder.cmp(&a.folder)));
+    found.sort_by_cached_key(|v| {
+        let ahead = saves::from_ahead(&v.created);
+        (ahead, Reverse((v.created.clone(), v.folder.clone())))
+    });
     found
         .into_iter()
         .filter(|v| v.auto)
-        .filter(|v| match (v.console_id.as_deref(), ps4) {
-            (Some(theirs), Some(mine)) => theirs == mine,
-            // One that does not say (an older engine made it) is taken as this PS4's, as before.
-            _ => host_key(&v.console) == console_key,
-        })
+        .filter(|v| is_of(&v.console, v.console_id.as_deref(), console_key, ps4))
         .collect()
 }
 
@@ -2366,7 +2437,7 @@ mod tests {
         let dir = crate::test_tmp::temp_path(format!("ps4u-svclock-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tdir = dir.join("CUSA00001");
-        for d in ["20271201", "20271202", "20261221"] {
+        for d in ["20991201", "20991202", "20261221"] {
             let stamp = format!("{d}-000000");
             let name = format!("{stamp}-auto");
             write_backup(&dir, "CUSA00001", &name, "192.0.2.10", &stamp);
@@ -2377,7 +2448,17 @@ mod tests {
             all.into_iter().map(|v| v.created).collect::<Vec<_>>()
         };
         prune(&tdir, "192.0.2.10", None, 2, Some(&made));
-        assert_eq!(left(), ["20271202-000000", "20261221-000000"]);
+        assert_eq!(left(), ["20991202-000000", "20261221-000000"]);
+        // The ones from before that keep their place go after the ones from the wrong clock.
+        write_backup(
+            &dir,
+            "CUSA00001",
+            "20261220-000000-auto",
+            "192.0.2.10",
+            "20261220-000000",
+        );
+        prune(&tdir, "192.0.2.10", None, 2, Some(&made));
+        assert_eq!(left(), ["20261221-000000", "20261220-000000"]);
         prune(&tdir, "192.0.2.10", None, 1, Some(&made));
         assert_eq!(left(), ["20261221-000000"]);
         let _ = std::fs::remove_dir_all(&dir);
@@ -2443,6 +2524,18 @@ mod tests {
         assert_eq!(what_runs(c, a, Duration::ZERO).await, Runs::Game);
     }
 
+    /// A helper whose read of "which game is in front" failed answers `null`: the saves wait.
+    #[test]
+    fn a_running_answer_of_null_is_not_no_game() {
+        assert_eq!(Runs::said(&json!({"running": true})), Runs::Game);
+        assert_eq!(Runs::said(&json!({"running": false})), Runs::Nothing);
+        assert_eq!(
+            Runs::said(&json!({"running": null, "app_id": 0})),
+            Runs::Unsaid
+        );
+        assert_eq!(Runs::said(&json!({})), Runs::Unsaid);
+    }
+
     /// A backup that fails is said once, not with each pass, until one went well again; a PS4 that
     /// is off, a game that is open and what the person started are no news.
     #[test]
@@ -2477,6 +2570,120 @@ mod tests {
             assert_eq!(got.is_some(), said.is_some(), "{trigger} {pass:?}: {got:?}");
             assert!(said.is_none_or(|s| got.unwrap().contains(s)));
         }
+    }
+
+    /// Saves the PS4 answers about and does not give are a failed backup, not a PS4 that was off.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_that_is_refused_is_said() {
+        use ps4upload_ava1::gen;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let save = "/user/home/10c8cf6e/savedata/CUSA00001";
+        node.put(&format!("{save}/sdimg_A"), vec![1; 50]);
+        node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        let st = crate::tests::state(Some(node.client.clone()));
+        let a = AutoBackup::quick(None);
+        a.lock().settings.dir = node.scratch().join("b").display().to_string();
+        node.refuse(gen::METHOD_FS_READ, 1, gen::ERR_IO);
+        let never = AtomicBool::new(false);
+        let pass = a.pass(&st, "127.0.0.1", "interval", None, &never).await;
+        assert_eq!(pass.waiting[0]["why"], "refused", "{pass:?}");
+        let said = a.newly_failed("127.0.0.1", "interval", &pass);
+        assert!(said.is_some_and(|s| s.contains("sdimg_A")), "{pass:?}");
+    }
+
+    /// By user: a list of names that does not come moves no folder, and copies nothing again.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_name_that_is_not_said_moves_no_folder() {
+        use ps4upload_ava1::gen;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let save = "/user/home/10000001/savedata/CUSA00001";
+        node.put(&format!("{save}/sdimg_A"), vec![1; 50]);
+        node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        let st = crate::tests::state(Some(node.client.clone()));
+        let a = AutoBackup::quick(None);
+        let dir = node.scratch().join("b");
+        {
+            let s = &mut a.lock().settings;
+            s.dir = dir.display().to_string();
+            s.layout = LAYOUT_BY_USER.into();
+        }
+        let never = AtomicBool::new(false);
+        let pass = || a.pass(&st, "127.0.0.1", "interval", None, &never);
+        assert_eq!(pass().await.backed_up.len(), 1);
+        let folders = || -> Vec<String> {
+            let all = std::fs::read_dir(&dir).unwrap().flatten();
+            all.map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(folders(), ["User1_10000001"]);
+        // The game's folder too: here it has a name the PS4 did not give this time either.
+        a.lock().settings.game_names = true;
+        let named = dir.join("User1_10000001/CUSA00001 - Game");
+        std::fs::rename(dir.join("User1_10000001/CUSA00001"), &named).unwrap();
+        for s in a
+            .lock()
+            .consoles
+            .get_mut("127.0.0.1")
+            .unwrap()
+            .titles
+            .values_mut()
+        {
+            let version = Path::new(&s.folder).file_name().unwrap().to_owned();
+            s.folder = named.join(version).display().to_string();
+        }
+
+        node.refuse(gen::METHOD_USER_LIST, 1, gen::ERR_IO);
+        let p = pass().await;
+        assert_eq!((p.backed_up.len(), p.unchanged), (0, 1), "{p:?}");
+        assert_eq!(folders(), ["User1_10000001"]);
+        // And what changed goes where the versions before it are. (Named by the second.)
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        node.put(&format!("{save}/sdimg_A"), vec![3; 60]);
+        node.refuse(gen::METHOD_USER_LIST, 1, gen::ERR_IO);
+        assert_eq!(pass().await.backed_up.len(), 1);
+        assert_eq!(folders(), ["User1_10000001"]);
+        assert_eq!(std::fs::read_dir(&named).unwrap().count(), 2);
+    }
+
+    /// Restores that begin while a pass runs: of the game it is on, and of one it comes to later.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_restore_that_begins_during_a_pass_is_seen() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        for (tid, size) in [
+            ("CUSA00001", 16 << 20),
+            ("CUSA00002", 50),
+            ("CUSA00003", 50),
+        ] {
+            let save = format!("/user/home/10c8cf6e/savedata/{tid}");
+            node.put(&format!("{save}/sdimg_A"), vec![1; size]);
+            node.put(&format!("{save}/A.bin"), vec![2; 50]);
+        }
+        let mut st = crate::tests::state(Some(node.client.clone()));
+        st.data_dir = Some(node.scratch().join("engine"));
+        let a = AutoBackup::quick(None);
+        let dir = node.scratch().join("b");
+        a.lock().settings.dir = dir.display().to_string();
+        let restores = async {
+            while !dir.join("CUSA00001").is_dir() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+            for tid in ["CUSA00001", "CUSA00002"] {
+                let half = json!({ "new": "x", "old": "y" });
+                let pair = json!({
+                    "id": tid, "addr": "127.0.0.1", "title_id": tid, "user": "10c8cf6e",
+                    "save": "A", "dest": format!("/user/home/10c8cf6e/savedata/{tid}"),
+                    "image": half, "key": half, "safety": "z",
+                });
+                let pair = serde_json::from_value(pair).unwrap();
+                crate::save_pairs::put(st.data_dir.as_deref(), &pair).unwrap();
+            }
+        };
+        let never = AtomicBool::new(false);
+        let pass = a.pass(&st, "127.0.0.1", "interval", None, &never);
+        let (pass, ()) = tokio::join!(pass, restores);
+        let done: Vec<_> = pass.backed_up.iter().map(|b| &b["title_id"]).collect();
+        assert_eq!(done, ["CUSA00003"], "{pass:?}");
+        assert_eq!(versions(&dir, None).len(), 1);
     }
 
     #[test]

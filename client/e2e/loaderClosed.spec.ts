@@ -29,6 +29,8 @@ interface Ps4 {
   kept?: string;
   /** GoldHEN's port is closed too. */
   no9090?: boolean;
+  /** An older GoldHEN: it takes an ELF and never starts it; only raw code opens port 9021. */
+  rawOnly?: boolean;
 }
 
 /** A PS4 with nothing on 9021 until an ELF loader went to 9090. */
@@ -42,7 +44,8 @@ async function closedPs4(page: Page, ps4: Ps4) {
     }
     if (path === "/api/payload/send") {
       seen.helper.push(portOf(req));
-      return seen.loader.length > 0 ? { body: { ok: true, bytes: 1, helper: true } } : CLOSED;
+      const started = ps4.rawOnly ? seen.loader.some((sent) => sent.raw === true) : seen.loader.length > 0;
+      return started ? { body: { ok: true, bytes: 1, helper: true } } : CLOSED;
     }
     if (path === "/api/payloads/sources") return { body: { sources: ps4.kept ? [elfldr(ps4.kept)] : [] } };
     if (path === "/api/payloads/sources/elfldr/download") {
@@ -86,6 +89,28 @@ test("Connection: nothing on 9021 starts the ELF loader through GoldHEN, then se
   expect(seen.loader).toEqual([{ addr: TEST_PS4.addr, path: pathOf("v0.7"), port: 9090 }]);
   expect(seen.helper).toEqual(["9021", "9021"]);
   await expect(card(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("an older GoldHEN starts raw code only: the ELF loader goes again as a .bin file by itself, and that way first from then on", async ({ page }) => {
+  test.setTimeout(60000);
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 502/);
+  await seedConsole(page);
+  const seen = await closedPs4(page, { firmware: "9.00", kept: "v0.7", rawOnly: true });
+  await openScreen(page, "/connection", "Consoles");
+  await page.getByRole("button", { name: "Send helper" }).click();
+  await start(page).click();
+  // Port 9021 stays closed after the ELF: no question, the same file goes once more as raw code.
+  await expect(page.getByText("Helper sent", { exact: false })).toBeVisible({ timeout: 30000 });
+  expect(seen.loader).toEqual([
+    { addr: TEST_PS4.addr, path: pathOf("v0.7"), port: 9090 },
+    { addr: TEST_PS4.addr, path: pathOf("v0.7"), port: 9090, raw: true },
+  ]);
+  expect(seen.helper).toEqual(["9021", "9021", "9021"]);
+  await expect(card(page)).toHaveCount(0);
+  const kept = await page.evaluate(() => JSON.parse(window.localStorage.getItem("ps4upload.payloads.v1") ?? "{}") as { said?: Record<string, unknown> });
+  expect(kept.said?.[TEST_PS4.addr]).toEqual({ runs: "goldhen", form: "raw" });
   expect(errors).toEqual([]);
 });
 

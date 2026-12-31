@@ -23,6 +23,13 @@ static int fails;
         }                                                              \
     } while (0)
 
+/* The console's own address, for the redirect rule (minion_server.c's, on the PS4). */
+int minion_own_addrs(char out[][16], int max) {
+    if (max < 1) return 0;
+    snprintf(out[0], 16, "192.168.1.50");
+    return 1;
+}
+
 /* ---- links ---- */
 
 static void test_split(void) {
@@ -411,6 +418,40 @@ static void test_redirects(void) {
     expect("http://a.com/twoloc", 100, NULL, -1, "failed");
 }
 
+/* Where a redirect may lead: never to the console itself, and from the internet never into the
+ * home network. */
+static void test_redirect_hops(void) {
+    static const uint32_t own[] = { 0xc0a80132 }; /* 192.168.1.50 */
+    static const route_t r[] = {
+        { "pub.com", "/self", 0, "HTTP/1.1 302 F\r\nLocation: http://192.168.1.50:9133/x\r\n\r\n", 0 },
+        { "pub.com", "/router", 0, "HTTP/1.1 302 F\r\nLocation: http://192.168.1.1/x\r\n\r\n", 0 },
+        { "pub.com", "/pub", 0, "HTTP/1.1 302 F\r\nLocation: http://8.8.4.4/x\r\n\r\n", 0 },
+        { "192.168.1.9", "/nas", 0, "HTTP/1.1 302 F\r\nLocation: http://192.168.1.1/x\r\n\r\n", 0 },
+        { "192.168.1.9", "/self", 0, "HTTP/1.1 302 F\r\nLocation: http://192.168.1.50:9133/x\r\n\r\n", 0 },
+        { "192.168.1.9", "/out", 0, "HTTP/1.1 302 F\r\nLocation: http://pub.com/router\r\n\r\n", 0 },
+        { NULL, "/x", 0, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", 0 },
+    };
+    CHECK(net_fetch_hop_ok(0xc0a80101, 0, 1, own, 1) && net_fetch_hop_ok(0xc0a80132, 0, 1, own, 1)); /* typed */
+    CHECK(!net_fetch_hop_ok(0xc0a80132, 1, 1, own, 1) && !net_fetch_hop_ok(0xc0a80132, 1, 0, own, 1));
+    CHECK(net_fetch_hop_ok(0xc0a80101, 1, 1, own, 1) && !net_fetch_hop_ok(0xc0a80101, 1, 0, own, 1));
+    CHECK(!net_fetch_hop_ok(0x0a000001, 1, 0, own, 1));                                               /* 10.0.0.1 */
+    CHECK(!net_fetch_hop_ok(0xac100001, 1, 0, own, 1) && !net_fetch_hop_ok(0xac1fffff, 1, 0, own, 1)); /* 172.16/12 */
+    CHECK(net_fetch_hop_ok(0xac200001, 1, 0, own, 1) && net_fetch_hop_ok(0xac0f0001, 1, 0, own, 1));
+    CHECK(!net_fetch_hop_ok(0x64400001, 1, 0, own, 1) && !net_fetch_hop_ok(0x647fffff, 1, 0, own, 1)); /* 100.64/10 */
+    CHECK(net_fetch_hop_ok(0x64800001, 1, 0, own, 1) && net_fetch_hop_ok(0x643f0001, 1, 0, own, 1));
+    CHECK(net_fetch_hop_ok(0x08080808, 1, 0, own, 1) && net_fetch_hop_ok(0x08080808, 1, 0, NULL, 0));
+
+    net_fetch_test = &hook;
+    ROUTES(r);
+    expect("http://192.168.1.1/x", 100, NULL, 0, "ok");
+    expect("http://pub.com/self", 100, NULL, -1, "unreachable");
+    expect("http://pub.com/router", 100, NULL, -1, "unreachable");
+    expect("http://pub.com/pub", 100, NULL, 0, "ok");
+    expect("http://192.168.1.9/nas", 100, NULL, 0, "ok");
+    expect("http://192.168.1.9/self", 100, NULL, -1, "unreachable");
+    expect("http://192.168.1.9/out", 100, NULL, -1, "unreachable");
+}
+
 static void test_file(void) {
     static const route_t r[] = {
         { "f.com", "/ok", 0, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 0 },
@@ -544,6 +585,7 @@ int main(void) {
     test_addr();
     test_bodies();
     test_redirects();
+    test_redirect_hops();
     test_file();
     test_socket();
     if (fails) {

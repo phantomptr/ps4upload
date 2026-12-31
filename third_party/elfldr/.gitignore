@@ -1,0 +1,7 @@
+# What a build leaves behind when it is stopped half-way.
+*.o
+socksrv.elf
+socksrv_elf.c
+elfldr_elf.c
+elfldr-ps4.bin
+carrier/

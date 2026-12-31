@@ -2,7 +2,19 @@
  * The engine's queue on the Transfers screen: which items show and which presses each offers.
  * Pure; lib/queue.test.ts covers it.
  */
-import type { QueueItem } from "../api/engine";
+import type { QueueItem, QueueList } from "../api/engine";
+
+/** How often the queue is read while something runs in it or is about to. */
+export const QUEUE_POLL_MS = 2000;
+/** And while nothing does: it is empty, all of it is over or paused, or every PS4 with something
+ *  waiting is one that does not answer. */
+export const QUEUE_IDLE_MS = 15_000;
+
+export function queuePace({ items, consoles }: QueueList): number {
+  const away = new Set(consoles.filter((c) => c.state === "waiting" && c.waitingFor === "console").map((c) => c.console));
+  const soon = items.some((i) => i.status === "running" || (i.status === "queued" && !away.has(i.console)));
+  return soon ? QUEUE_POLL_MS : QUEUE_IDLE_MS;
+}
 
 /** The engine's uploads and archives the queue runs now whose transfer no Activity entry follows
  *  yet: each gets one, so it ends with a message (and a system notification) like an upload

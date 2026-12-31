@@ -162,12 +162,24 @@ pub struct Settled {
 /// in place. Our helper is usually not running at this point, so the console's process list and
 /// files cannot be asked: only what answers on the network says anything. Never waits on a
 /// console nexHEN was not seen on.
-pub fn settle_before_loader_send(host: &str) -> Settled {
-    settle_with(host, INSTALLER_PORT, KLOG_PORT, SETTLE_MAX)
+/// `klog`: whether the kernel log port answered, where the caller has just connected to it
+/// (`start_log`): it is not asked again then, which could take a line from that connection.
+pub fn settle_before_loader_send(host: &str, klog: Option<bool>) -> Settled {
+    settle_knowing(host, INSTALLER_PORT, KLOG_PORT, SETTLE_MAX, klog)
 }
 
 /// [`settle_before_loader_send`] with its ports and limit (tests).
 pub fn settle_with(host: &str, installer_port: u16, klog_port: u16, max: Duration) -> Settled {
+    settle_knowing(host, installer_port, klog_port, max, None)
+}
+
+fn settle_knowing(
+    host: &str,
+    installer_port: u16,
+    klog_port: u16,
+    max: Duration,
+    klog: Option<bool>,
+) -> Settled {
     let none = Settled {
         patient: false,
         note: None,
@@ -177,7 +189,9 @@ pub fn settle_with(host: &str, installer_port: u16, klog_port: u16, max: Duratio
     }
     let installer_up = installer_state_on(host, installer_port).is_some();
     let was_seen = seen(host);
-    let klog_open = !installer_up && !was_seen && port_is_open(host, klog_port, PROBE_CONNECT);
+    let klog_open = !installer_up
+        && !was_seen
+        && klog.unwrap_or_else(|| port_is_open(host, klog_port, PROBE_CONNECT));
     match settle_step(installer_up, was_seen, klog_open) {
         SettleStep::Go => none,
         SettleStep::Patient => Settled {

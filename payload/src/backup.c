@@ -541,6 +541,9 @@ static int op_backup(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         while (len > 1 && path[len - 1] == '/') path[--len] = 0;
     }
     rc = arg ? backup_restore(tag, ts, &h, &r) : backup_snapshot(tag, path, &h, &r);
+    if ((rc != BACKUP_OK && rc != BACKUP_CANCELLED) || r.failed || (rc == BACKUP_OK && arg && r.files == 0))
+        fprintf(stderr, "[backup] %s %s: result %d, %d files, %d failed, %d skipped\n", arg ? "put back" : "copy", tag, rc,
+                r.files, r.failed, r.skipped);
     switch (rc) {
     case BACKUP_OK: break;
     case BACKUP_CANCELLED: ava1_op_message(c, "cancelled"); return AVA1_ERR_CANCELLED;

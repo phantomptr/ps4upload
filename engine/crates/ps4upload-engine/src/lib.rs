@@ -60,6 +60,7 @@ mod console_pad;
 pub mod console_source;
 pub mod console_tools;
 pub mod crash_reports;
+mod data_folder;
 pub mod disk_usage;
 pub mod drive_names;
 pub mod event_journal;
@@ -99,6 +100,7 @@ mod join_room;
 mod join_route;
 mod join_test_guest;
 mod join_voice;
+mod just_there;
 pub mod keep_awake;
 pub mod library;
 pub mod link;
@@ -118,6 +120,7 @@ pub mod net;
 pub mod net_doctor;
 pub mod nexhen;
 pub mod np_signin;
+mod one_file;
 mod openapi;
 pub mod ops;
 mod own_loader;
@@ -160,6 +163,7 @@ pub mod saves_usb;
 pub mod scan_jobs;
 pub mod schedules;
 pub mod search;
+mod serve_pace;
 pub mod settings_api;
 pub mod settings_backup;
 pub mod settings_store;
@@ -292,6 +296,7 @@ impl AppState {
                         "no AVA1 identity in {}: {e}",
                         dir.display()
                     );
+                    data_folder::no_key_in(&dir);
                     None
                 }
             },
@@ -494,11 +499,7 @@ pub(crate) fn is_missing(e: &ava1::Ava1Error) -> bool {
 }
 
 pub(crate) fn no_client() -> Response {
-    api_err(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "internal",
-        "the engine has no data folder, so it has no AVA1 identity (set PS4UPLOAD_DATA_DIR)",
-    )
+    data_folder::no_key_answer()
 }
 
 /// The routes: the API, and the MCP server (`mcp` module), which calls this same API in-process.
@@ -518,6 +519,7 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/api/version", get(version))
         .route("/api/openapi.json", get(openapi::serve))
+        .route("/api/data-folder", get(data_folder::status))
         .route("/api/update/check", get(update::check))
         .route("/api/logs/recent", get(api::logs_recent))
         .route(
@@ -537,8 +539,14 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/shutdown", post(ps4_shutdown))
         .route("/api/ps4/remove-helper", post(remove_helper::remove))
         .route("/api/ps4/nexhen", get(nexhen::status))
+        .route("/api/payloads/helper-file", get(one_file::file))
+        .route(
+            "/api/ps4/goldhen/helper",
+            get(one_file::status).post(one_file::put),
+        )
         .route("/api/ps4/nexhen/autoload", post(nexhen::autoload))
         .route("/api/ps4/pair", post(api::pair))
+        .route("/api/ps4/pair/forget", post(api::pair_forget))
         .route("/api/ps4/helper/check", get(helper_send::check_route))
         .route("/api/mesh/me", get(mesh_api::me_get).post(mesh_api::me_set))
         .route("/api/mesh/state", get(mesh_api::state))
@@ -1011,6 +1019,7 @@ pub fn router(state: AppState) -> Router {
             "/api/bugreport",
             post(api::bugreport).layer(DefaultBodyLimit::max(24 << 20)),
         )
+        .route("/api/bugreport/file", get(api::bugreport_file))
         .route("/api/bugreport/ai-help", post(ai_help::ai_help))
         .route(
             "/api/payload/send",
@@ -2204,6 +2213,7 @@ async fn payload_send(
                     auto: false,
                 },
             );
+            one_file::refresh_copy(&st, host2.clone());
             nexhen::refresh_autoload_copy(st.client.clone(), host2, image2);
         }
     }

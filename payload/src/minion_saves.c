@@ -72,7 +72,7 @@ static void let_go(void) {
 int ms_busy(void) { return __atomic_load_n(&g_busy, __ATOMIC_ACQUIRE); }
 
 #ifdef MS_HOST_TEST
-int ms_test_running;
+int ms_test_running; /* 1: a game runs; 2: one is opened after the first time it is asked */
 int ms_test_stop_after = -1;
 static void keep_alive(void) {}
 static int stop_now(void) {
@@ -126,6 +126,8 @@ static int save_name_ok(const char *n, size_t len) {
     size_t i;
     if (len == 0 || len > 200) return 0;
     if (n[len - 1] == '.' || n[len - 1] == ' ') return 0;
+    /* what an upload that was cut off left: part of an image, no save */
+    if (len >= 9 && memcmp(n + len - 9, ".ava-part", 9) == 0) return 0;
     for (i = 0; i < len; i++) {
         unsigned char c = (unsigned char)n[i];
         if (c < 0x20 || c == 0x7f || c == '/' || c == '\\') return 0;
@@ -759,6 +761,10 @@ int ms_backup(const char *tid, const char *label, ms_result_t *r) {
 static int game_running(const char *tid) {
 #ifdef MS_HOST_TEST
     (void)tid;
+    if (ms_test_running == 2) {
+        ms_test_running = 1;
+        return 0;
+    }
     return ms_test_running;
 #else
     uint8_t out[256];
@@ -908,6 +914,11 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         }
         if (b == MS_OK) snprintf(safety, sizeof safety, MS_BACKUPS "/%s/%s", tid, s.stamp);
         else safety[0] = 0;
+    }
+    /* Asked again: the copy above can take minutes, and a game may have been opened meanwhile. */
+    if (game_running(tid)) {
+        rc = MS_RUNNING;
+        goto out;
     }
     for (i = 0; i < nu && !stopped; i++) {
         char from[PATH_MAX], dir[PATH_MAX];

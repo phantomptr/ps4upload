@@ -127,6 +127,24 @@ static void test_shares(void) {
     snprintf(path, sizeof path, "%s/shares.key", g_dir);
     CHECK(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600);
 
+    /* a field this helper does not know, of any kind, does not cost the share */
+    {
+        static const char *const extra[] = { "\"x\":\"a}b\",", "\"x\":true,", "\"x\":-1.5e3,", "\"x\":{\"a\":[1,\"}\"],\"b\":null},", "\"x\":[],",
+                                             "\"x\":\"q\\\"}\"," };
+        size_t k;
+        FILE *f;
+        char *at = strstr(text, "{\"id\"");
+        snprintf(path, sizeof path, "%s/shares.json", g_dir);
+        CHECK(at != NULL);
+        for (k = 0; at && k < sizeof extra / sizeof extra[0]; k++) {
+            f = fopen(path, "w");
+            CHECK(f && fprintf(f, "%.*s%s%s", (int)(at + 1 - text), text, extra[k], at + 1) > 0 && fclose(f) == 0);
+            CHECK(msmb_share_get(first, &got) == 0 && !strcmp(got.host, "192.168.1.20") && got.has_password);
+        }
+        f = fopen(path, "w");
+        CHECK(f && fputs(text, f) >= 0 && fclose(f) == 0);
+    }
+
     /* an edit without a password keeps it; "" clears it */
     got = list[0];
     snprintf(got.name, sizeof got.name, "Renamed");
@@ -197,6 +215,100 @@ static void test_shares(void) {
     rmdir(g_dir);
 }
 
+static int there(const char *dir, const char *leaf) {
+    char path[700];
+    struct stat st;
+    snprintf(path, sizeof path, "%s/%s", dir, leaf);
+    return lstat(path, &st) == 0;
+}
+
+static void put_file(const char *dir, const char *leaf, const char *text) {
+    char path[700];
+    FILE *f;
+    snprintf(path, sizeof path, "%s/%s", dir, leaf);
+    f = fopen(path, "wb");
+    CHECK(f != NULL);
+    if (!f) return;
+    fputs(text, f);
+    fclose(f);
+}
+
+/* An older helper kept the shares and their key in Minion's folder, where the file methods read
+ * them. They move to the key folder once; afterwards the old place is never read again. */
+static void test_carry_over(void) {
+    static const char planted[] = "{\"version\":1,\"shares\":[\n{\"id\":\"0badc0de\",\"name\":\"planted\",\"host\":\"10.9.9.9\","
+                                  "\"port\":445,\"share\":\"X\",\"user\":\"\",\"domain\":\"\",\"start\":\"\"}\n]}\n";
+    static const char key0[] = "0000000000000000000000000000000000000000000000000000000000000000";
+    /* static: the module keeps these names */
+    static char root[400], old[420], cur[420], note[420];
+    msmb_share_t s, list[MSMB_MAX_SHARES];
+    char away[420], err[32], pw[200], id[9], cmd[1400];
+    struct stat st;
+    const char *tmp = getenv("TMPDIR");
+    snprintf(root, sizeof root, "%s/msmb_carry_XXXXXX", tmp && tmp[0] ? tmp : "/tmp");
+    if (!mkdtemp(root)) {
+        CHECK(0 && "mkdtemp");
+        return;
+    }
+    snprintf(old, sizeof old, "%s/minion", root);
+    snprintf(cur, sizeof cur, "%s/smb", root);
+    snprintf(note, sizeof note, "%s/shares-moved", root);
+    snprintf(away, sizeof away, "%s/away", root);
+    CHECK(mkdir(old, 0777) == 0 && mkdir(away, 0777) == 0);
+
+    /* what the older helper left: one share with a password, and its key */
+    msmb_test_dir(old);
+    fill(&s, "192.168.1.20", "Games");
+    CHECK(msmb_share_save(&s, "nas password", err, sizeof err) == 0);
+    snprintf(id, sizeof id, "%s", s.id);
+    CHECK(there(old, "shares.json") && there(old, "shares.key"));
+    put_file(old, "shares.json.tmp", "half a file"); /* a write the older helper never finished */
+
+    /* this helper starts: both files move, the password still opens, nothing stays in the old place */
+    msmb_test_dir(cur);
+    msmb_test_old_dir(old, note);
+    msmb_carry_over();
+    CHECK(!there(old, "shares.json") && !there(old, "shares.key") && !there(old, "shares.json.tmp"));
+    CHECK(there(cur, "shares.json") && there(cur, "shares.key") && there(root, "shares-moved"));
+    CHECK(lstat(cur, &st) == 0 && S_ISDIR(st.st_mode) && (st.st_mode & 0777) == 0700);
+    CHECK(msmb_shares(list, MSMB_MAX_SHARES) == 1 && !strcmp(list[0].id, id) && list[0].has_password);
+    CHECK(msmb_test_password(id, pw, sizeof pw) == 0 && !strcmp(pw, "nas password"));
+
+    /* later, files put at the old place are not the saved shares: not read, not moved */
+    put_file(old, "shares.json", planted);
+    put_file(old, "shares.key", key0);
+    msmb_test_old_dir(old, note); /* as after the helper's next start */
+    CHECK(msmb_shares(list, MSMB_MAX_SHARES) == 1 && !strcmp(list[0].id, id));
+    CHECK(msmb_test_password(id, pw, sizeof pw) == 0 && !strcmp(pw, "nas password"));
+    CHECK(there(old, "shares.json") && there(old, "shares.key"));
+
+    /* nor after the key folder was deleted as a whole ("Remove PS4Upload from this PS4") */
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", cur);
+    CHECK(system(cmd) == 0);
+    msmb_test_old_dir(old, note);
+    CHECK(msmb_shares(list, MSMB_MAX_SHARES) == 0);
+    CHECK(there(old, "shares.json"));
+
+    /* a first start again (no note): a link at the old place is not what a helper wrote, and a link
+     * at the key folder's own name is replaced by a real folder (its files must not land elsewhere) */
+    unlink(note);
+    snprintf(cmd, sizeof cmd, "rm -rf '%s' '%s/shares.json' '%s/shares.key'", cur, old, old);
+    CHECK(system(cmd) == 0);
+    put_file(away, "elsewhere.json", planted);
+    snprintf(cmd, sizeof cmd, "%s/shares.json", old);
+    CHECK(symlink("../away/elsewhere.json", cmd) == 0);
+    CHECK(symlink("away", cur) == 0);
+    msmb_test_old_dir(old, note);
+    CHECK(msmb_shares(list, MSMB_MAX_SHARES) == 0);
+    CHECK(lstat(cur, &st) == 0 && S_ISDIR(st.st_mode));
+    CHECK(there(cur, "shares.key") && !there(away, "shares.key"));
+    CHECK(there(old, "shares.json")); /* the link is left where it was */
+
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    CHECK(system(cmd) == 0);
+    msmb_test_old_dir(NULL, note);
+}
+
 static void test_range(void) {
     uint64_t a = 7, b = 7;
     CHECK(msmb_range_parse("bytes=0-99", 1000, &a, &b) == 1 && a == 0 && b == 99);
@@ -258,6 +370,7 @@ int main(void) {
     test_split();
     test_rel();
     test_shares();
+    test_carry_over();
     test_range();
     test_url();
     test_sessions();

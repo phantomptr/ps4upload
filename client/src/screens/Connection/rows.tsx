@@ -27,6 +27,7 @@ import { useConsoleRuntime } from "../../state/consoleStatus";
 import { useTr } from "../../state/lang";
 import { usePayloadPlaylists } from "../../state/payloadPlaylists";
 import { useRpPairing } from "../../state/rpPairing";
+import { selectAndGo } from "../../state/selectAndGo";
 import { consoleOnTailnet, useTailnet } from "../../state/tailnet";
 import { AutoBringUpToggle } from "../Settings/ConsoleBringUp";
 import { FoldRow, ReachRow } from "./ReachRow";
@@ -189,8 +190,7 @@ export function WakeRow({ addr, on }: { addr: string; on: boolean }) {
           aria-label={`${tr(paired ? "cs_reach_ts_details" : "cs_reach_ts_set_up")}: ${tr("cs_wake_label")}`}
           onClick={() => {
             // Play sets up the PS4 on show.
-            useConsolesStore.getState().select(addr);
-            void navigate("/play/setup");
+            selectAndGo(addr, "/play/setup", navigate);
           }}
           data-testid="consoles-wake-setup"
         >

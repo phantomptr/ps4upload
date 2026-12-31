@@ -280,12 +280,26 @@ int mg_addon_installed(const char *title_id, const char *content_id) {
     size_t i;
     if (!label || !mg_title_id_ok(title_id)) return 0;
     label++;
-    if (strlen(label) != 16 || strspn(label, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != 16) return 0;
+    if (strlen(label) != 16 || strspn(label, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") != 16) return 0;
     for (i = 0; i < sizeof ROOTS / sizeof *ROOTS; i++) {
         snprintf(p, sizeof p, MG_ROOT "%s/%s/%s/ac.pkg", ROOTS[i], title_id, label);
         if (stat(p, &st) == 0 && S_ISREG(st.st_mode)) return 1;
     }
     return 0;
+}
+
+uint64_t mg_app_pkg_size(const char *title_id) {
+    static const char *const ROOTS[] = { "", "/mnt/ext0", "/mnt/ext1" };
+    char p[256];
+    struct stat st;
+    uint64_t most = 0;
+    size_t i;
+    if (!mg_title_id_ok(title_id)) return 0;
+    for (i = 0; i < sizeof ROOTS / sizeof *ROOTS; i++) {
+        snprintf(p, sizeof p, MG_ROOT "%s/user/app/%s/app.pkg", ROOTS[i], title_id);
+        if (stat(p, &st) == 0 && S_ISREG(st.st_mode) && (uint64_t)st.st_size > most) most = (uint64_t)st.st_size;
+    }
+    return most;
 }
 
 int mg_icon_path(const char *title_id, char *out, size_t cap) {

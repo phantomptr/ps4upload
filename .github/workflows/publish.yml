@@ -1168,7 +1168,7 @@ jobs:
           | Linux | `PS4Upload-@V@-linux-x64.AppImage`, `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, Bazzite); to run without installing: `PS4Upload-@V@-linux-x64.zip`; ARM: the `linux-arm64` files |
           | Android | `PS4Upload-@V@-android.apk` (older 32-bit phones: `PS4Upload-@V@-android-armv7.apk`) |
           | iPhone | `PS4Upload-@V@-ios-unsigned.ipa`, sideloaded with AltStore or SideStore (see the README) |
-          | The PS4 helper on its own | `ps4upload-@V@.elf` (the app sends it for you) |
+          | The PS4 helper on its own | `ps4upload-helper.bin` for a jailbreak page or any payload sender, `ps4upload-@V@.elf` for an ELF loader on port 9021 (the app sends it for you) |
           | Engine only (advanced) | `ps4upload-engine-@V@-<system>`: not the app, it has no window |
           | RAR helper for the engine only | `ps4upload-unrar-@V@-<system>`: keep it next to the engine, renamed `ps4upload-unrar` (`.exe` on Windows) |
 
@@ -1231,6 +1231,10 @@ jobs:
             put "$a/ps4upload-windows-$arch/ps4upload-unrar.exe" "ps4upload-unrar-$V-windows-$arch.exe"
           done
           cp -v "$a/ps4upload-payload/ps4upload.elf" "release/ps4upload-$V.elf"
+          # The same helper as one file that starts by itself (third_party/elfldr/carried.c).
+          python3 third_party/elfldr/carrier.py fill "release/ps4upload-$V.elf" release/ps4upload-helper.bin
+          python3 third_party/elfldr/carrier.py unpack release/ps4upload-helper.bin "$RUNNER_TEMP/helper-back.elf"
+          cmp "$RUNNER_TEMP/helper-back.elf" "release/ps4upload-$V.elf"
           cp -v LICENSE release/LICENSE
           # The phone apps, when their builds succeeded (they are not gates).
           if [ -f "$a/ps4upload-android/PS4Upload-android.apk" ]; then

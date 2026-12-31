@@ -56,6 +56,14 @@ int install_rpc(const char *b, size_t n, uint8_t *out, size_t cap, size_t *out_l
     (void)b, (void)n;
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_ps4\",\"code\":0}");
 }
+int pkg_serve_reads(const char *path) {
+    (void)path;
+    return 0;
+}
+int install_pkg_there(const char *tid, int patch) {
+    (void)tid, (void)patch;
+    return 0;
+}
 int net_interfaces_rpc(uint8_t *out, size_t cap, size_t *out_len) {
     return reply(out, cap, out_len, "{\"ok\":true,\"interfaces\":[{\"name\":\"lo0\",\"ipv4\":\"127.0.0.1\"}]}");
 }

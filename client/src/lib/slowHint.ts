@@ -45,6 +45,25 @@ export function slowCause(input: {
   return input.bytesPerSec < LINK_100_BPS ? input.bottleneck : null;
 }
 
+/** An SSD or a good NAS reads faster than this; below it, reading is worth naming as the reason. */
+const SLOW_READ_BPS = 50_000_000;
+
+/** How the PS4 fetched a package from this computer in the last half minute, as the engine measured
+ *  it: only of an even flow. `reading`: reading it here took the time. */
+export interface Lately {
+  bytesPerSec: number;
+  reading: boolean;
+}
+
+/** Why a running install is slow, where that is certain: reading the package here takes the time, or
+ *  it runs at just what a 100 Mbit link carries. A PS4 that takes the data slowly is not explained:
+ *  its drive and the network look the same from here. */
+export function slowInstallKey(lately: Lately | null): "install_slow_source" | "install_slow_hundred" | null {
+  if (!lately) return null;
+  if (lately.reading) return lately.bytesPerSec < SLOW_READ_BPS ? "install_slow_source" : null;
+  return lately.bytesPerSec >= HUNDRED_MIN_BPS && lately.bytesPerSec <= HUNDRED_MAX_BPS ? "install_slow_hundred" : null;
+}
+
 /** A running upload's time left, in seconds: sending what is left, the PS4 writing what it has
  *  received after that, and both together. Null until there is a pace to go by. */
 export function etaParts(t: Pick<Transfer, "bytesTotal" | "bytesDone" | "bytesSent" | "speedBps" | "writtenBps">): {

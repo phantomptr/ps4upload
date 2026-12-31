@@ -15,9 +15,13 @@
 //   - logs every start and end with the reason, so a report shows what happened.
 // Ending the capture always goes through releaseCapture, which ends the "engaged" state; the
 // stream lets go of every key and button it holds on the PS4 when that happens (useKbmRelease).
+//
+// All of it goes on while the web view has taken the lock and the picture keeps the keyboard
+// (CaptureState.taken): nothing is captured then, yet the cursor is hidden over the picture, so the
+// way out is needed just the same.
 
 import { ChordDetector, DEFAULT_SHORTCUTS, matchesKey, type Shortcut } from "./kbmShortcuts";
-import { captureEndReason, captureState, releaseCapture, subscribeCapture } from "./pointerCapture";
+import { captureEndReason, captureState, releaseCapture, subscribeCapture, type CaptureState } from "./pointerCapture";
 
 /** Esc held this long, with the keys not on the picture, ends the capture. */
 export const ESC_SAFETY_MS = 1500;
@@ -94,6 +98,12 @@ export interface SafetyDeps {
 
 let installed: (() => void) | null = null;
 
+/** Watched: the mouse is captured, or its lock was taken and the picture keeps the keys all the same. */
+const watched = (s: CaptureState) => s.kind !== "none" || !!s.taken;
+/** How the picture has the mouse, as the log says it. */
+const howHeld = (s: CaptureState) =>
+  s.kind === "lock" ? "pointer lock" : s.kind === "grab" ? "window grab" : "pointer lock taken by the web view";
+
 /** Watches every capture from now on. Idempotent; returns the undo (tests). */
 export function installCaptureSafety(deps: SafetyDeps): () => void {
   if (installed) return installed;
@@ -105,6 +115,8 @@ export function installCaptureSafety(deps: SafetyDeps): () => void {
   let timer: ReturnType<typeof setInterval> | null = null;
   /** The picture was given the keys back once in this capture. */
   let refocused = false;
+  /** The web view has taken this capture's lock (CaptureState.taken). */
+  let taken = false;
 
   const end = (reason: string) => {
     deps.log(`capture safety: giving the keyboard and mouse back (${reason})`);
@@ -127,7 +139,8 @@ export function installCaptureSafety(deps: SafetyDeps): () => void {
   const keyup = (e: KeyboardEvent) => onKeyEvent(e, false);
   const tick = () => {
     if (!held) return;
-    const el = captureState().el;
+    const s = captureState();
+    const el = s.el ?? (s.taken ? s.engaged : null);
     const has = () => !!el && !!document.activeElement && el.contains(document.activeElement);
     let pictureFocused = has();
     if (!pictureFocused && el && !refocused) {
@@ -147,7 +160,8 @@ export function installCaptureSafety(deps: SafetyDeps): () => void {
     refocused = false;
     safety.reset();
     const s = captureState();
-    deps.log(`capture start (${s.kind === "lock" ? "pointer lock" : "window grab"})`);
+    taken = !!s.taken;
+    deps.log(`capture start (${howHeld(s)})`);
     window.addEventListener("keydown", keydown, true);
     window.addEventListener("keyup", keyup, true);
     timer = setInterval(tick, TICK_MS);
@@ -163,6 +177,18 @@ export function installCaptureSafety(deps: SafetyDeps): () => void {
     deps.log(`capture end (${captureEndReason()})`);
   };
 
+  /** Within one capture: the web view took the lock, or the lock is back. */
+  const changed = () => {
+    const s = captureState();
+    if (!!s.taken === taken) return;
+    taken = !!s.taken;
+    deps.log(
+      taken
+        ? "capture: the web view ended the pointer lock; the picture keeps the keyboard"
+        : `capture: captured again (${howHeld(s)})`,
+    );
+  };
+
   // The native side waits for this page to say it let go (stop() below); a page that does not
   // answer has its window minimized, the one way out of a lock no page will leave. Already let
   // go: say so again, so a release that crossed the page's own is not taken as unanswered.
@@ -174,11 +200,12 @@ export function installCaptureSafety(deps: SafetyDeps): () => void {
     end(`native_${reason}`);
   });
   const unsub = subscribeCapture(() => {
-    const now = captureState().kind !== "none";
+    const now = watched(captureState());
     if (now && !held) start();
     else if (!now && held) stop();
+    else if (held) changed();
   });
-  if (captureState().kind !== "none") start();
+  if (watched(captureState())) start();
   installed = () => {
     unsub();
     if (held) stop();

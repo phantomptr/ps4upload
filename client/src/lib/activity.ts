@@ -137,6 +137,19 @@ export interface ActivityEntry {
   /** The engine's queue item this entry follows (an install). Like `transfers`, it outlives a
    *  reload of the page. */
   queueItem?: string;
+  /** The job on the PS4 this entry follows (a copy, a move, an unzip). Like `transfers`, it
+   *  outlives a reload of the page. */
+  job?: Ps4JobRef;
+  /** The engine's copy of a whole PS4 this entry follows (it outlives a reload of the page too). */
+  backup?: string;
+}
+
+/** A job on a PS4. `move`: its two paths, which alone can say that a move the PS4 no longer lists
+ *  came to its end (each file leaves the first place once its copy is safe). */
+export interface Ps4JobRef {
+  addr: string;
+  id: string;
+  move?: { from: string; to: string };
 }
 
 /** The kind filter on the Activity screen: a few kinds share one choice. */
@@ -223,8 +236,8 @@ const isOutcome = (v: unknown): v is ActivityOutcome =>
   v === "running" || v === "done" || v === "failed" || v === "stopped";
 
 /** The stored history as read back: bad entries dropped, newest first, at most MAX_ENTRIES.
- *  A running entry that follows engine uploads or a package build stays running (it is followed
- *  again); any other running entry ended when the app closed. */
+ *  A running entry that follows something the engine or the PS4 does (uploads, a package build, a
+ *  copy on the PS4) stays running (it is followed again); any other running entry ended when the app closed. */
 export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
   if (!raw) return [];
   let parsed: unknown;
@@ -248,7 +261,11 @@ export function loadEntries(raw: string | null, now: number): ActivityEntry[] {
       endedAt: typeof e.endedAt === "number" ? e.endedAt : null,
     };
     const followed =
-      (entry.transfers && entry.transfers.length > 0) || typeof entry.build === "string" || !!entry.queueItem;
+      (entry.transfers && entry.transfers.length > 0) ||
+      typeof entry.build === "string" ||
+      !!entry.queueItem ||
+      typeof entry.job?.id === "string" ||
+      typeof entry.backup === "string";
     if (entry.outcome === "running" && !followed) {
       entry.outcome = "stopped";
       entry.endedAt = now;
@@ -279,14 +296,15 @@ export function addEntry(entries: ActivityEntry[], entry: ActivityEntry): Activi
 }
 
 /** Where a group of engine uploads stands: still going, or how it ended. Missing ones count as
- *  stopped (the engine was restarted and forgot them). */
+ *  stopped (the engine was restarted and forgot them). `paused`: what is open waits for a Resume. */
 export function transfersOutcome(
   ids: string[],
   items: Transfer[],
-): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string } {
+): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string; paused: boolean } {
   let bytes = 0;
   let totalBytes = 0;
   let running = false;
+  let moving = false;
   let failed = false;
   let stopped = false;
   let error: string | undefined;
@@ -299,12 +317,15 @@ export function transfersOutcome(
     bytes += t.bytesDone;
     totalBytes += t.bytesTotal;
     // A paused upload has not ended: it goes on when resumed.
-    if (t.state === "queued" || t.state === "running" || t.state === "paused") running = true;
+    if (t.state === "queued" || t.state === "running" || t.state === "paused") {
+      running = true;
+      if (t.state !== "paused") moving = true;
+    }
     else if (t.state === "failed") {
       failed = true;
       error ??= t.error;
     } else if (t.state === "cancelled") stopped = true;
   }
   const outcome: ActivityOutcome = running ? "running" : failed ? "failed" : stopped ? "stopped" : "done";
-  return { outcome, bytes, totalBytes, error };
+  return { outcome, bytes, totalBytes, error, paused: running && !moving };
 }

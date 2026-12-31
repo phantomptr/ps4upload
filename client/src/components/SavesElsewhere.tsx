@@ -33,6 +33,7 @@ import { convertTargets, saveUserName } from "../lib/saves";
 import { errorWords, followTransfers, useActivity } from "../state/activity";
 import { useConsolesStore } from "../state/consoles";
 import { useTr } from "../state/lang";
+import { clearUsbSaves, runUsbSaves, useUsbSavesRuns, type UsbSavesRun } from "../state/usbSavesRun";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { ErrorCard } from "./ErrorCard";
@@ -77,6 +78,30 @@ function useUsers(addr: string | null): Ps4User[] {
   return useMemo(() => (read && read.addr === addr ? read.users : []), [read, addr]);
 }
 
+/** "All" onto or from the drive: how many are really done, and who was left out. */
+function UsbRun({ run, onDismiss }: { run: UsbSavesRun; onDismiss: () => void }) {
+  const tr = useTr();
+  const n = { ok: run.done, total: run.total, failed: run.failed };
+  const left = run.skipped ? `\n${tr("saves_usb_skipped", { count: run.skipped })}` : "";
+  const backup = run.op === "backup";
+  if (!run.over)
+    return (
+      <p role="status" className="text-[var(--color-muted)]">
+        {tr(backup ? "saves_usb_all_running" : "saves_usb_restore_all_running", n)}
+      </p>
+    );
+  if (run.failed > 0) {
+    const text = backup ? tr("saves_usb_all_some", n) : tr("saves_usb_restore_all_done", n);
+    return <ErrorCard words={`${text}${left}${run.why ? `\n${run.why}` : ""}`} onDismiss={onDismiss} />;
+  }
+  return (
+    <p role="status" className="error-text text-[var(--color-good)]">
+      {tr(backup ? "saves_usb_all_done" : "saves_usb_restore_all_done", n)}
+      {left}
+    </p>
+  );
+}
+
 export function SavesUsbCard({ addr }: { addr: string }) {
   const tr = useTr();
   const { games } = useSaves(addr);
@@ -95,6 +120,10 @@ export function SavesUsbCard({ addr }: { addr: string }) {
   useEffect(() => load(), [load]);
   const usb = drives?.[0]?.usb ?? "";
   const pick = game || games[0] || "";
+
+  const all = useUsbSavesRuns((s) => s.byAddr[addr]);
+  const running = all && !all.over ? all.op : null;
+  const locked = !!busy || !!running;
 
   const { confirm, dialog } = useConfirm();
   const ps4Name = useConsolesStore((s) => s.consoles.find((c) => c.addr === addr)?.name);
@@ -137,6 +166,13 @@ export function SavesUsbCard({ addr }: { addr: string }) {
     logAction(`saves: copy ${pick} to ${usb}`);
     try {
       const r = await exportSavesToUsb(addr, usb, pick);
+      if (r.transfers.length === 0 && r.skipped) {
+        // Every user of the game was left out: nothing goes to the drive.
+        const why = tr("saves_usb_skipped", { count: r.skipped });
+        finish(act, "failed", { error: why });
+        setNote({ ok: false, text: why });
+        return;
+      }
       followTransfers(act, r.transfers);
       setNote({
         ok: true,
@@ -151,31 +187,14 @@ export function SavesUsbCard({ addr }: { addr: string }) {
   };
 
   /** Every game's saves onto the drive, one game after another. */
-  const copyAll = async () => {
+  const copyAll = () => {
     if (!usb) return;
-    setBusy("export-all");
     setNote(null);
     logAction(`saves: copy ${games.length} game(s) to ${usb}`);
-    let ok = 0;
-    let why = "";
-    for (const g of games) {
-      const { start, finish } = useActivity.getState();
-      const act = start("upload", g, { addr, detail: usb });
-      try {
-        const r = await exportSavesToUsb(addr, usb, g);
-        followTransfers(act, r.transfers);
-        ok++;
-      } catch (e) {
-        finish(act, "failed", { error: errorWords(e) });
-        why ||= errorText(tr, e);
-      }
-    }
-    setBusy("");
-    const failed = games.length - ok;
-    setNote(
-      failed > 0
-        ? { ok: false, text: `${tr("saves_usb_all_some", { ok, total: games.length, failed })} ${why}` }
-        : { ok: true, text: tr("saves_usb_all_done", { ok, total: games.length }) },
+    void runUsbSaves(
+      addr,
+      "backup",
+      games.map((g) => ({ label: g, detail: usb, go: () => exportSavesToUsb(addr, usb, g) })),
     );
   };
 
@@ -190,25 +209,12 @@ export function SavesUsbCard({ addr }: { addr: string }) {
       confirmLabel: tr("saves_usb_restore_all"),
     });
     if (!ok) return;
-    setBusy("restore-all");
     setNote(null);
-    let done = 0;
-    let why = "";
-    for (const s of sets) {
-      const { start, finish } = useActivity.getState();
-      const act = start("save_restore", s.titleId, { addr, detail: s.usb });
-      try {
-        const r = await importUsbSave(addr, s);
-        followTransfers(act, r.transfers);
-        done++;
-      } catch (e) {
-        finish(act, "failed", { error: errorWords(e) });
-        why ||= errorText(tr, e);
-      }
-    }
-    setBusy("");
-    const text = tr("saves_usb_restore_all_done", { ok: done, total: sets.length });
-    setNote(done < sets.length ? { ok: false, text: `${text} ${why}` } : { ok: true, text });
+    await runUsbSaves(
+      addr,
+      "restore",
+      sets.map((s) => ({ label: s.titleId, detail: s.usb, go: async () => ({ transfers: (await importUsbSave(addr, s)).transfers }) })),
+    );
   };
 
   return (
@@ -242,7 +248,7 @@ export function SavesUsbCard({ addr }: { addr: string }) {
                       <Button
                         size="sm"
                         loading={busy === `${d.usb}/${s.account}/${s.folder}`}
-                        disabled={!!busy}
+                        disabled={locked}
                         leftIcon={<HardDriveDownload className="h-3.5 w-3.5" aria-hidden />}
                         onClick={() => void restoreSet(d.usb, s)}
                       >
@@ -273,7 +279,7 @@ export function SavesUsbCard({ addr }: { addr: string }) {
             <Button
               size="sm"
               loading={busy === "export"}
-              disabled={!!busy}
+              disabled={locked}
               leftIcon={<HardDriveUpload className="h-3.5 w-3.5" aria-hidden />}
               onClick={() => void copyToUsb()}
             >
@@ -282,10 +288,10 @@ export function SavesUsbCard({ addr }: { addr: string }) {
             {games.length > 1 && (
               <Button
                 size="sm"
-                loading={busy === "export-all"}
-                disabled={!!busy}
+                loading={running === "backup"}
+                disabled={locked}
                 leftIcon={<HardDriveUpload className="h-3.5 w-3.5" aria-hidden />}
-                onClick={() => void copyAll()}
+                onClick={copyAll}
               >
                 {tr("saves_usb_copy_all")}
               </Button>
@@ -296,8 +302,8 @@ export function SavesUsbCard({ addr }: { addr: string }) {
           <div>
             <Button
               size="sm"
-              loading={busy === "restore-all"}
-              disabled={!!busy}
+              loading={running === "restore"}
+              disabled={locked}
               leftIcon={<HardDriveDownload className="h-3.5 w-3.5" aria-hidden />}
               onClick={() => void restoreAll()}
             >
@@ -311,6 +317,7 @@ export function SavesUsbCard({ addr }: { addr: string }) {
           </Button>
           <span className="text-xs text-[var(--color-muted)]">{tr("saves_account_note")}</span>
         </div>
+        {all && <UsbRun run={all} onDismiss={() => clearUsbSaves(addr)} />}
         {note &&
           (note.ok ? (
             <p role="status" className="error-text text-[var(--color-good)]">

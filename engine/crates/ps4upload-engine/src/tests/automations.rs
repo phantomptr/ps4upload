@@ -245,6 +245,31 @@ async fn work_on_the_ps4_is_waited_for_whoever_does_it() {
     assert_eq!(node.power_calls().last().map(String::as_str), Some("rest"));
 }
 
+/// Between two items of the queue nothing runs for a moment: the PS4 is not free then.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queue_with_something_still_in_line_keeps_a_ps4_on() {
+    let node = quiet_ps4().await;
+    let mut st = state(Some(node.client.clone()));
+    // The queue holds its line, as between two items: one waits and none runs.
+    st.queue = Arc::new(queue::Queue::build(
+        None,
+        Arc::new(|_| Box::pin(async { false })),
+        queue::Timing::default(),
+    ));
+    let a = start(st.clone()).await;
+    let in_use = async || crate::automations::in_use(&st, PS4).await.unwrap();
+    assert_eq!(in_use().await, None);
+    let item = json!({"addr": PS4, "kind": "install", "request": {"src": "/pc/a.pkg"}});
+    let (code, v) = req(a, "POST", "/api/queue", &body(item)).await;
+    assert_eq!(code, 201, "{v}");
+    assert_eq!(in_use().await, Some(("busy", "queue".into())));
+    // One that is paused waits for a person, and does not keep the PS4 on until they come.
+    let id = v["id"].as_str().unwrap();
+    let (code, _) = req(a, "POST", &format!("/api/queue/{id}/pause"), b"").await;
+    assert_eq!(code, 200);
+    assert_eq!(in_use().await, None);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_running_one_can_be_stopped() {
     let node = quiet_ps4().await;

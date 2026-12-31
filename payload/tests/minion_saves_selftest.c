@@ -94,6 +94,7 @@ static void test_rules(void) {
     CHECK(ms_save_file_ok("SAVEDATA00.bin"));
     CHECK(ms_save_file_ok("sdimg_my save"));
     CHECK(!ms_save_file_ok("sdimg_"));
+    CHECK(!ms_save_file_ok("sdimg_SAVEDATA00.ava-part"));
     CHECK(!ms_save_file_ok(".bin"));
     CHECK(!ms_save_file_ok("sdimg_a/b"));
     CHECK(!ms_save_file_ok("sdimg_a."));
@@ -455,6 +456,10 @@ int main(void) {
         /* refused while a game runs: nothing written */
         ms_test_running = 1;
         CHECK(ms_restore(TID, 0, stamp, &r) == MS_RUNNING);
+        CHECK(has(ua, "sdimg_SAVE0", "image-2"));
+        /* opened while the saves of now are copied: nothing written either */
+        ms_test_running = 2;
+        CHECK(ms_restore(TID, 0, stamp, &r) == MS_RUNNING && ms_test_running == 1);
         CHECK(has(ua, "sdimg_SAVE0", "image-2"));
         ms_test_running = 0;
 

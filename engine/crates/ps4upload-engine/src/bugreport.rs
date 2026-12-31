@@ -11,7 +11,16 @@
 //! - `console/startup.log`, `console/startup.log.old`, `console/stderr.log`,
 //!   `console/stderr.log.old`, `console/ava1_events.log`: from the PS4's helper when it answers,
 //!   else from the PS4's FTP server (port 2121) when one runs (`console_logs_via`: helper | ftp)
-//!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept).
+//!   (read with `fs.read`, at most [`CONSOLE_LOG_MAX`] each, the end kept). Also from there when
+//!   they are there: `console/ava1_events.log.old`, `console/startup-fallback.log` (what the helper
+//!   wrote while it could not make its folder) and `console/minion.log` (the Minion app's).
+//! - `logs/events.jsonl`: the end of the event journal (event_journal.rs), what was done over the
+//!   last days, also before the engine was started again.
+//! - `logs/update.log`: the desktop app's own updates, when one went wrong
+//!   (client/src-tauri/src/update_files.rs).
+//! - `logs/ps4-start-kernel.log`: what the PS4's kernel said while the last payloads started there
+//!   (the ELF loader, the helper), with a line for each send. Heard by the engine on the PS4's
+//!   kernel log port, so it is there when no helper runs (`ps4upload_core::start_log`).
 //!
 //! Masked in every file: IPv4 and IPv6 addresses (`<ip-1>`, the same number for the
 //! same address everywhere), MAC addresses (`<mac>`), home folders (`/Users/<name>`,
@@ -34,6 +43,10 @@ pub const ENGINE_LOG_MAX: u64 = 2 << 20;
 /// The newest crash reports (crash_reports.rs) a bug report takes, and the most of each.
 const CRASHES_MAX: usize = 10;
 const CRASH_MAX_BYTES: usize = 64 * 1024;
+/// What the PS4's kernel said while payloads started (`ps4upload_core::start_log`), in the zip.
+pub const START_LOG: &str = "logs/ps4-start-kernel.log";
+/// The most kept of what the app says about its device.
+pub const DEVICE_MAX: usize = 900;
 /// The console logs, as named in the zip.
 pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/startup.log", "console/startup.log"),
@@ -41,7 +54,72 @@ pub const CONSOLE_LOGS: &[(&str, &str)] = &[
     ("/data/ps4upload/stderr.log", "console/stderr.log"),
     ("/data/ps4upload/stderr.log.old", "console/stderr.log.old"),
     ("/data/ps4upload/ava1_events.log", "console/ava1_events.log"),
+    (
+        "/data/ps4upload/ava1_events.log.old",
+        "console/ava1_events.log.old",
+    ),
+    (
+        crate::remove_helper::FALLBACK_LOG,
+        "console/startup-fallback.log",
+    ),
+    ("/data/ps4upload-minion/log.txt", "console/minion.log"),
 ];
+/// The most kept of the event journal and of the app's update log (their ends).
+const EVENTS_MAX: usize = 1 << 20;
+const UPDATE_LOG_MAX: usize = 256 << 10;
+
+/// The desktop app's update log: beside its own data, not in the engine's folder
+/// (update_files.rs `updates_dir`; the name is the app's identifier in tauri.conf.json).
+fn update_log() -> Option<PathBuf> {
+    // A test never reads the user's own.
+    if cfg!(test) {
+        return None;
+    }
+    dirs::data_local_dir().map(|d| d.join("com.phantomptr.ps4upload/updates/update.log"))
+}
+
+/// The last `max` bytes of `text`, from the start of a line.
+fn end_of(text: &str, max: usize) -> &str {
+    let Some(from) = text.len().checked_sub(max).filter(|n| *n > 0) else {
+        return text;
+    };
+    let from = text.as_bytes()[from..]
+        .iter()
+        .position(|b| *b == b'\n')
+        .map_or(text.len(), |i| from + i + 1);
+    &text[from..]
+}
+
+/// The event journal and the update log, as this computer keeps them.
+fn kept_logs(
+    data_dir: Option<&Path>,
+    update_log: Option<&Path>,
+    since_ms: u64,
+) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    if let Some(dir) = data_dir {
+        crate::event_journal::flush_now();
+        let lines = crate::event_journal::read_dir_lines(
+            &dir.join(crate::event_journal::DIR),
+            since_ms,
+            crate::logs::now_ms(),
+            None,
+        );
+        let text: String =
+            crate::event_journal::select(lines, None, crate::event_journal::READ_MAX)
+                .iter()
+                .filter_map(|l| serde_json::to_string(l).ok())
+                .map(|l| l + "\n")
+                .collect();
+        out.push(("logs/events.jsonl", end_of(&text, EVENTS_MAX).to_string()));
+    }
+    if let Some(bytes) = update_log.and_then(|p| std::fs::read(p).ok()) {
+        let text = String::from_utf8_lossy(&bytes);
+        out.push(("logs/update.log", end_of(&text, UPDATE_LOG_MAX).to_string()));
+    }
+    out.retain(|(_, text)| !text.is_empty());
+    out
+}
 
 fn is_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -356,6 +434,10 @@ pub struct Request {
     pub what_happened: Option<String>,
     pub app_log: Option<Vec<Value>>,
     pub app_version: Option<String>,
+    /// One line from the app about the device it runs on: which kind of app, what its browser part
+    /// calls itself, the screen, the controllers it sees. At most [`DEVICE_MAX`] characters are
+    /// kept, on one line.
+    pub device: Option<String>,
     /// Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],
     /// each at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.
     pub screenshots: Option<Vec<Screenshot>>,
@@ -465,6 +547,30 @@ pub(crate) async fn console_tail(
     }
 }
 
+/// Whether `name` is one this module gives a report (`ps4upload-report-YYYYMMDD-HHMMSS.zip`, with
+/// `-2`, `-3`... for one made in the same second). Only such a name is ever read back.
+pub fn is_report_name(name: &str) -> bool {
+    let Some(rest) = name
+        .strip_prefix("ps4upload-report-")
+        .and_then(|r| r.strip_suffix(".zip"))
+    else {
+        return false;
+    };
+    let digits = |s: &str, n: std::ops::RangeInclusive<usize>| {
+        n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+    };
+    let mut parts = rest.split('-');
+    let (Some(day), Some(time), again, None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    digits(day, 8..=8) && digits(time, 6..=6) && again.is_none_or(|n| digits(n, 1..=4))
+}
+
+/// The most of a report that is given out again: more is none of ours.
+pub const REPORT_FILE_MAX: u64 = 96 << 20;
+
 /// The folder a report goes to: `explicit`, else Downloads, else the data folder.
 pub fn report_dir(explicit: Option<&Path>, data_dir: Option<&Path>) -> Option<PathBuf> {
     if let Some(d) = explicit {
@@ -541,6 +647,22 @@ pub async fn build(
             }
         }
     }
+    // What the PS4 said while the last payloads started there: there also when no helper answers.
+    if let Some(text) = req
+        .addr
+        .as_deref()
+        .and_then(ps4upload_core::start_log::text)
+    {
+        console_files.push(START_LOG);
+        files.push((START_LOG.to_string(), red.text(&text).into_bytes()));
+    }
+    let (dir_of_data, since) = (data_dir.map(Path::to_path_buf), req.since_ms.unwrap_or(0));
+    let kept = tokio::task::spawn_blocking(move || {
+        kept_logs(dir_of_data.as_deref(), update_log().as_deref(), since)
+    });
+    for (name, text) in kept.await.unwrap_or_default() {
+        files.push((name.to_string(), red.text(&text).into_bytes()));
+    }
     // What the engine or the app left behind when something in it failed.
     let crashes = data_dir
         .map(|d| crate::crash_reports::newest(d, req.since_ms, CRASHES_MAX, CRASH_MAX_BYTES))
@@ -552,8 +674,23 @@ pub async fn build(
             red.text(&text).into_bytes(),
         ));
     }
+    // What the app says of its device, as one bounded line: it is typed by nobody, but a report
+    // takes no more than it needs.
+    let device: Option<String> = req
+        .device
+        .as_deref()
+        .map(|d| {
+            d.chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .take(DEVICE_MAX)
+                .collect::<String>()
+                .trim()
+                .to_string()
+        })
+        .filter(|d| !d.is_empty());
     let report = json!({
         "app_version": req.app_version,
+        "app_device": device,
         "engine_version": crate::VERSION,
         "os": std::env::consts::OS,
         "arch": std::env::consts::ARCH,
@@ -587,9 +724,10 @@ pub async fn build(
     let report_text = red.text(&serde_json::to_string_pretty(&report).unwrap_or_default());
     let what = red.text(req.what_happened.as_deref().unwrap_or("").trim());
     let md = format!(
-        "# PS4Upload bug report\n\n- Created: {} UTC\n- App: {}\n- Engine: {}\n- Computer: {} ({})\n- Console: {}\n- Firmware: {}\n\n## What happened\n\n{}\n",
+        "# PS4Upload bug report\n\n- Created: {} UTC\n- App: {}\n- App's device: {}\n- Engine: {}\n- Computer: {} ({})\n- Console: {}\n- Firmware: {}\n\n## What happened\n\n{}\n",
         stamp(now),
         req.app_version.as_deref().unwrap_or("unknown"),
+        device.as_deref().unwrap_or("not said"),
         crate::VERSION,
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -692,6 +830,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_logs_this_computer_keeps_are_capped_from_the_start_of_a_line() {
+        assert_eq!(end_of("one\ntwo\nthree\n", 8), "three\n");
+        assert_eq!(end_of("one\n", 8), "one\n");
+        assert_eq!(end_of("\u{e9}\u{e9}\u{e9}", 3), "", "no line begins there");
+        let dir = crate::sources::test_dir("report-logs");
+        let log = dir.join("update.log");
+        std::fs::write(
+            &log,
+            "x".repeat(UPDATE_LOG_MAX) + "\n1798000000 it failed\n",
+        )
+        .unwrap();
+        let kept = kept_logs(None, Some(&log), 0);
+        assert_eq!(
+            kept,
+            [("logs/update.log", "1798000000 it failed\n".to_string())]
+        );
+        assert!(kept_logs(Some(&dir), Some(&dir.join("none")), 0).is_empty());
+    }
+
+    #[test]
     fn addresses_and_names_are_masked() {
         let mut r = Redactor::default();
         let t = r.text(r"at C:\Users\John Smith\AppData\x and C:\Users\amy said so");
@@ -765,6 +923,36 @@ mod tests {
         assert_eq!(out[0].1, png);
         let many: Vec<_> = (0..9).map(|_| shot("p", enc(&png))).collect();
         assert_eq!(screenshot_files(&many).len(), SCREENSHOTS_MAX);
+    }
+
+    #[test]
+    fn only_a_reports_own_name_is_one() {
+        for ok in [
+            "ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-20261230-195812-2.zip",
+            "ps4upload-report-20261230-195812-1234.zip",
+        ] {
+            assert!(is_report_name(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "report.zip",
+            "ps4upload-report-.zip",
+            "ps4upload-report-20261230-195812",
+            "ps4upload-report-20261230-195812.zip.exe",
+            "ps4upload-report-2026123-195812.zip",
+            "ps4upload-report-20261230-19581a.zip",
+            "ps4upload-report-20261230-195812-.zip",
+            "ps4upload-report-20261230-195812-12345.zip",
+            "ps4upload-report-20261230-195812-2-3.zip",
+            "../ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-20261230-195812/../x.zip",
+            "ps4upload-report-20261230-195812\\x.zip",
+            "/tmp/ps4upload-report-20261230-195812.zip",
+            "ps4upload-report-٢٠٢٦١٢٣٠-195812.zip",
+        ] {
+            assert!(!is_report_name(bad), "{bad}");
+        }
     }
 
     #[test]

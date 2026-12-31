@@ -210,6 +210,8 @@ pub struct Client {
     on_session: Mutex<Option<SessionHook>>,
     /// The hosts last dialled through Tailscale (core's route.rs): their calls get longer.
     away: Mutex<std::collections::HashSet<String>>,
+    /// When each host last let this engine in or answered it.
+    answered: Mutex<HashMap<String, std::time::Instant>>,
 }
 
 /// Hears the host of a session that just opened.
@@ -239,6 +241,7 @@ impl Client {
             pending: tokio::sync::Mutex::default(),
             on_session: Mutex::default(),
             away: Mutex::default(),
+            answered: Mutex::default(),
         })
     }
 
@@ -287,6 +290,12 @@ impl Client {
         })
     }
 
+    /// Stamps this engine's key alone into a helper ELF, for a file that is started again and again:
+    /// the helper trusts this engine; this engine keeps the helper's key when it first meets it.
+    pub fn stamp_key(&self, elf: &mut [u8]) -> Result<(), String> {
+        ava1::trust::stamp_program(elf, Some(&self.me.public()), || None)
+    }
+
     fn dial(&self, host: &str) -> String {
         let port = self.ports.get(host).copied().unwrap_or(self.port);
         ps4upload_core::payload::join_host_port(host, port)
@@ -322,6 +331,33 @@ impl Client {
         {
             tmp.disarm();
         }
+    }
+
+    /// Takes the key of `host` out again; whether there was one.
+    fn unpin(&self, host: &str) -> std::io::Result<bool> {
+        let p = self.dir.join("consoles");
+        let _lock = ava1::fslock::lock(&p)?;
+        let text = match std::fs::read_to_string(&p) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        let others: Vec<&str> = text
+            .lines()
+            .filter(|l| l.split_once(' ').map(|(h, _)| h) != Some(host))
+            .collect();
+        if others.len() == text.lines().count() {
+            return Ok(false);
+        }
+        let mut left = others.join("\n");
+        if !left.is_empty() {
+            left.push('\n');
+        }
+        let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(&p));
+        std::fs::write(tmp.path(), left)?;
+        std::fs::rename(tmp.path(), &p)?;
+        tmp.disarm();
+        Ok(true)
     }
 
     async fn handshake(&self, host: &str) -> Result<Session, Ava1Error> {
@@ -458,6 +494,7 @@ impl Client {
         }
         let s = Arc::new(s);
         self.sessions.lock().await.insert(host.clone(), s.clone());
+        self.note_answer(&host);
         let hook = self
             .on_session
             .lock()
@@ -467,6 +504,21 @@ impl Client {
             hook(&host);
         }
         Ok(s)
+    }
+
+    fn note_answer(&self, host: &str) {
+        let mut a = self.answered.lock().unwrap_or_else(|e| e.into_inner());
+        a.insert(host.to_string(), std::time::Instant::now());
+    }
+
+    /// Whether `console` answered this engine within `within`. Asks nothing of the console; false
+    /// once its helper was asked to exit.
+    pub fn answered_within(&self, console: &str, within: Duration) -> bool {
+        self.answered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&host_of(console))
+            .is_some_and(|t| t.elapsed() < within)
     }
 
     /// Whether a session with `console` is open now. Asks nothing of the console.
@@ -513,6 +565,20 @@ impl Client {
         self.session(console).await.map(|_| ())
     }
 
+    /// Forgets the key kept for the helper at `console`, because a person said that the PS4 there is
+    /// theirs: it has a new one after the PS4 was reset or its PS4Upload folder deleted, and so has
+    /// another PS4 at the same address. The next session keeps the key that answers then; whether
+    /// the PS4 lets this engine in is still the PS4's to say. True when a key was kept.
+    pub async fn forget_key(&self, console: &str) -> std::io::Result<bool> {
+        let host = host_of(console);
+        let console = self.console(&host);
+        let _opening = console.opening.lock().await;
+        let had = self.unpin(&host)?;
+        self.pending.lock().await.remove(&host);
+        self.sessions.lock().await.remove(&host);
+        Ok(had)
+    }
+
     /// Drops the session with `console` (the next call opens a new one).
     pub async fn forget(&self, console: &str) {
         self.sessions.lock().await.remove(&host_of(console));
@@ -531,7 +597,11 @@ impl Client {
         loop {
             tries -= 1;
             let s = self.session(console).await?;
-            match self.call_on(&s, console, method, body, timeout).await {
+            let said = self.call_on(&s, console, method, body, timeout).await;
+            if said.is_ok() {
+                self.note_answer(&host_of(console));
+            }
+            match said {
                 Ok(r) if r.status == gen::STATUS_OK => return Ok(r.body),
                 Ok(r) => {
                     return Err(Ava1Error::Refused {
@@ -658,6 +728,10 @@ impl Client {
             .call(console, gen::METHOD_NODE_SHUTDOWN, &[], SHUTDOWN_TIMEOUT)
             .await;
         self.forget(console).await;
+        self.answered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&host_of(console));
         r.map(|_| ())
     }
 
@@ -1333,6 +1407,28 @@ mod tests {
         let code = shown_code().await.expect("a new code after a wrong one");
         stranger.pair(&con, code).await.unwrap();
         assert!(stranger.node_status(&con).await.is_ok());
+    }
+
+    /// A PS4 that was reset has a helper with a new key: refused until a person says it is theirs.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_ps4_with_a_new_key_is_let_back_in_when_asked() {
+        let node = crate::test_node::TestNode::start().await;
+        let (c, con) = (&node.client, node.console());
+        c.node_status(&con).await.unwrap();
+        let now = c.pinned_key(&con).unwrap();
+        // The key met there before the reset, and another PS4's, which stays.
+        c.pin(&host_of(&con), [7; 32]);
+        c.pin("192.0.2.9", [9; 32]);
+        c.forget(&con).await;
+        for _ in 0..2 {
+            let e = c.node_status(&con).await.unwrap_err();
+            assert_eq!(classify(&e).reason, WRONG_CONSOLE);
+        }
+        assert!(c.forget_key(&con).await.unwrap());
+        c.node_status(&con).await.unwrap();
+        assert_eq!(c.pinned_key(&con), Some(now));
+        assert_eq!(c.pinned_key("192.0.2.9"), Some([9; 32]));
+        assert!(!c.forget_key("192.0.2.200").await.unwrap());
     }
 
     #[tokio::test]

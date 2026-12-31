@@ -51,6 +51,15 @@ typedef struct {
     uint64_t last_ms;
 } session_t;
 
+/* The whole files given to the installer last. */
+#define WHOLE_MAX 16
+#define WHOLE_UNKNOWN_MS (60u * 60u * 1000u) /* a task the PS4 does not know any more is over by then */
+typedef struct {
+    char path[PKG_PARTS_PATH_MAX];
+    int task; /* -1: free */
+    uint64_t at_ms;
+} whole_t;
+
 typedef struct {
     int used; /* the server's thread only */
     pthread_t thr;
@@ -63,6 +72,7 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER; /* the thread went */
 static session_t g_s[PKG_SERVE_MAX];
 static conn_t g_c[CONNS];
+static whole_t *g_w; /* WHOLE_MAX of them, from the first one on */
 static int g_up;      /* the thread is there */
 static int g_closing; /* it saw no session left and is ending */
 static int g_port;
@@ -448,7 +458,7 @@ static void ask_tasks(void) {
 }
 
 static void *serve_main(void *arg) {
-    int lfd = (int)(intptr_t)arg, i, over = 0;
+    int lfd = (int)(intptr_t)arg, i, over = 0, deaf = 0;
     uint64_t asked = mono_ms(), m0 = asked, quiet_until = 0;
     int64_t r0 = real_ms();
     while (!over) {
@@ -473,14 +483,19 @@ static void *serve_main(void *arg) {
         m = mono_ms();
         r = real_ms();
         if ((r - r0) - (int64_t)(m - m0) > RESUMED_MS && lfd >= 0) {
-            LOG("back from rest mode: port %d is bound again", g_port);
+            LOG("back from rest mode: binding port %d again", g_port);
             close(lfd);
             lfd = -1;
             quiet_until = m + AFTER_REST_MS;
         }
         m0 = m;
         r0 = r;
-        if (lfd < 0) lfd = listen_on(g_port);
+        if (lfd < 0) {
+            lfd = listen_on(g_port);
+            if (lfd < 0 && !deaf) LOG("port %d could not be bound (errno %d): trying on", g_port, errno);
+            if (lfd >= 0 && deaf) LOG("port %d is bound", g_port);
+            deaf = lfd < 0;
+        }
         if (m - asked >= ASK_MS && m >= quiet_until) {
             asked = m;
             ask_tasks();
@@ -590,9 +605,58 @@ void pkg_serve_task(uint32_t session, int task) {
     pthread_mutex_unlock(&g_mu);
 }
 
+void pkg_serve_whole(const char *path, int task) {
+    whole_t *w = NULL;
+    int i;
+    if (task < 0 || strlen(path) >= sizeof w->path) return;
+    pthread_mutex_lock(&g_mu);
+    if (!g_w && (g_w = malloc(WHOLE_MAX * sizeof *g_w)) != NULL)
+        for (i = 0; i < WHOLE_MAX; i++) g_w[i].task = -1;
+    /* its number's older place (the PS4 hands them out again), a free one, or the oldest */
+    for (i = 0; g_w && i < WHOLE_MAX; i++)
+        if (g_w[i].task == task) g_w[i].task = -1;
+    for (i = 0; g_w && i < WHOLE_MAX; i++)
+        if (!w || (w->task >= 0 && (g_w[i].task < 0 || g_w[i].at_ms < w->at_ms))) w = &g_w[i];
+    if (w) {
+        snprintf(w->path, sizeof w->path, "%s", path);
+        w->task = task;
+        w->at_ms = mono_ms();
+    }
+    pthread_mutex_unlock(&g_mu);
+}
+
+/* "/user/data/x" and "/data/x" are the same file. */
+static const char *plain(const char *p) { return strncmp(p, "/user/data/", 11) == 0 ? p + 5 : p; }
+
+int pkg_serve_reads(const char *path) {
+    char part[PKG_PARTS_PATH_MAX];
+    int (*state)(int);
+    int i, st, task = -1, hit = 0;
+    unsigned k;
+    uint64_t at = 0;
+    path = plain(path);
+    pthread_mutex_lock(&g_mu);
+    for (i = 0; i < PKG_SERVE_MAX && !hit; i++)
+        for (k = 0; g_s[i].id && k < pkg_parts_count(g_s[i].set) && !hit; k++)
+            hit = pkg_parts_path(g_s[i].set, k, part, sizeof part) == 0 && !strcmp(plain(part), path);
+    for (i = 0; g_w && i < WHOLE_MAX && !hit; i++)
+        if (g_w[i].task >= 0 && !strcmp(plain(g_w[i].path), path) && g_w[i].at_ms >= at) {
+            task = g_w[i].task;
+            at = g_w[i].at_ms;
+        }
+    state = g_state;
+    pthread_mutex_unlock(&g_mu);
+    if (hit || task < 0) return hit;
+    st = state ? state(task) : -1;
+    if (st == 0) pkg_serve_task_over(task);
+    return st > 0 || (st < 0 && mono_ms() - at < WHOLE_UNKNOWN_MS);
+}
+
 void pkg_serve_task_over(int task) {
     int i;
     pthread_mutex_lock(&g_mu);
+    for (i = 0; g_w && task >= 0 && i < WHOLE_MAX; i++)
+        if (g_w[i].task == task) g_w[i].task = -1;
     for (i = 0; task >= 0 && i < PKG_SERVE_MAX; i++)
         if (g_s[i].id && g_s[i].task == task) end_locked(&g_s[i], "the install is over");
     pthread_mutex_unlock(&g_mu);

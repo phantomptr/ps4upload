@@ -58,20 +58,11 @@ pub async fn report(State(st): State<AppState>, Query(q): Query<AddrQuery>) -> R
     let listed: BTreeSet<String> = games.into_iter().map(|g| g.title_id).collect();
     let mut folders = Vec::new();
     for (root, location) in APP_ROOTS {
-        let mut offset = 0u32;
-        loop {
-            let Ok(r) = c.fs_list(&addr, root, offset, 500).await else {
-                break; // no extended storage there
-            };
-            offset += r.entries.len() as u32;
-            for e in r.entries {
-                if e.kind == ps4upload_ava1::gen::ENTRY_DIR {
-                    folders.push((e.name, *location));
-                }
-            }
-            if r.more == 0 {
-                break;
-            }
+        // None for a drive that is not there. A list that did not come back is an error: it must
+        // not read as "nothing is missing".
+        match crate::health::folder_names(&c, &addr, root).await {
+            Ok(names) => folders.extend(names.into_iter().map(|n| (n, *location))),
+            Err(r) => return *r,
         }
     }
     let gone = missing(&folders, &listed);

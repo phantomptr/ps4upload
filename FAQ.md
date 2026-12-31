@@ -43,9 +43,17 @@ You can check a download against `SHA256SUMS` on the same page.
 
 1. Jailbreak the PS4 and get the **ELF loader running on port 9021**: see
    [GoldHEN or nexHEN](#how-do-i-get-it-working-with-goldhen-or-nexhen).
-2. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
+2. Connect the computer or phone and the PS4 to the **same router**. A guest Wi-Fi or a VPN often
+   keeps them apart.
+3. Open PS4Upload. On the **Connection** screen, press **Add a PS4 > Find PS4s**, or type the PS4's IP address
    (on the PS4: Settings > Network > View Connection Status).
-3. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+4. Press **Send helper** once. After a few seconds the app shows **Helper running**.
+5. Your first game: open **Upload & Install**, choose its package and install it.
+6. Turn on save backups: open **Save Data** and tick **Back up this PS4's saves by themselves**. The
+   copies are kept on the computer PS4Upload runs on.
+
+Nothing found, or the PS4 doesn't answer? Is it on, and not in rest mode? Compare the address with
+the one the PS4 shows: it can change after a restart.
 
 Send the helper only once per PS4 start. If it does not answer, wait about two minutes before
 trying again. Sending it again and again while it is starting can make the PS4 stop answering.
@@ -79,15 +87,27 @@ on **ELF Loader**.
 
 ### With GoldHEN
 
-1. Run your jailbreak and load GoldHEN.
+1. Run your jailbreak and load GoldHEN. Use **2.4b18.10 or newer**: a user's 2.4b18.7 took the
+   ELF loader and never started it, and with 2.4b18.10 it worked.
 2. In GoldHEN's settings, under **Server Settings**, turn on the **BinLoader** server (newer
    versions call it the payload loader). It listens on port 9090 and is only used to start the ELF
    loader.
 3. In PS4Upload, press **Send helper**. If nothing answers on port 9021, the app offers **Start the
    ELF loader with GoldHEN**: it downloads the ELF loader, sends it to port 9090, waits a few
-   seconds, then sends the helper to port 9021.
+   seconds, then sends the helper to port 9021. If port 9021 is still closed then, the app sends
+   the same ELF loader once more as a `.bin` file, which GoldHEN's loader was first made for, and
+   remembers which way worked for this PS4.
 
-You do this again after each PS4 restart, unless GoldHEN starts the ELF loader for you:
+You do this again after each PS4 restart, unless GoldHEN starts the helper for you:
+
+1. Once the helper runs, open **Connection**, the PS4's card, **After a restart**, and press **Put the
+   helper in /data/payloads**. That puts `ps4upload-helper.bin` there: one file that starts the ELF loader
+   and the helper.
+2. On the PS4, open GoldHEN > **LaunchPad**, highlight `ps4upload-helper.bin`, press **Square** and choose
+   **Add to AutoRun queue**. This needs a recent GoldHEN (2.4b18.10 or newer).
+
+From then on the helper starts together with GoldHEN, and the app keeps that file up to date. Not tested
+on a PS4 yet. If it doesn't work for you, let GoldHEN start only the ELF loader:
 
 1. Download `elfldr.elf` from the [ELF loader's releases](https://github.com/ps4-payload-dev/elfldr/releases)
    (the version for your firmware, from the table above). For the one that comes with PS4Upload, once
@@ -97,9 +117,32 @@ You do this again after each PS4 restart, unless GoldHEN starts the ELF loader f
 3. On the PS4, open GoldHEN > **LaunchPad**, highlight `elfldr.elf`, press **Square** and choose
    **Add to AutoRun queue**. This needs a recent GoldHEN (2.4b18.10 or newer).
 
+### Without the app: the helper as one file
+
+`ps4upload-helper.bin` starts the ELF loader on port 9021 and then the helper, all by itself. You don't need
+another file. It works on the same firmware as the ELF loader that comes with PS4Upload (4.00 to 14.04).
+Not tested on a PS4 yet.
+
+**Where to get it:** in the app under **Payloads > Send**, "The helper as a file", or from
+[the latest release](https://github.com/phantomptr/ps4upload/releases/latest/download/ps4upload-helper.bin).
+The app's own file lets that app in right away. The one from the release lets in the devices of your home
+network, unless you turned on asking for new ones.
+
+**How to start it:**
+
+- **A payload sender** on a computer or phone: send it to GoldHEN's port 9090.
+- **A jailbreak page (host)**: offer it like any other `.bin` payload. The link above always gives the
+  latest version.
+- **A USB stick**: put it in a folder named `payloads`, plug the stick into the PS4 and start it in
+  GoldHEN > **LaunchPad**.
+- **At every boot**: see the AutoRun steps above.
+
+An ELF loader already runs on port 9021? Then send `ps4upload-<version>.elf` there instead: it is only the
+helper.
+
 ### Good to know
 
-- **Don't send the helper itself to port 9090.** Every payload there shares one process, so one that
+- **Don't send the `.elf` helper to port 9090.** Every payload there shares one process, so one that
   crashes takes the others with it. Use port 9021.
 - **Don't test ports 9021 and 9090 with a port scanner.** The loader takes any connection for a
   payload and may stop listening until the PS4 restarts.
@@ -118,9 +161,26 @@ You do this again after each PS4 restart, unless GoldHEN starts the ELF loader f
 listening. Turn it off and on again in GoldHEN's Server Settings, or restart the PS4 and run the
 jailbreak again.
 
-**The ELF loader was sent, but port 9021 stays closed**: that version of the ELF loader does not
-know your firmware. [The table above](#how-do-i-get-it-working-with-goldhen-or-nexhen) says which
-one to use, or whether you need nexHEN.
+**The ELF loader was sent, but port 9021 stays closed**: the app has sent it as an `.elf` and as a
+`.bin` file by then. Two things are known to cause this:
+
+- **GoldHEN is older than 2.4b18.10.** A user's 2.4b18.7 took the ELF loader and never started it;
+  after updating to 2.4b18.10 it worked. Update GoldHEN, or use nexHEN.
+- **That version of the ELF loader does not know your firmware.**
+  [The table above](#how-do-i-get-it-working-with-goldhen-or-nexhen) says which one to use, or
+  whether you need nexHEN.
+
+Otherwise wait a moment and send the helper again. Still closed? Restart the PS4, load GoldHEN
+again, and send the helper once more.
+
+**Port 9090 took the ELF loader and then stopped answering**: GoldHEN's loader stopped after the
+file it was sent. Restart the PS4, load GoldHEN again, and send the helper again: the app then
+sends the ELF loader in its other form first.
+
+**Still stuck? Send us a report.** In GoldHEN's Server Settings, turn on **Klog Server**. Press
+**Send helper** once more, then open **Bug Report** in the app and create a report right away. It
+holds what the PS4 itself said while the ELF loader and the helper started, which is the only way
+for us to see why they stop on a PS4 we don't have. Please also tell us your GoldHEN version.
 
 **The helper was sent but never answers**: on a firmware its toolkit does not know, it stops at
 once (the PS4 may say "Unsupported firmware"). It knows firmware up to 14.04.
@@ -427,6 +487,14 @@ https://sourceforge.net/projects/phantomptr/files/PS4Upload/ (the same files as 
 On an iPhone the app can still tell you about a new version this way, but its download link goes to
 GitHub.
 
+## Can I arrange the sidebar?
+
+Yes. Hover a screen in the sidebar and press the pin to keep it in **Pinned**, near the top, or the
+crossed-out eye to hide it, **Play** and **Rooms** too. **More** has the same buttons for every
+screen, and brings a hidden one back. To change the order of the pins, press **Edit** beside
+**Pinned** (in the sidebar or in More) and use the arrows. **Settings › Sidebar** has it all in one
+list, with a button that puts everything back.
+
 ## Can I start a game from the app?
 
 Launching and closing games is turned off. It can crash the PS4; turn it on in **Settings ›
@@ -594,7 +662,88 @@ tested on a PS4 yet.
 Yes: each release has a Docker image with the app in your browser
 (`ghcr.io/phantomptr/ps4upload-engine-webui`) and one with the engine alone. Use host networking
 (Linux only), list the computers that may use it in `PS4UPLOAD_ALLOW_IP`, and keep `/data` on a
-volume. The README's "Docker / web UI" part has the commands. Not tested with a PS4 yet.
+volume. The README's "Docker / web UI" part has the commands, and the next answer has every step for
+a NAS. Not tested with a PS4 yet.
+
+## How do I run PS4Upload on a NAS (Synology, QNAP, Unraid, fnOS, ZSpace, UGREEN)?
+
+With Docker and a compose file. Any NAS that runs Docker containers for its own 64-bit Intel, AMD
+or ARM processor should do. Not tested on a NAS with a PS4 yet.
+
+**1. The compose file.** Make a folder on the NAS, and in it a file named `compose.yaml`:
+
+```yaml
+services:
+  ps4upload:
+    image: ghcr.io/phantomptr/ps4upload-engine-webui:latest
+    container_name: ps4upload
+    restart: unless-stopped
+    network_mode: host
+    # user: "1000:1000"                    # optional, see step 2
+    environment:
+      PS4UPLOAD_ALLOW_IP: "192.168.1.0/24" # your home network
+      PS4UPLOAD_BROWSE_ROOTS: "/pkgs"
+    volumes:
+      - ps4upload-data:/data
+      - ./ps4:/pkgs:ro                     # your packages
+
+volumes:
+  ps4upload-data:
+```
+
+Change `192.168.1.0/24` to your own network: if the NAS is `192.168.31.5`, write
+`192.168.31.0/24`. Then create a project from this file in your NAS's Docker app (on QNAP:
+**Container Station > Applications > Create**), or run `docker compose up -d` in the folder over
+SSH.
+
+**2. Folder permissions.** PS4Upload must be able to read the folder with your packages and to
+write to `/data`, where it keeps the key it pairs with.
+
+- Without a `user:` line it runs as user 65532. The `ps4upload-data` volume above fits that, and
+  your package folder must be readable for everyone.
+- Or set `user:` to the owner of your package folder: `ls -ln` in that folder shows both numbers.
+  Decide before the first start. If you change it later, `/data` can still belong to the old user:
+  the page then says that PS4Upload can't write to its data folder, and pairing fails. Run the
+  command the page shows, or this one with your own two numbers, and restart the container:
+
+```
+docker run --rm --user 0 --volumes-from ps4upload alpine chown -R 1000:1000 /data
+```
+
+**3. Open the page.** In a browser on the same network: `http://<the NAS's address>:19310/`. Add
+your PS4 under **Connection** and press **Send helper**.
+
+**4. Update.** In the folder with the compose file, run
+`docker compose pull && docker compose up -d`, or let your NAS's Docker app pull the newest image
+and create the container again. The volume keeps your settings. Then press **Send helper** again,
+so the PS4 gets the new helper too.
+
+**There is no password.** Whoever can open the page can install, delete and read files on your PS4.
+Keep it on your home network: no port forwarding on the router, and no public address through the
+NAS maker's remote access.
+
+## Can I build PS4Upload myself?
+
+Yes, on Windows, macOS and Linux. All of the source is public. The README has the commands for each
+system: [Build it yourself](https://github.com/phantomptr/ps4upload#build-it-yourself). In short:
+install the tools, get the source, then `make install-sdk`, `make setup` and `make dist`. The first
+build downloads a lot and takes a while; later ones are much faster.
+
+**When it stops with an error:**
+
+- **"PS4 Payload SDK not found"**: run `make install-sdk`.
+- **`cargo`, `rustc`, `node` or `npm` isn't found**: open a new terminal window after installing
+  them.
+- **`make` isn't found (Windows)**: run `winget install ezwinports.make`, open a new Git Bash window
+  and try again.
+- **A folder under `third_party` is empty**: run `git submodule update --init --recursive`.
+- **A library is missing (Linux)**: install the packages the README lists; other distributions have
+  their own names for them.
+- Something else: open an issue with your system and the last 30 lines of the output.
+
+The app you built comes from the same source, but its files aren't byte for byte the same as ours.
+To see that a download of ours was really built from this source, use the
+[GitHub CLI](https://cli.github.com): `gh attestation verify <file> -R phantomptr/ps4upload`.
 
 ## Behind my reverse proxy the engine answers 403 "host not allowed"
 

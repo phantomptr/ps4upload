@@ -75,9 +75,6 @@ int sceLncUtilKillApp(uint32_t app_id);
 int sceLncUtilGetAppId(const char *title_id);
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 
-/* A game's app id: 0x6000xxxx. */
-static int is_app_id(int id) { return id > 0 && ((uint32_t)id & ~0xFFFFFFu) == 0x60000000u; }
-
 /* Under g_sony. Once: the launcher library, and what identity this process carries (logged). */
 static void lnc_ready(void) {
     static int done;
@@ -128,12 +125,37 @@ int apps_sony_busy(void) {
     return 0;
 }
 
-uint32_t apps_big_app(void) {
+/* The PS4's answer to "which app is in front", under g_sony. */
+static int front_code(void) {
     int app;
     pthread_mutex_lock(&g_sony);
     app = sceSystemServiceGetAppIdOfBigApp();
     pthread_mutex_unlock(&g_sony);
-    return is_app_id(app) ? (uint32_t)app : 0;
+    return app;
+}
+
+/* What it means (apps_front_state). An answer that had to be settled from the process table is
+ * logged once per code: what a PS4 says then was never seen. */
+static int front_state(int code) {
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    static int seen[8], n;
+    int st = apps_front_state(code, proc_game_runs), i;
+    if (apps_is_app_id(code) || code == 0 || code == -1) return st;
+    pthread_mutex_lock(&mu);
+    for (i = 0; i < n && seen[i] != code; i++) {}
+    if (i == n && n < (int)(sizeof seen / sizeof seen[0])) seen[n++] = code;
+    else i = -1;
+    pthread_mutex_unlock(&mu);
+    if (i >= 0)
+        start_tracef("SONY the app in front: the PS4 answered 0x%x, by its processes %s", (unsigned)code,
+                     st == 0 ? "no game runs" : "a game may run");
+    return st;
+}
+
+int apps_front_app(uint32_t *app) {
+    int code = front_code(), st = front_state(code);
+    *app = st == 1 ? (uint32_t)code : 0;
+    return st;
 }
 
 int apps_foreground_user(int32_t *user) {
@@ -154,7 +176,7 @@ int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
     pthread_mutex_lock(&g_sony);
     lnc_ready();
     big = sceSystemServiceGetAppIdOfBigApp();
-    if (is_app_id(big)) { /* one game at a time: close the running one first */
+    if (apps_is_app_id(big)) { /* one game at a time: close the running one first */
         pthread_mutex_unlock(&g_sony);
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"game_running\",\"app_id\":%d}", big);
     }
@@ -168,31 +190,30 @@ int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
     start_tracef("SONY lnc launch %s end rc=0x%x", tid, (unsigned)rc);
     pthread_mutex_unlock(&g_sony);
     fprintf(stderr, "[games] launch %s: rc=0x%x (user %d)\n", tid, (unsigned)rc, user);
-    if (is_app_id(rc)) return reply(out, cap, out_len, "{\"ok\":true,\"app_id\":%d}", rc);
+    if (apps_is_app_id(rc)) return reply(out, cap, out_len, "{\"ok\":true,\"app_id\":%d}", rc);
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\",\"no_user\":%s}",
                  (unsigned)rc, user > 0 ? "false" : "true");
 }
 
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char op[16];
-    int app, rc;
+    int app, rc, st;
     if (apps_json_str(body, len, "op", op, sizeof op) != 0)
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    pthread_mutex_lock(&g_sony);
-    app = sceSystemServiceGetAppIdOfBigApp();
-    pthread_mutex_unlock(&g_sony);
+    app = front_code();
+    st = front_state(app);
     if (strcmp(op, "stop") == 0) start_tracef("SONY big app id 0x%x", (unsigned)app);
     if (strcmp(op, "running") == 0) {
         /* PS4Upload Minion's own window is an app the PS4 puts in front, but no game: saves can
          * be put back and games started while it shows (#157). */
         char tid[16] = "";
-        if (is_app_id(app) && proc_app_title((uint32_t)app, tid, sizeof tid) == 1 && strcmp(tid, MINION_APP_TITLE_ID) == 0)
+        if (apps_is_app_id(app) && proc_app_title((uint32_t)app, tid, sizeof tid) == 1 && strcmp(tid, MINION_APP_TITLE_ID) == 0)
             return reply(out, cap, out_len, "{\"ok\":true,\"running\":false,\"app_id\":0,\"front\":\"%s\"}", tid);
-        return reply(out, cap, out_len, "{\"ok\":true,\"running\":%s,\"app_id\":%d}", is_app_id(app) ? "true" : "false",
-                     is_app_id(app) ? app : 0);
+        return reply(out, cap, out_len, "{\"ok\":true,\"running\":%s,\"app_id\":%d}",
+                     st == 1 ? "true" : st == 0 ? "false" : "null", st == 1 ? app : 0);
     }
     if (strcmp(op, "stop") != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
-    if (!is_app_id(app)) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":false}");
+    if (st != 1) return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":%s}", st == 0 ? "false" : "null");
     pthread_mutex_lock(&g_sony);
     lnc_ready();
     start_tracef("SONY lnc kill app 0x%x begin", (unsigned)app);
@@ -203,15 +224,14 @@ int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_
     if (rc != 0) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"refused\",\"code\":\"0x%08x\"}", (unsigned)rc);
     /* The close finishes in the background: wait up to 5 s for the game to be gone. */
     {
-        int i2, gone = 0;
-        for (i2 = 0; i2 < 50 && !gone; i2++) {
+        int i2;
+        for (i2 = 0; i2 < 50 && st != 0; i2++) {
             usleep(100 * 1000);
-            pthread_mutex_lock(&g_sony);
-            gone = !is_app_id(sceSystemServiceGetAppIdOfBigApp());
-            pthread_mutex_unlock(&g_sony);
+            st = front_state(front_code());
         }
-        start_tracef("SONY lnc kill app 0x%x: %s", (unsigned)app, gone ? "gone" : "still there after 5 s");
-        return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":%s}", gone ? "true" : "false");
+        start_tracef("SONY lnc kill app 0x%x: %s", (unsigned)app,
+                     st == 0 ? "gone" : st == 1 ? "still there after 5 s" : "the PS4 did not say whether it is gone");
+        return reply(out, cap, out_len, "{\"ok\":true,\"stopped\":%s}", st == 0 ? "true" : st == 1 ? "false" : "null");
     }
 }
 

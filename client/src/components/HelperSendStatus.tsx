@@ -17,6 +17,7 @@ const STEP_KEY: Record<HelperSendStep, string> = {
   check: "checking",
   loader_download: "loader_closed_downloading",
   loader_send: "loader_closed_sending",
+  loader_send_raw: "loader_closed_sending_raw",
   loader_wait: "loader_closed_waiting",
   helper: "loader_closed_helper",
   start: "helper_sent",

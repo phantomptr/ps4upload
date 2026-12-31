@@ -101,3 +101,10 @@ int apps_addon_label_ok(const char *l) {
     return 1;
 }
 
+int apps_is_app_id(int id) { return id > 0 && ((uint32_t)id & ~0xFFFFFFu) == 0x60000000u; }
+
+int apps_front_state(int code, int (*game_runs)(void)) {
+    if (apps_is_app_id(code)) return 1;
+    if (code == 0 || code == -1) return 0;
+    return game_runs() == 0 ? 0 : -1;
+}

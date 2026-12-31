@@ -106,9 +106,18 @@ describe("loader help", () => {
     const wait = vi.fn(async () => undefined);
     const steps: LoaderStep[] = [];
     await startElfLoader("192.0.2.10", NEWEST, { sources: async () => [source("v0.7")], download: vi.fn(), own, send, wait }, (s) => steps.push(s));
-    expect(send).toHaveBeenCalledWith("192.0.2.10", "/kept/v0.7/elfldr.elf", 9090);
+    expect(send).toHaveBeenCalledWith("192.0.2.10", "/kept/v0.7/elfldr.elf", 9090, false);
     expect(wait).toHaveBeenCalledWith(LOADER_START_WAIT_MS);
     expect(steps).toEqual(["send", "wait"]);
+  });
+
+  it("sends the same file as raw code when asked, and says that step", async () => {
+    const send = vi.fn(async () => ({}));
+    const wait = vi.fn(async () => undefined);
+    const steps: LoaderStep[] = [];
+    await startElfLoader("192.0.2.10", OWN, { sources: vi.fn(), download: vi.fn(), own, send, wait }, (s) => steps.push(s), "raw");
+    expect(send).toHaveBeenCalledWith("192.0.2.10", "/data/elf-loader/elfldr.elf", 9090, true);
+    expect(steps).toEqual(["send_raw", "wait"]);
   });
 
   it("does not wait when the send to 9090 fails", async () => {

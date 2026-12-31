@@ -56,8 +56,8 @@ SMB2_DIR := third_party/libsmb2
 SMB2_OBJS := $(patsubst $(SMB2_DIR)/lib/%.c,$(B)/smb2/%.o,$(wildcard $(SMB2_DIR)/lib/*.c))
 SMB2_CFLAGS = $(THIRD_CFLAGS) $(HEAP_RENAMES) -Os -DHAVE_CONFIG_H -I$(SMB2_DIR) -I$(SMB2_DIR)/include -I$(SMB2_DIR)/include/smb2
 
-SRCS := src/main.c src/start_trace.c src/data_root.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
-        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/pkg_parts.c src/pkg_serve.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/mounts.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
+SRCS := src/main.c src/start_trace.c src/log_files.c src/data_root.c src/notify.c src/notify_ring.c src/notify_rpc.c src/life_port.c src/takeover.c \
+        src/elevate.c src/proc_self.c src/heap.c src/plog.c src/apps.c src/apps_json.c src/install.c src/pkg_header.c src/pkg_parts.c src/pkg_serve.c src/rp_account.c src/proc_rules.c src/proc_list.c src/usb_eject.c src/mounts.c src/reg_scan.c src/sys_log.c src/klog_relay.c src/wake.c src/power_tick.c src/cpu_usage.c src/drive_ids.c src/fan.c src/inflate.c src/zip_index.c src/text_name.c src/zip_extract.c src/accounts.c src/np_signin.c src/users_manage.c src/path_policy.c src/mgmt_fs.c src/net_probe.c src/fs_commit.c src/fs_delete.c src/backup.c src/mesh.c src/play_mesh.c src/app_api.c src/app_api_server.c src/tailnet_node.c src/vpad_ps4.c src/cred_lock.c src/cheats_mem.c src/rp_probe.c src/rp_pair.c src/shell.c src/console_hw.c src/ava1_glue.c \
         $(MINION_SRCS)
 
 
@@ -85,7 +85,7 @@ OBJS := $(patsubst src/%.c,$(B)/%.o,$(SRCS)) $(MINION_GEN_OBJS)
 
 HEADERS := $(wildcard src/*.h) $(wildcard gen/*.h) $(wildcard $(AVA1)/*.h) $(wildcard $(AVA1)/gen/*.h)
 
-.PHONY: all clean host-test hello padprobe padtest minion-harness
+.PHONY: all clean host-test hello padprobe padtest minion-harness frame-check
 
 all: $(ELF)
 
@@ -169,6 +169,17 @@ $(B)/rppair.elf: rppair/main.c src/start_trace.c $(HEADERS) Makefile ../VERSION
 $(B)/rp_pair_elf.o: src/rp_pair_elf.S $(B)/rppair.elf
 	$(CC) -DRPPAIR_ELF='"$(B)/rppair.elf"' -c -o $@ $<
 
+# Reports the helper's functions whose own stack frame is over FRAME_MAX bytes (its threads have 256 KiB
+# or 512 KiB of stack, and a frame counts once for every caller above it). A report, never a failure.
+FRAME_MAX ?= 8192
+frame-check:
+	@mkdir -p $(B)/frame-check
+	@for f in $(SRCS); do \
+		$(CC) $(CFLAGS) $(HEAP_RENAMES) -I$(SMB2_DIR)/include -Wno-error -Wframe-larger-than=$(FRAME_MAX) \
+			-c -o $(B)/frame-check/$$(basename $$f .c).o $$f 2>&1 | grep 'stack frame size' || true; \
+	done | sort | tee $(B)/frame-check/report.txt
+	@echo "frame-check: $$(wc -l < $(B)/frame-check/report.txt) function(s) over $(FRAME_MAX) bytes"
+
 # hello.elf: the smallest payload built the same way, to tell loader problems from helper ones.
 HELLO := hello.elf
 hello: $(HELLO)
@@ -194,6 +205,8 @@ host-test:
 	./$(B)/host/path_policy_test
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/plog_selftest tests/plog_selftest.c src/plog.c
 	./$(B)/host/plog_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DPS4UPLOAD_STARTUP_LOG='"$(B)/host/log_files_startup.log"' -DSTART_TRACE_MAX=4096 -o $(B)/host/log_files_selftest tests/log_files_selftest.c src/log_files.c src/start_trace.c -lpthread
+	./$(B)/host/log_files_selftest $(B)/host
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/rpc_fail_log_selftest tests/rpc_fail_log_selftest.c -lpthread
 	./$(B)/host/rpc_fail_log_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/apps_selftest tests/apps_selftest.c src/apps_json.c
@@ -204,9 +217,17 @@ host-test:
 	./$(B)/host/pkg_parts_selftest ../tests/pkg-parts-cases.txt
 	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_read_selftest tests/elfldr_read_selftest.c ../third_party/elfldr/elfread.c -lpthread
 	./$(B)/host/elfldr_read_selftest ../third_party/elfldr/elfldr-ps4.elf
+ifeq ($(shell uname -sm),Linux x86_64)
+	$(HOST_CC) -O1 -fPIC -shared -nostdlib -fno-stack-protector -Wl,-e,entry -Wl,-z,nopack-relative-relocs -o $(B)/host/elfldr_binstart_prog.elf tests/elfldr_binstart_prog.c
+endif
+	$(HOST_CC) -Wall -Wextra -Werror -o $(B)/host/elfldr_binstart_selftest tests/elfldr_binstart_selftest.c
+	./$(B)/host/elfldr_binstart_selftest ../third_party/elfldr/binstart-ps4.bin $(B)/host/elfldr_binstart_prog.elf
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/carried_selftest tests/carried_selftest.c src/inflate.c
+	python3 ../third_party/elfldr/carrier.py fill ../third_party/elfldr/elfldr-ps4.elf $(B)/host/helper.bin
+	./$(B)/host/carried_selftest $(B)/host/helper.bin ../third_party/elfldr/elfldr-ps4.elf
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/proc_rules_selftest tests/proc_rules_selftest.c src/proc_rules.c
 	./$(B)/host/proc_rules_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/notify_ring_selftest tests/notify_ring_selftest.c src/notify_ring.c src/notify.c -lpthread
 	./$(B)/host/notify_ring_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DUSB_EJECT_HOST_TEST -o $(B)/host/usb_eject_selftest tests/usb_eject_selftest.c src/usb_eject.c
 	./$(B)/host/usb_eject_selftest
@@ -220,7 +241,7 @@ host-test:
 	./$(B)/host/wake_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/data_root_selftest tests/data_root_selftest.c src/data_root.c
 	./$(B)/host/data_root_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -I$(AVA1) -DPS4UPLOAD_TAKEOVER_DIR='"$(B)/host"' -DTAKEOVER_WAIT_MS=3000 -o $(B)/host/takeover_selftest tests/takeover_selftest.c src/takeover.c -lpthread
 	./$(B)/host/takeover_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/power_tick_selftest tests/power_tick_selftest.c src/power_tick.c
 	./$(B)/host/power_tick_selftest
@@ -238,8 +259,10 @@ host-test:
 	./$(B)/host/backup_selftest
 	$(HOST_CC) -O2 -Wall -Wextra -Werror -Isrc -o $(B)/host/inflate_selftest tests/inflate_selftest.c src/inflate.c -lz
 	./$(B)/host/inflate_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c
+	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/zip_index_selftest tests/zip_index_selftest.c src/zip_index.c src/text_name.c -lpthread
 	./$(B)/host/zip_index_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -o $(B)/host/text_name_selftest tests/text_name_selftest.c src/text_name.c
+	./$(B)/host/text_name_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -o $(B)/host/accounts_selftest tests/accounts_selftest.c src/accounts.c src/apps_json.c
 	./$(B)/host/accounts_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DACCOUNTS_HOST_TEST -DNP_SIGNIN_HOST_TEST -o $(B)/host/np_signin_selftest tests/np_signin_selftest.c src/np_signin.c src/accounts.c src/apps_json.c
@@ -280,7 +303,7 @@ host-test:
 	./$(B)/host/minion_saves_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
 	./$(B)/host/minion_cleanup_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c $(MONO_DIR)/monocypher.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c src/log_files.c $(MONO_DIR)/monocypher.c -lpthread
 	./$(B)/host/minion_smb_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DPATH_POLICY_HOST_TEST -o $(B)/host/minion_pkg_selftest tests/minion_pkg_selftest.c src/minion_pkg.c src/pkg_header.c src/path_policy.c
 	./$(B)/host/minion_pkg_selftest
@@ -289,7 +312,7 @@ host-test:
 
 # Minion's pages on this computer (harness/minion_harness.c: a program to look at, not a test): every screen with the PS4's own calls
 # stood in for, network shares and HTTPS left out, at http://127.0.0.1:9133/ for a desktop browser.
-MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c src/wake.c
+MINION_HARNESS_SRCS := $(filter-out src/minion_smb.c,$(MINION_SRCS)) src/log_files.c src/path_policy.c src/pkg_header.c src/pkg_parts.c src/apps_json.c src/wake.c
 minion-harness:
 	@mkdir -p $(B)/harness
 	$(HOST_CC) -Wall -Wextra -Werror -g -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE -DMINION_SMB_HOST_TEST -DNET_FETCH_HOST_TEST -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -I$(MONO_DIR) -o $(B)/harness/minion_harness harness/minion_harness.c $(MINION_HARNESS_SRCS) src/minion_smb.c src/plog.c $(MINION_GEN) $(MONO_DIR)/monocypher.c -lpthread

@@ -307,7 +307,9 @@ type ServerStatus = "reachable" | "auth-failed" | "offline";
  *  a key not trusted yet); or it does not answer. */
 export function serverStatus(r: SourceTest): ServerStatus {
   if (r.ok) return "reachable";
-  return r.hostKey || /auth|sign|login|password|denied|credential/i.test(`${r.reason} ${r.error}`) ? "auth-failed" : "offline";
+  // By the engine's reason alone: the text can name the server or a folder (design-nas).
+  if (r.hostKey || r.reason === "source_auth" || r.reason === "source_host_key") return "auth-failed";
+  return r.reason === "source_unreachable" || r.reason === "" ? "offline" : "reachable";
 }
 
 function StatusLine({ status }: { status: ServerStatus | undefined }) {

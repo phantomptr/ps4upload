@@ -36,6 +36,7 @@
 #include "data_root.h"
 #include "klog_relay.h"
 #include "life_port.h"
+#include "log_files.h"
 #include "notify.h"
 #include "pkg_serve.h"
 #include "proc_self.h"
@@ -133,12 +134,12 @@ static void release_signals(int clean) {
 }
 
 /* stdout and stderr into PS4UPLOAD_STDERR_LOG (the loader gives a payload no console to print
- * to), rolled to .old past 512 KB at each start; stdin from /dev/null. Unbuffered (stderr's
+ * to), rolled to .old past LOG_STDERR_MAX at a start and while it runs (life_port.c); stdin from /dev/null. Unbuffered (stderr's
  * default), so the last lines before a hang are on disk. The bug report collects both files. */
 static void redirect_stdio_to_file(void) {
     struct stat st;
     int fd;
-    if (stat(PS4UPLOAD_STDERR_LOG, &st) == 0 && st.st_size > 512 * 1024)
+    if (stat(PS4UPLOAD_STDERR_LOG, &st) == 0 && st.st_size > LOG_STDERR_MAX)
         (void)rename(PS4UPLOAD_STDERR_LOG, PS4UPLOAD_STDERR_LOG ".old");
     fd = open("/dev/null", O_RDONLY);
     if (fd >= 0) {
@@ -225,8 +226,13 @@ int main(void) {
     gc.request_stop = stop_by_shutdown;
     gc.startup_reason = takeover_port_answers((int)PS4UPLOAD_AVA1_PORT) ? STARTUP_TAKEOVER : STARTUP_FRESH;
     if (takeover_claim(id, (int)PS4UPLOAD_AVA1_PORT) != 0) {
-        notify("PS4Upload helper is already running");
-        start_trace("EXIT another helper keeps port 9130");
+        if (takeover_holder_silent((int)PS4UPLOAD_LIFE_PORT)) {
+            notify("The PS4Upload helper that was running has stopped answering. Restart the PS4, then send it again");
+            start_trace("EXIT a helper that no longer runs keeps port 9130: restart the PS4");
+        } else {
+            notify("PS4Upload helper is already running");
+            start_trace("EXIT another helper keeps port 9130");
+        }
         release_signals(1);
         return 0;
     }
@@ -276,9 +282,12 @@ int main(void) {
     tailnet_node_shutdown(); /* its threads end here, before this code can go away */
     {
         pthread_t t;
+        pthread_attr_t attr, *ap = NULL;
         struct timespec until;
         int extra_s = 0;
-        if (pthread_create(&t, NULL, stopper_main, NULL) == 0) {
+        /* The stop goes some 22 KiB deep (AVA1's teardown): never on whatever a thread gets by itself. */
+        if (pthread_attr_init(&attr) == 0) ap = pthread_attr_setstacksize(&attr, 256 * 1024) == 0 ? &attr : NULL;
+        if (pthread_create(&t, ap, stopper_main, NULL) == 0) {
             pthread_detach(t);
             clock_gettime(CLOCK_REALTIME, &until);
             until.tv_sec += STOP_WATCHDOG_S;

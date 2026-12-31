@@ -153,13 +153,22 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     written
 }
 
-/// Puts a file that cannot be read aside as `<file>.bad` (an older one there goes), so the
-/// settings start fresh, are saved again, and what was in it is not lost.
+/// Puts a file that cannot be read aside as `<file>.bad`, so the settings start fresh, are saved
+/// again, and what was in it is not lost. One that is there already stays, as it may be the only
+/// copy of what somebody still misses: this one is then `<file>.bad-2`, and so on.
 pub fn set_aside(path: &Path, why: &str) {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".bad");
-    let bad = path.with_file_name(name);
-    let _ = std::fs::remove_file(&bad); // Windows does not rename over a file
+    let named = |n: u32| {
+        let mut name = path.file_name().unwrap_or_default().to_os_string();
+        name.push(".bad");
+        if n > 1 {
+            name.push(format!("-{n}"));
+        }
+        path.with_file_name(name)
+    };
+    let bad = (1..)
+        .map(named)
+        .find(|p| p.symlink_metadata().is_err())
+        .unwrap_or_else(|| named(1));
     match std::fs::rename(path, &bad) {
         Ok(()) => ps4upload_core::clog!(
             Warn,
@@ -175,6 +184,30 @@ pub fn set_aside(path: &Path, why: &str) {
             path.display()
         ),
     }
+}
+
+/// A file's list as the entries this build can read, and the others as they are in the file. A
+/// newer version can have saved a kind this one does not know: the rest still works, and the
+/// module writes the others back with its own, so they are there again after an update.
+pub fn split_known<T: serde::de::DeserializeOwned>(
+    what: &str,
+    list: Vec<Value>,
+) -> (Vec<T>, Vec<Value>) {
+    let (mut known, mut others) = (Vec::with_capacity(list.len()), Vec::new());
+    for v in list {
+        match T::deserialize(&v) {
+            Ok(t) => known.push(t),
+            Err(e) => {
+                ps4upload_core::clog!(
+                    Warn,
+                    "settings",
+                    "one of the {what} is not known to this version ({e}): kept as it is"
+                );
+                others.push(v);
+            }
+        }
+    }
+    (known, others)
 }
 
 /// A module's own JSON file: `None` when there is none, or when it is damaged (then set aside,
@@ -550,6 +583,11 @@ mod tests {
         assert_eq!(read_kept::<Vec<u8>>(&f).unwrap(), None);
         assert!(!f.exists());
         assert_eq!(std::fs::read(dir.join("x.json.bad")).unwrap(), b"[1");
+        // Another one later: both stay.
+        std::fs::write(&f, b"[2").unwrap();
+        assert_eq!(read_kept::<Vec<u8>>(&f).unwrap(), None);
+        assert_eq!(std::fs::read(dir.join("x.json.bad")).unwrap(), b"[1");
+        assert_eq!(std::fs::read(dir.join("x.json.bad-2")).unwrap(), b"[2");
         // There, but not readable (a folder stands in for it): an error, not "nothing"; the
         // other form keeps it aside.
         std::fs::remove_file(dir.join("x.json.bad")).unwrap();

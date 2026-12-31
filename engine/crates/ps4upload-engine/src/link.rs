@@ -62,28 +62,203 @@ fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
         .unwrap_or(0)
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::new_with_config(
-        ureq::Agent::config_builder()
-            .timeout_connect(Some(Duration::from_secs(15)))
-            .timeout_recv_response(Some(Duration::from_secs(30)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
-            .http_status_as_error(false)
-            .build(),
+/// Whether links are kept away from this computer itself and its link-local neighbours: only when
+/// other devices may make the engine open one (PS4UPLOAD_ALLOW_IP names some, or Minion is on).
+/// It then fetches what they name and says what it found, which must not reach what only this
+/// computer can see. Otherwise the one asking sits at this computer, and a link to a server on it
+/// is a real use. A server at home (a NAS) stays allowed either way, and
+/// PS4UPLOAD_ALLOW_LOCAL_LINKS=1 turns this off.
+fn links_are_guarded() -> bool {
+    let var = |name: &str| std::env::var(name).unwrap_or_default();
+    // A test never reads the user's own settings.
+    let dir = if cfg!(test) {
+        None
+    } else {
+        ps4upload_core::state_dir::state_dir()
+    };
+    guarded(
+        &var(crate::net::ALLOW_IP_ENV),
+        dir.as_deref(),
+        &var("PS4UPLOAD_ALLOW_LOCAL_LINKS"),
     )
 }
 
-fn io(url: &str, e: impl std::fmt::Display) -> RemoteError {
-    RemoteError::Unreachable(format!("{url}: {e}"))
+/// [`links_are_guarded`] from its three settings.
+fn guarded(allow_ip: &str, data_dir: Option<&std::path::Path>, local_links: &str) -> bool {
+    let minion_on = || {
+        data_dir
+            .and_then(|d| std::fs::read(d.join("minion.json")).ok())
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .is_some_and(|v| v["enabled"].as_bool() == Some(true))
+    };
+    local_links.trim() != "1" && (!crate::net::parse_allow_ips(allow_ip).is_empty() || minion_on())
+}
+
+/// The addresses a guarded link does not lead to: this computer, the unspecified address,
+/// link-local (169.254.169.254 is where clouds answer with credentials) and multicast.
+fn link_target_refused(addr: std::net::SocketAddr) -> bool {
+    use std::net::IpAddr;
+    match addr.ip().to_canonical() {
+        IpAddr::V4(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_link_local()
+                || ip.is_multicast()
+                || ip.is_broadcast()
+        }
+        IpAddr::V6(ip) => {
+            ip.is_loopback()
+                || ip.is_unspecified()
+                || ip.is_multicast()
+                || (ip.segments()[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+type Refused = fn(std::net::SocketAddr) -> bool;
+
+/// Name resolution that drops refused addresses: at this level it covers every hop of a redirect,
+/// and a name that leads elsewhere the second time, which a look at the link up front cannot.
+/// Asked for direct connections only: a proxy looks names up itself.
+#[derive(Debug)]
+struct GuardedResolver {
+    inner: ureq::unversioned::resolver::DefaultResolver,
+    refused: Option<Refused>,
+}
+
+impl ureq::unversioned::resolver::Resolver for GuardedResolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let found = self.inner.resolve(uri, config, timeout)?;
+        let Some(refused) = self.refused else {
+            return Ok(found);
+        };
+        let mut kept = self.empty();
+        for addr in found.iter().filter(|a| !refused(**a)) {
+            kept.push(*addr);
+        }
+        if kept.is_empty() {
+            return Err(ureq::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "other devices may use this app, so it opens no link to its own computer. Use \
+                 the server's address on your network, or set PS4UPLOAD_ALLOW_LOCAL_LINKS=1",
+            )));
+        }
+        Ok(kept)
+    }
+}
+
+/// Reads links over up to `connections` at once, kept open between reads.
+fn agent(connections: usize, refused: Option<Refused>) -> ureq::Agent {
+    let config = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_recv_response(Some(Duration::from_secs(30)))
+        .timeout_per_read(Some(Duration::from_secs(60)))
+        .max_idle_connections(connections.max(10))
+        .max_idle_connections_per_host(connections)
+        .http_status_as_error(false)
+        .build();
+    ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::default(),
+        GuardedResolver {
+            inner: Default::default(),
+            refused,
+        },
+    )
+}
+
+/// What links are held to now ([`links_are_guarded`]).
+fn refused_now() -> Option<Refused> {
+    links_are_guarded().then_some(link_target_refused as Refused)
+}
+
+/// A link as an error or the log may show it: its server, and its file's name when its last part
+/// is one. The rest can each be a key that lets anybody download the file (what follows `?` or
+/// `#`, a folder's name, a user and password in front of the server), and these texts go into the
+/// log, the queue's items and bug reports.
+pub(crate) fn shown(url: &str) -> String {
+    let plain = url.trim().split(['?', '#']).next().unwrap_or_default();
+    let Some((scheme, rest)) = plain.split_once("://") else {
+        return plain.to_string();
+    };
+    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let server = authority.rsplit_once('@').map_or(authority, |(_, s)| s);
+    let mut parts = path.split('/').filter(|p| !p.is_empty());
+    // A last part without an ending (`/d/0123abcd`) is a key as likely as a name.
+    let name = parts.next_back().filter(|n| {
+        n.rsplit_once('.').is_some_and(|(stem, ending)| {
+            !stem.is_empty()
+                && (1..=8).contains(&ending.len())
+                && ending.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
+    });
+    match (name, parts.next().is_some()) {
+        (Some(name), false) => format!("{scheme}://{server}/{name}"),
+        (Some(name), true) => format!("{scheme}://{server}/.../{name}"),
+        (None, _) if path.is_empty() => format!("{scheme}://{server}/"),
+        (None, _) => format!("{scheme}://{server}/..."),
+    }
+}
+
+/// The server a link names, for the log.
+fn server_of(url: &str) -> String {
+    crate::sources::webdav_fs::scheme_and_host(shown(url).as_str())
+        .map_or_else(|| "(no server)".to_string(), |(_, host)| host)
+}
+
+fn io(url: &str, e: &ureq::Error) -> RemoteError {
+    RemoteError::Unreachable(format!(
+        "{}: {}",
+        shown(url),
+        crate::payload_catalog::request_error(e)
+    ))
 }
 
 /// The link's size and whether it takes ranges.
 pub fn probe(url: &str) -> Result<Probe, RemoteError> {
-    let a = agent();
+    let started = std::time::Instant::now();
+    let found = look(&agent(3, refused_now()), url);
+    let took = started.elapsed().as_millis();
+    match &found {
+        Ok((p, from)) => ps4upload_core::clog!(
+            Info,
+            "link",
+            "{}: {} bytes, {}, answered in {took} ms{}",
+            shown(url),
+            p.size,
+            if p.ranges {
+                "sent in pieces"
+            } else {
+                "sent only whole"
+            },
+            // Where its server sent the request on to: the server alone, never the address.
+            match from {
+                Some(server) if *server != server_of(url) => format!(" by {server}"),
+                _ => String::new(),
+            }
+        ),
+        Err(e) => ps4upload_core::clog!(Warn, "link", "{e} (after {took} ms)"),
+    }
+    found.map(|(p, _)| p)
+}
+
+/// The server that answered, after every redirect.
+fn answered_by(r: &ureq::http::Response<ureq::Body>) -> Option<String> {
+    use ureq::ResponseExt;
+    r.get_uri().host().map(str::to_ascii_lowercase)
+}
+
+/// [`probe`], and the server that answered.
+fn look(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteError> {
     if let Ok(r) = a.head(url).header("User-Agent", "ps4upload").call() {
         let s = r.status().as_u16();
         if s == 404 || s == 410 {
-            return Err(RemoteError::NotFound(format!("{url}: HTTP {s}")));
+            return Err(RemoteError::NotFound(format!("{}: HTTP {s}", shown(url))));
         }
         if (200..300).contains(&s) {
             let len = r
@@ -97,38 +272,47 @@ pub fn probe(url: &str) -> Result<Probe, RemoteError> {
                 .and_then(|v| v.to_str().ok())
                 .is_some_and(|v| v.to_ascii_lowercase().contains("bytes"));
             if let Some(size) = len.filter(|n| *n > 0) {
-                let said = Probe {
-                    size,
-                    ranges,
-                    modified: last_modified(r.headers()),
-                };
+                let said = (
+                    Probe {
+                        size,
+                        ranges,
+                        modified: last_modified(r.headers()),
+                    },
+                    answered_by(&r),
+                );
                 // Many a server that sends pieces does not say so to a HEAD: one byte tells.
                 if ranges {
                     return Ok(said);
                 }
-                return Ok(one_byte(&a, url).unwrap_or(said));
+                return Ok(one_byte(a, url).unwrap_or(said));
             }
         }
     }
     // No HEAD (or no length).
-    one_byte(&a, url)
+    one_byte(a, url)
 }
 
-/// [`probe`] by asking for one byte, whose Content-Range says the whole size.
-fn one_byte(a: &ureq::Agent, url: &str) -> Result<Probe, RemoteError> {
+/// [`look`] by asking for one byte, whose Content-Range says the whole size.
+fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteError> {
     let r = a
         .get(url)
         .header("User-Agent", "ps4upload")
         .header("Range", "bytes=0-0")
         .call()
-        .map_err(|e| io(url, e))?;
+        .map_err(|e| io(url, &e))?;
     let s = r.status().as_u16();
+    let link = shown(url);
     if s == 404 || s == 410 {
-        return Err(RemoteError::NotFound(format!("{url}: HTTP {s}")));
+        return Err(RemoteError::NotFound(format!("{link}: HTTP {s}")));
+    }
+    if s >= 400 {
+        return Err(RemoteError::Io(format!(
+            "{link}: HTTP {s}, the server does not give this file"
+        )));
     }
     if s != 206 {
         return Err(RemoteError::Io(format!(
-            "{url}: HTTP {s}; the server does not say the file's size or answer byte ranges"
+            "{link}: HTTP {s}; the server does not say the file's size or answer byte ranges"
         )));
     }
     let total = r
@@ -137,12 +321,15 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<Probe, RemoteError> {
         .and_then(|v| v.to_str().ok())
         .and_then(crate::sources::webdav_fs::parse_content_range)
         .and_then(|(_, t)| t)
-        .ok_or_else(|| RemoteError::Io(format!("{url}: no file size in the answer")))?;
-    Ok(Probe {
-        size: total,
-        ranges: true,
-        modified: last_modified(r.headers()),
-    })
+        .ok_or_else(|| RemoteError::Io(format!("{link}: no file size in the answer")))?;
+    Ok((
+        Probe {
+            size: total,
+            ranges: true,
+            modified: last_modified(r.headers()),
+        },
+        answered_by(&r),
+    ))
 }
 
 /// A file at a link, read by byte range over several connections at once.
@@ -208,6 +395,9 @@ const BUSY_MAX_WAIT: Duration = Duration::from_secs(30);
 const STOP_POLL: Duration = Duration::from_millis(100);
 /// What a read that was stopped fails with.
 const STOPPED: &str = "the download was stopped";
+/// One line of the log at most this often about one link's waits and tries: its connections all
+/// wait, or all ask again, at the same moment.
+const SAID_EVERY: Duration = Duration::from_secs(10);
 
 /// How a link is read.
 #[derive(Debug, Clone, Copy)]
@@ -263,6 +453,14 @@ pub(crate) struct Fetch {
     stopped: std::sync::atomic::AtomicBool,
     /// The job's own stop, when it has one.
     cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
+    said: std::sync::Mutex<Said>,
+}
+
+/// When the log last had a line about a link's waits and tries, and how many it left out since.
+#[derive(Default)]
+struct Said {
+    at: Option<std::time::Instant>,
+    left_out: u32,
 }
 
 #[derive(Default)]
@@ -358,28 +556,37 @@ impl Fetch {
         tune: Tune,
         cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     ) -> Arc<Self> {
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_connect(Some(Duration::from_secs(15)))
-                .timeout_recv_response(Some(Duration::from_secs(30)))
-                .timeout_per_read(Some(Duration::from_secs(60)))
-                .max_idle_connections(tune.connections.max(10))
-                .max_idle_connections_per_host(tune.connections)
-                .http_status_as_error(false)
-                .build(),
-        );
         Arc::new(Fetch {
             url: url.to_string(),
             size,
+            agent: agent(tune.connections, refused_now()),
             tune,
-            agent,
             state: std::sync::Mutex::default(),
             done: std::sync::Condvar::new(),
             slots: std::sync::Mutex::default(),
             freed: std::sync::Condvar::new(),
             stopped: std::sync::atomic::AtomicBool::new(false),
             cancel,
+            said: std::sync::Mutex::default(),
         })
+    }
+
+    /// A line of the log about a wait or another try, [`SAID_EVERY`] at most.
+    fn say(&self, what: std::fmt::Arguments<'_>) {
+        let left_out = {
+            let mut said = self.said.lock().unwrap_or_else(|e| e.into_inner());
+            if said.at.is_some_and(|at| at.elapsed() < SAID_EVERY) {
+                said.left_out += 1;
+                return;
+            }
+            said.at = Some(std::time::Instant::now());
+            std::mem::take(&mut said.left_out)
+        };
+        let more = match left_out {
+            0 => String::new(),
+            n => format!(" ({n} more like it since the last line)"),
+        };
+        ps4upload_core::clog!(Info, "link", "{}: {what}{more}", shown(&self.url));
     }
 
     /// Stops every read of it, now and later.
@@ -675,18 +882,24 @@ impl Fetch {
             if self.is_stopped() {
                 return Err(RemoteError::Io(STOPPED.to_string()));
             }
+            let at = start + filled as u64;
             if stalls >= STALLS || tries >= MAX_TRIES {
                 return Err(RemoteError::Unreachable(format!(
-                    "{}: no more of the file at byte {} after {tries} tries ({last})",
-                    self.url,
-                    start + filled as u64
+                    "{}: no more of the file at byte {at} after {tries} tries ({last})",
+                    shown(&self.url)
                 )));
             }
-            if stalls > 0 && !self.wait(Duration::from_millis(500) * stalls) {
-                return Err(RemoteError::Io(STOPPED.to_string()));
+            if stalls > 0 {
+                self.say(format_args!(
+                    "asking again for the bytes from {at} (try {}): {last}",
+                    tries + 1
+                ));
+                if !self.wait(Duration::from_millis(500) * stalls) {
+                    return Err(RemoteError::Io(STOPPED.to_string()));
+                }
             }
             tries += 1;
-            match self.get_into(start + filled as u64, &mut dst[filled..]) {
+            match self.get_into(at, &mut dst[filled..]) {
                 Got::Bytes(0) => {
                     stalls += 1;
                     last = "no bytes came".to_string();
@@ -702,6 +915,10 @@ impl Fetch {
                 }
                 Got::Wait(d) => {
                     last = "the server was busy".to_string();
+                    self.say(format_args!(
+                        "the server is busy: asking again for the bytes from {at} in {} s",
+                        d.as_secs()
+                    ));
                     if !self.wait(d) {
                         return Err(RemoteError::Io(STOPPED.to_string()));
                     }
@@ -716,17 +933,18 @@ impl Fetch {
     fn get_into(&self, from: u64, dst: &mut [u8]) -> Got {
         use std::io::Read;
         let to = from + dst.len() as u64 - 1;
-        let url = &self.url;
         let r = match self
             .agent
-            .get(url)
+            .get(&self.url)
             .header("User-Agent", "ps4upload")
             .header("Range", &format!("bytes={from}-{to}"))
             .call()
         {
             Ok(r) => r,
-            Err(e) => return Got::Again(e.to_string()),
+            Err(e) => return Got::Again(crate::payload_catalog::request_error(&e)),
         };
+        // In every text below: the link as it may be shown.
+        let url = shown(&self.url);
         let s = r.status().as_u16();
         match s {
             206 => {
@@ -801,13 +1019,24 @@ pub async fn open(url: &str) -> Result<(Arc<dyn RemoteFile>, Probe), RemoteError
     Ok((LinkFile::open_at(url, p.size), p))
 }
 
-/// A link's failure as the API answers it: `not_found`, else `link_unreachable`.
+/// A link's failure as the API answers it: `not_found`, `link_refused` for a server that answered
+/// without giving the file (a link that ran out, one that needs a sign-in), else
+/// `link_unreachable`.
 pub fn link_err(e: &RemoteError) -> axum::response::Response {
     let (code, reason) = match e {
         RemoteError::NotFound(_) => (axum::http::StatusCode::NOT_FOUND, "not_found"),
-        _ => (axum::http::StatusCode::BAD_GATEWAY, "link_unreachable"),
+        e => (axum::http::StatusCode::BAD_GATEWAY, refusal(e)),
     };
     crate::api_err(code, reason, e.to_string())
+}
+
+fn refusal(e: &RemoteError) -> &'static str {
+    match e {
+        RemoteError::Unreachable(_) => LINK_SERVER,
+        // It sends the file whole or not at all.
+        RemoteError::Unsupported(_) => "source_refused",
+        _ => "link_refused",
+    }
 }
 
 /// A link's file name: the last part of its path, without the query.
@@ -963,8 +1192,15 @@ impl ava1::source::ReadAt for LinkReader {
                         return Err(self.src.note(m));
                     }
                     Err(e) if tries + 1 >= SEND_TRIES => return Err(self.src.note(e.to_string())),
-                    Err(_) => {
+                    Err(e) => {
                         tries += 1;
+                        ps4upload_core::clog!(
+                            Info,
+                            "link",
+                            "reading from byte {off} again in {} s (try {} of {SEND_TRIES}): {e}",
+                            2 * tries,
+                            tries + 1
+                        );
                         std::thread::sleep(Duration::from_secs(2 * u64::from(tries)));
                     }
                 }
@@ -1004,10 +1240,10 @@ pub async fn send(
     let probe = tokio::task::spawn_blocking(move || probe(&u))
         .await
         .map_err(|e| fail(LINK_SERVER, e.to_string()))?
-        .map_err(|e| fail(LINK_SERVER, e.to_string()))?;
+        .map_err(|e| fail(refusal(&e), e.to_string()))?;
     if !probe.ranges {
         return Err(fail(
-            LINK_SERVER,
+            "source_refused",
             "the link's server cannot send the file in pieces".to_string(),
         ));
     }
@@ -1490,6 +1726,152 @@ mod tests {
         }
     }
 
+    /// Answers every connection with `reply`; where it listens.
+    fn scripted(reply: &'static str) -> std::net::SocketAddr {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let _ = c.read(&mut [0; 4096]);
+                let _ = c.write_all(reply.as_bytes());
+            }
+        });
+        at
+    }
+
+    /// What a link holds besides its server and its file's name (a key after `?`, a folder that
+    /// is one, a user and password) is in no error and in no line of the log: both go into the
+    /// queue's item and into bug reports.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_links_key_is_in_no_error_and_no_line_of_the_log() {
+        const REFUSED: &str =
+            "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        const GONE: &str =
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        // Sent on to an address that cannot be one: the library quotes it in its error.
+        const SENT_ON: &str = "HTTP/1.1 302 Found\r\nLocation: //[::bad/x?sig=QUERYKEY7\r\n\
+                               Content-Length: 0\r\nConnection: close\r\n\r\n";
+        crate::logs::init(None);
+        let link = |at: std::net::SocketAddr, name: &str| {
+            format!("http://me:PASSKEY7@{at}/dl/FOLDERKEY7/{name}?hm=QUERYKEY7&x=1#frag")
+        };
+        let mut said = Vec::new();
+        // Looked at, and refused.
+        let url = link(scripted(REFUSED), "fx7-probe.pkg");
+        for u in [url.clone(), link(scripted(SENT_ON), "fx7-on.pkg")] {
+            let looked = tokio::task::spawn_blocking(move || probe(&u)).await;
+            said.push(looked.unwrap().unwrap_err().to_string());
+        }
+        // Read, and gone since it was looked at.
+        let gone = link(scripted(GONE), "fx7-read.pkg");
+        let f = Fetch::new(&gone, 1000, small(), None);
+        said.push(read(&f, 0, 100).await.unwrap_err().to_string());
+        // Sent to a PS4: what the transfer keeps as its error.
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let sent = send(
+            &node.client,
+            &node.console(),
+            [9u8; 16],
+            &url,
+            "/data",
+            Arc::default(),
+            Arc::default(),
+            &ps4upload_ava1::upload::Tuning::default(),
+        )
+        .await;
+        let sent = sent.unwrap_err();
+        assert_eq!(sent.reason, "link_refused", "it answered: HTTP 403");
+        assert_eq!(refusal(&RemoteError::Unreachable("h".into())), LINK_SERVER);
+        said.push(sent.message);
+        let errors = said.len();
+        said.extend(
+            crate::logs::recent(crate::logs::RING_MAX)
+                .into_iter()
+                .map(|l| l.message)
+                .filter(|m| m.contains("fx7-")),
+        );
+        for text in &said {
+            assert!(text.contains("fx7-"), "which link: {text}");
+            for key in ["QUERYKEY7", "FOLDERKEY7", "PASSKEY7"] {
+                assert!(!text.contains(key), "{text}");
+            }
+        }
+        assert!(said.len() > errors, "the log says what a link answered");
+    }
+
+    #[test]
+    fn links_are_guarded_only_when_others_can_have_one_opened() {
+        let dir = crate::sources::test_dir("link-guard");
+        let on = |allow: &str, local: &str| guarded(allow, Some(&dir), local);
+        assert!(!on("", ""), "only this computer asks");
+        assert!(on("192.168.1.0/24", ""));
+        assert!(!on("192.168.1.0/24", "1"), "opted out");
+        std::fs::write(dir.join("minion.json"), br#"{"enabled":false}"#).unwrap();
+        assert!(!on("", ""));
+        std::fs::write(dir.join("minion.json"), br#"{"enabled":true}"#).unwrap();
+        assert!(on("", ""));
+        assert!(!on("", "1"));
+
+        let refused =
+            |ip: &str| link_target_refused((ip.parse::<std::net::IpAddr>().unwrap(), 80).into());
+        for ip in [
+            "127.0.0.1",
+            "127.8.8.8",
+            "0.0.0.0",
+            "169.254.169.254",
+            "::1",
+            "::",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+        ] {
+            assert!(refused(ip), "{ip}");
+        }
+        // A NAS at home, or through a home VPN, and the internet.
+        for ip in [
+            "192.168.1.20",
+            "10.0.0.2",
+            "100.64.0.7",
+            "fd00::2",
+            "93.184.216.34",
+        ] {
+            assert!(!refused(ip), "{ip}");
+        }
+    }
+
+    /// A link, and where its server sends it on to, never reaches this computer while guarded:
+    /// the listener there sees no connection.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_guarded_link_never_connects_to_this_computer() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let l = std::net::TcpListener::bind("127.0.0.2:0").unwrap();
+        let there = format!("http://{}/x.pkg", l.local_addr().unwrap());
+        let hits = Arc::new(AtomicUsize::new(0));
+        let count = hits.clone();
+        std::thread::spawn(move || {
+            for c in l.incoming().flatten() {
+                count.fetch_add(1, Ordering::SeqCst);
+                drop(c);
+            }
+        });
+        let e = look(&agent(1, Some(link_target_refused)), &there).unwrap_err();
+        assert!(e.to_string().contains("its own computer"), "{e}");
+        // Sent on: the server itself may be asked (here it stands in for one elsewhere).
+        let only_second: Refused = |a| a.ip().to_string() == "127.0.0.2";
+        let reply: &'static str = format!(
+            "HTTP/1.1 302 Found\r\nLocation: {there}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+        .leak();
+        let url = format!("http://{}/x.pkg", scripted(reply));
+        let e = look(&agent(1, Some(only_second)), &url).unwrap_err();
+        assert!(e.to_string().contains("its own computer"), "{e}");
+        assert_eq!(hits.load(Ordering::SeqCst), 0);
+        // Not guarded, it gets there.
+        assert!(look(&agent(1, None), &there).is_err());
+        assert!(hits.load(Ordering::SeqCst) > 0);
+    }
+
     #[test]
     fn a_link_to_the_device_itself_is_told_apart() {
         for url in [
@@ -1515,6 +1897,42 @@ mod tests {
         assert!(is_this_device("127.0.0.1") && is_this_device("127.0.0.1:9130"));
         assert!(is_this_device("localhost") && is_this_device("[::1]:9130"));
         assert!(!is_this_device("192.168.1.50") && !is_this_device("192.168.1.50:9130"));
+    }
+
+    #[test]
+    fn a_link_is_shown_as_its_server_and_its_files_name() {
+        for (link, as_shown) in [
+            (
+                "https://h.example/a/b/My%20Game.pkg?token=1#x",
+                "https://h.example/.../My%20Game.pkg",
+            ),
+            ("http://h:8080/a.zip", "http://h:8080/a.zip"),
+            (
+                " https://me:pw@h.example/a.tar.gz ",
+                "https://h.example/a.tar.gz",
+            ),
+            (
+                "https://[fd00::1]:8443/d/x.pkg",
+                "https://[fd00::1]:8443/.../x.pkg",
+            ),
+            // A last part that is no file name is a key as likely as a name.
+            (
+                "https://h.example/d/0123456789abcdef",
+                "https://h.example/...",
+            ),
+            ("https://h.example/download?id=7", "https://h.example/..."),
+            ("https://h.example/.hidden", "https://h.example/..."),
+            ("https://h.example/", "https://h.example/"),
+            ("https://h.example?sig=1", "https://h.example/"),
+            ("not a link?x=1", "not a link"),
+        ] {
+            assert_eq!(shown(link), as_shown, "{link}");
+        }
+        assert_eq!(
+            server_of("https://me:pw@H.example:8443/a/b.pkg?x=1"),
+            "h.example"
+        );
+        assert_eq!(server_of("nothing"), "(no server)");
     }
 
     #[test]

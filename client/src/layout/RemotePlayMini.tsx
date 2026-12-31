@@ -14,8 +14,7 @@ import {
   saveCorner,
   type MiniCorner,
 } from "../lib/miniPlayer";
-import { rememberRoute } from "../lib/consoleRoutes";
-import { useConsolesStore } from "../state/consoles";
+import { selectAndGo } from "../state/selectAndGo";
 import { phaseText } from "../lib/rpPhaseText";
 import { isTvRoute, useTvMode } from "../state/tvMode";
 
@@ -103,12 +102,8 @@ export function RemotePlayMini() {
   const backLabel = tr("rp_mini_back", { name }, `Back to Play: ${name}`);
   const openPlay = () => {
     // The stream's own PS4: another one may be picked now.
-    const consoles = useConsolesStore.getState();
-    if (target && consoles.selected !== target.host) {
-      rememberRoute(target.host, "/play");
-      consoles.select(target.host);
-    }
-    void navigate("/play");
+    if (target) selectAndGo(target.host, "/play", navigate);
+    else void navigate("/play");
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {

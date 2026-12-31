@@ -241,6 +241,7 @@ test("the web page sends a picked payload, and keeps one named by its path for p
 
 test("a playlist left running is in Activity with a Stop, and stopping it there sends no more", async ({ page }) => {
   const { errors } = watchErrors(page);
+  await page.clock.install();
   await seedConsole(page);
   const sent: unknown[] = [];
   await mockEngine(page, (path, req) => {
@@ -261,19 +262,21 @@ test("a playlist left running is in Activity with a Stop, and stopping it there 
         ports: {},
       }),
     );
-    window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 3 }));
+    window.localStorage.setItem("ps4upload.payloads.playlist.v1", JSON.stringify({ paths: ["/srv/one.elf", "/srv/two.elf"], gap: 300 }));
   });
   await openSend(page);
   await page.getByTestId("playlist").getByRole("button", { name: "Run", exact: true }).click();
   await expect.poll(() => sent).toEqual(["/srv/one.elf"]);
-  // Leave the screen during the wait before the second payload.
+  // Leave the screen during the wait before the second payload: a long one, so that a busy computer
+  // gets to Stop in it.
   await page.goto("/#/activity");
   const stop = page.getByRole("button", { name: "Stop New playlist" });
   await expect(stop).toBeVisible();
   await stop.click();
   await expect(stop).toHaveCount(0);
-  // Past the 3 s wait: the second payload was never sent.
-  await page.waitForTimeout(3500);
+  // Past that wait: the second payload was never sent.
+  await page.clock.fastForward(301_000);
+  await page.waitForTimeout(300);
   expect(sent).toEqual(["/srv/one.elf"]);
   // Back on Payloads the playlist is ready to be sent again, not shown as still running.
   await openSend(page);

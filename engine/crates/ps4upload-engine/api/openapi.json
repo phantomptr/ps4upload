@@ -140,6 +140,36 @@
         },
         "type": "object"
       },
+      "Addr": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AddrOnly": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgainBody": {
         "properties": {
           "ids": {
@@ -8003,6 +8033,13 @@
               "null"
             ]
           },
+          "device": {
+            "description": "One line from the app about the device it runs on: which kind of app, what its browser part\ncalls itself, the screen, the controllers it sees. At most [`DEVICE_MAX`] characters are\nkept, on one line.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "screenshots": {
             "description": "Pictures the person added (PNG, JPEG, WebP or GIF), base64; at most [`SCREENSHOTS_MAX`],\neach at most [`SCREENSHOT_MAX_BYTES`]. Anything else is left out.",
             "items": {
@@ -8899,6 +8936,10 @@
               "integer",
               "null"
             ]
+          },
+          "raw": {
+            "description": "Send the ELF loader as raw code: for a loader that runs raw code only (the route says more).",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -10104,7 +10145,6 @@
     },
     "/api/bugreport": {
       "post": {
-        "description": "`POST /api/bugreport {addr?, what_happened?, app_log?, screenshots?: [{name?, data_base64}]}`",
         "requestBody": {
           "content": {
             "application/json": {
@@ -10207,6 +10247,53 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/bugreport/file": {
+      "get": {
+        "description": "`GET /api/bugreport/file?name=ps4upload-report-YYYYMMDD-HHMMSS.zip` → that report, made before\nwith `POST /api/bugreport`, as a download. For a page in a browser and for the phone app: their\nreports lie where the person cannot reach them. Only a report's own name is taken, never a\npath: 400 `bad_request`. None of that name: 404 `not_found`.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "A bug report made before, as a download",
+        "tags": [
+          "engine"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
         }
       }
     },
@@ -11424,6 +11511,45 @@
         "summary": "Save the list of PS4s",
         "tags": [
           "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/data-folder": {
+      "get": {
+        "description": "`GET /api/data-folder` → `{ok, problem?}`: whether the engine can keep anything. `problem` is\n`{dir, owner?, user?, error, command?, restart, read_only}`: `dir` is what can't be written (the\ndata folder, or the pairing key's folder or file in it); owner and user as `uid:gid`; `command`\nrepairs it in Docker; `restart` when only a restart is missing; `read_only` when it is mounted\nthat way. Writes a small file there to find out, and removes it.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "problem": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the engine can write to its data folder, and how to repair it",
+        "tags": [
+          "data-folder"
         ],
         "x-ps4upload": {
           "access": "loopback",
@@ -18961,7 +19087,7 @@
     },
     "/api/minion/app/remove": {
       "post": {
-        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4 (`data_deleted`: it is gone now).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -18994,7 +19120,9 @@
                   "anyOf": [
                     {
                       "properties": {
-                        "data_deleted": {},
+                        "data_deleted": {
+                          "type": "boolean"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -19903,6 +20031,58 @@
         }
       }
     },
+    "/api/payloads/helper-file": {
+      "get": {
+        "description": "`GET /api/payloads/helper-file?kind=bin|elf`: the helper as a file, with this engine's key in it.",
+        "parameters": [
+          {
+            "description": "`bin` (one file for any payload sender) or `elf` (for an ELF loader that runs already).",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The handler builds this answer in a way the generator cannot read."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The helper as a file: one .bin for any payload sender, or the .elf",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "none"
+        }
+      }
+    },
     "/api/payloads/sources": {
       "get": {
         "description": "`GET /api/payloads/sources` → `{\"sources\":[{id, name, host, owner, repo, asset_hint,\nreleases_url, current, versions:[{tag, file, path, size, downloaded_at}]}]}`.",
@@ -19928,6 +20108,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "503": {
             "$ref": "#/components/responses/Error",
@@ -20174,6 +20358,10 @@
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
           },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
@@ -20334,6 +20522,10 @@
           "403": {
             "$ref": "#/components/responses/Error",
             "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
           },
           "503": {
             "$ref": "#/components/responses/Error",
@@ -21116,7 +21308,7 @@
     },
     "/api/play/app/remove": {
       "post": {
-        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4.",
+        "description": "`POST /api/<app>/app/remove {addr, delete_data?}`: the PS4's uninstall of the app;\n`delete_data` also deletes its folder on the PS4 (`data_deleted`: it is gone now).",
         "parameters": [
           {
             "description": "`1` (or `true`): stop even though friends are playing.",
@@ -21149,7 +21341,9 @@
                   "anyOf": [
                     {
                       "properties": {
-                        "data_deleted": {},
+                        "data_deleted": {
+                          "type": "boolean"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -23238,7 +23432,7 @@
     },
     "/api/ps4/cleanup/delete": {
       "post": {
-        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more).",
+        "description": "`POST /api/ps4/cleanup/delete {addr, paths}`: one delete job on the PS4 for each path the\ncleanup rules allow (`jobs`, followed in `GET /api/ps4/jobs`); the others are `refused`\n(`changed`: a folder that is not empty any more; `later`: the PS4 was still busy with the ones\nbefore it when this answer was due, ask for it again).\n\nThe PS4 keeps 32 jobs at most and runs 8: a few are started at a time, and each one's end is\nread, which makes room for the next.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25768,9 +25962,138 @@
         }
       }
     },
+    "/api/ps4/goldhen/helper": {
+      "get": {
+        "description": "`GET /api/ps4/goldhen/helper?addr=` → `{on, path}`: whether the one-file helper is in the folder\nGoldHEN's LaunchPad lists. (Whether AutoRun starts it is set on the PS4 and not known here.)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "addr",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Whether the one-file helper is in GoldHEN's payloads folder",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "query",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      },
+      "post": {
+        "description": "`POST /api/ps4/goldhen/helper {addr}` → `{on, path}`: puts the one-file helper into the folder GoldHEN's\nLaunchPad lists. Once it is in the AutoRun queue there, GoldHEN starts it at every boot.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Addr"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "path": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Put the one-file helper into GoldHEN's payloads folder",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": true
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/health/fix": {
       "post": {
-        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update\nthe PS4 took the removal of and still has half a minute later is `still_there`.",
+        "description": "`POST /api/ps4/health/fix {addr, ids}` — `{results:[{id, ok, fix?, job?, error?}]}`. Scans\nagain first: an id that is no longer found is `not_found`, one with no fix `no_fix`. An update\nthe PS4 took the removal of and still has half a minute later is `still_there`; when the PS4\ndoesn't say whether it has it, why not.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -27199,7 +27522,7 @@
     },
     "/api/ps4/install/status": {
       "get": {
-        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy}`. An install nexHEN's installer took also says `via: \"nexhen\"`,\nand `message` when it failed.",
+        "description": "`GET /api/ps4/install/status?addr=&task=` → `{ok:true, task, transferred, length, error,\nrest_sec, preparing, local_copy, lately?}`. An install nexHEN's installer took also says\n`via: \"nexhen\"`, and `message` when it failed. `lately` (`{bytes_per_sec, reading}`): how the PS4\nfetched the package from this computer in the last half minute, after an even flow only.",
         "parameters": [
           {
             "in": "query",
@@ -29593,9 +29916,73 @@
         }
       }
     },
+    "/api/ps4/pair/forget": {
+      "post": {
+        "description": "`POST /api/ps4/pair/forget {addr}` → `{ok, had_key}`: the person says that the PS4 answering at\nthis address is theirs although its helper has another key than before (`wrong_console`): the\nold key is forgotten, and the next call keeps the new one. Nothing changes on the PS4.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddrOnly"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "had_key": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Accept the PS4 at this address although its helper has a new key",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
     "/api/ps4/payloads/send": {
       "post": {
-        "description": "`POST /api/ps4/payloads/send {addr, path, port?}` → `{ok, bytes, port, helper, status}`.\nThe file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an\nELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.\nPort: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.",
+        "description": "`POST /api/ps4/payloads/send {addr, path, port?, raw?}` → `{ok, bytes, port, helper, status}`.\nThe file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an\nELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.\nPort: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.\n\n`raw: true` sends the ELF loader as raw code: start code in front of it that loads and runs it,\nfor a loader that jumps into what it is sent and knows no ELF files (a GoldHEN whose BinLoader\non 9090 starts none). Only for an ELF loader the engine keeps (its own build from\n`POST /api/payloads/elf-loader`, or a release of the catalog's `elfldr` downloaded here), and\nnot to port 9021.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34371,7 +34758,7 @@
     },
     "/api/ps4/saves/backup": {
       "post": {
-        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4.",
+        "description": "`POST /api/ps4/saves/backup {addr, title_id, dest?}` → `{ok, title_id, folder, files, bytes}`:\nevery save of that title (each user that has one) into `<dest>/<title>/<date-time>/<user>/`\n(`dest`: the backup folder of the automatic backups when left out),\nwith `backup.json` describing it. Read-only on the PS4. No copy: 502 `unreachable` only when the\nPS4 did not answer, 422 `refused` for a file it does not give, 409 `file_keeps_changing`, 507\n`no_room_here` (this computer's disk is full), 500 `read_only_here` (the folder can't be written).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -34415,14 +34802,6 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error",
-            "description": "Conflict"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error",
-            "description": "Engine error"
           },
           "502": {
             "$ref": "#/components/responses/Error",
@@ -34820,6 +35199,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -34908,6 +35290,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35175,7 +35560,7 @@
     },
     "/api/ps4/saves/restore": {
       "post": {
-        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, safety_backup,\ntransfers:[ids], users:[..], skipped:[{user, why}]}`: puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
+        "description": "`POST /api/ps4/saves/restore {addr, title_id, folder}` → `{ok, title_id, folder,\nsafety_backup, transfers:[ids], users:[..], skipped:[{user, why}]}` (`folder`: the backup used,\nthe newest whole one when a game's folder was named): puts a backup's saves back over the\nPS4's own saves of that title (each user folder that already has saves for it; a user of a PS4\nbackup who has another folder since a reset is found by the account ID). First a\nsafety backup of what the PS4 has now. Refused while a game runs (409 `game_running`) and while\nuploads to this PS4 run or wait (409 `uploads_running`). Follow the uploads in\n`/api/transfers`: right before each is sent the PS4 is looked at again, and a save that changed\nsince is left alone (`save_changed`; save_pairs.rs).",
         "requestBody": {
           "content": {
             "application/json": {
@@ -35198,6 +35583,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35617,6 +36005,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -35655,10 +36046,6 @@
           "500": {
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
           },
           "default": {
             "$ref": "#/components/responses/Error",
@@ -39576,6 +39963,9 @@
                     },
                     {
                       "properties": {
+                        "folder": {
+                          "type": "string"
+                        },
                         "ok": {
                           "type": "boolean"
                         },
@@ -41700,7 +42090,7 @@
     },
     "/api/transfers/archive": {
       "post": {
-        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?, paused?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit. Answers `{id}`: follow it in `GET /api/transfers`.",
+        "description": "`POST /api/transfers/archive {addr, archive, dest, password?, excludes?, job_id?, paused?}`: queues an upload that\nextracts `archive` on this computer on the way, so its files land unpacked in the PS4 folder\n`dest` (keeping the archive's own folders, replacing files with the same names). Refused\nwith 507 `no_room` when it does not fit; with a `job_id` the upload itself looks, once the PS4 has\nsaid what it holds of that job, and ends `failed` with `no_room` before it sends anything. Answers `{id}`: follow it in `GET /api/transfers`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -43070,6 +43460,9 @@
     {
       "description": "Finding PS4s, the helper's status, pairing.",
       "name": "consoles"
+    },
+    {
+      "name": "data-folder"
     },
     {
       "description": "The engine itself: version, update check, logs, bug report, this description.",

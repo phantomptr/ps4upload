@@ -65,7 +65,7 @@ impl JournalLine {
             level: level.into(),
             code: code.into(),
             console: console.map(str::to_string),
-            msg: ps4upload_core::secret_text::without_secrets(msg).into_owned(),
+            msg: ps4upload_core::secret_text::without_secrets(&links_shown(msg)).into_owned(),
             id: None,
         }
     }
@@ -74,6 +74,29 @@ impl JournalLine {
         self.id = Some(id.to_string());
         self
     }
+}
+
+/// `msg` with each link as [`crate::link::shown`] has it: a transfer from a link is named by its
+/// address, any part of which can be the key to the file, and the journal is in bug reports.
+fn links_shown(msg: &str) -> String {
+    let mut out = String::with_capacity(msg.len());
+    let mut rest = msg;
+    while let Some(at) = [rest.find("http://"), rest.find("https://")]
+        .into_iter()
+        .flatten()
+        .min()
+    {
+        let link = &rest[at..];
+        let end = link
+            .find(|c: char| c.is_whitespace() || c == '"')
+            .unwrap_or(link.len());
+        // What the sentence goes on with is not the link's.
+        let own = link[..end].trim_end_matches([':', ',', ';', '.', ')']);
+        out.push_str(&rest[..at]);
+        out.push_str(&crate::link::shown(own));
+        rest = &link[own.len()..];
+    }
+    out + rest
 }
 
 /// UTC (year, month, day) of ms since the epoch (civil-from-days; no date crate).
@@ -412,6 +435,28 @@ mod tests {
     }
 
     const DAY: u64 = 86_400_000;
+
+    #[test]
+    fn a_links_key_is_not_in_the_journal() {
+        let line = |msg: &str| JournalLine::new("transfers", "info", "transfer_started", None, msg);
+        assert_eq!(
+            line("https://h.example/k3y/g.pkg?hm=s3cret -> /data/pkg: failed").msg,
+            "https://h.example/.../g.pkg -> /data/pkg: failed"
+        );
+        assert_eq!(
+            line("reading http://me:pw@h/d/0123abcd: HTTP 403 (https://h/a.pkg)").msg,
+            "reading http://h/...: HTTP 403 (https://h/a.pkg)"
+        );
+        // One that is shown already, and none.
+        for same in [
+            "https://h/.../g.pkg: HTTP 403",
+            "https://h/...",
+            "Game: done",
+            "",
+        ] {
+            assert_eq!(line(same).msg, same);
+        }
+    }
 
     #[test]
     fn day_file_names_are_utc_dates() {

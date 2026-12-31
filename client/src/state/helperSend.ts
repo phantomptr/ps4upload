@@ -7,7 +7,10 @@
  * place with a button for it says the same (components/HelperSendStatus), and none stays silent.
  *
  * Where the person said GoldHEN runs, a press that finds nothing on port 9021 goes on: the ELF
- * loader through GoldHEN's port 9090, then the helper (lib/loaderStart).
+ * loader through GoldHEN's port 9090, then the helper (lib/loaderStart). When port 9021 is still
+ * closed after that, the ELF loader goes once more in its other form (an ELF, or raw code: GoldHEN's
+ * loader was made for that, and may start nothing else), and the form that opened the port goes
+ * first from then on.
  */
 import { create } from "zustand";
 import {
@@ -27,9 +30,9 @@ import { logAction } from "../lib/appLog";
 import { errorText, helperSendError } from "../lib/errorText";
 import { busyText, replaceCheck, workText } from "../lib/helperGuard";
 import { isLoaderClosed, showLoaderHelp, startElfLoader, type LoaderChoice, type LoaderStep } from "../lib/loaderStart";
-import { ELF_LOADER_PORT, usePayloadsStore } from "../lib/payloads";
+import { ELF_LOADER_PORT, loaderForms, usePayloadsStore, type LoaderForm } from "../lib/payloads";
 import { track, useActivity } from "./activity";
-import { recheckSoon } from "./consoleStatus";
+import { recheckSoon, useConsoleStatusStore } from "./consoleStatus";
 import { silenceNoticeFor, useHelperSilenceStore } from "./helperSilence";
 import { tr } from "./lang";
 import { meshFor, refreshMesh } from "./mesh";
@@ -132,8 +135,9 @@ function stillTheOld(now: ConsoleStatus, { before, ours }: Seen): boolean {
 }
 
 /** Whether the helper may be sent to `addr` now, asking what needs asking: "confirmed" when the
- *  person agreed to something the engine would otherwise refuse. */
-async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise<"no" | "yes" | "confirmed"> {
+ *  person agreed to something the engine would otherwise refuse. `ps4` names it in every question: they
+ *  come seconds after the press, maybe with another PS4 on show or a second send under way. */
+async function mayReplace(addr: string, ps4: string, explained: boolean, seen: Seen): Promise<"no" | "yes" | "confirmed"> {
   let agreed = explained;
   const [status, engine] = await Promise.all([
     getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).catch((e: unknown) => {
@@ -158,13 +162,14 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
   const check = replaceCheck(status, mesh.error ? null : mesh.state, engine?.version || null);
   if (!check) return agreed ? "confirmed" : "yes";
   if (check.same) {
-    await asker?.alert({ title: tr("helper_already_title"), body: tr("helper_already_body", { version: check.same }) });
+    await asker?.alert({ title: tr("helper_already_title"), body: `${ps4}\n${tr("helper_already_body", { version: check.same })}` });
     return "no";
   }
   if (check.downgrade) {
     const ok = await asker?.confirm({
       title: tr("mesh_downgrade_title", check.downgrade),
       body: tr("mesh_downgrade_body"),
+      details: [ps4],
       confirmLabel: tr("mesh_downgrade_confirm"),
       danger: true,
     });
@@ -175,6 +180,7 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
     const ok = await asker?.confirm({
       title: tr("mesh_busy_title"),
       body: tr("mesh_busy_body", { work: busyText(tr, check.busy) }),
+      details: [ps4],
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
@@ -184,6 +190,7 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
     const ok = await asker?.confirm({
       title: tr("helper_replace_console_busy_title"),
       body: tr("helper_replace_console_busy_body", { work: workText(tr, check.work) }),
+      details: [ps4],
       confirmLabel: tr("mesh_busy_confirm"),
       danger: true,
     });
@@ -198,10 +205,21 @@ async function mayReplace(addr: string, explained: boolean, seen: Seen): Promise
   return agreed ? "confirmed" : "yes";
 }
 
+const FORM_WORDS: Record<LoaderForm, string> = { elf: "as an ELF", raw: "as raw code" };
+
 /** One send of the helper, with the ELF loader started through GoldHEN before it (`first`), or when
  *  nothing took it on port 9021 and the person said GoldHEN runs there. `why` gets what to say when
- *  that did not work. */
-async function deliver(addr: string, port: number, confirmed: boolean, first: LoaderChoice | undefined, away: boolean, why: (text: string) => void): Promise<void> {
+ *  that did not work. `forms`: the forms of the ELF loader still to try, the next one first. */
+async function deliver(
+  addr: string,
+  port: number,
+  confirmed: boolean,
+  first: LoaderChoice | undefined,
+  away: boolean,
+  why: (text: string) => void,
+  forms: readonly LoaderForm[] = loaderForms(usePayloadsStore.getState().said[addr]?.form),
+): Promise<void> {
+  const [form = "elf", other] = forms;
   if (first) {
     try {
       await startElfLoader(
@@ -211,13 +229,22 @@ async function deliver(addr: string, port: number, confirmed: boolean, first: Lo
           sources: () => listPayloadSources(),
           download: (id, tag) => downloadPayload(id, tag),
           own: () => ownElfLoader(),
-          send: (a, path, p) => track("payload", "elfldr", { addr: a, detail: String(p) }, () => sendPayloadFile(a, path, p)),
+          send: (a, path, p, raw) => track("payload", "elfldr", { addr: a, detail: String(p) }, () => sendPayloadFile(a, path, p, { raw })),
           wait: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
         },
         (step) => show(addr, { kind: "busy", step: `loader_${step}` }),
+        form,
       );
     } catch (e) {
-      why(isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e));
+      if (isLoaderClosed(e) && !other) {
+        // Port 9090 took the other form moments ago and is gone now: that form stopped it. After a
+        // restart of the PS4 this one goes first, and by itself: the person started the loader
+        // through GoldHEN here, and its port took a file.
+        usePayloadsStore.getState().say(addr, { runs: "goldhen", form });
+        why(tr("loader_closed_9090_gone"));
+      } else {
+        why(isLoaderClosed(e) ? tr("loader_closed_9090_closed") : errorText(tr, e));
+      }
       throw e;
     }
   }
@@ -226,15 +253,19 @@ async function deliver(addr: string, port: number, confirmed: boolean, first: Lo
     await sendHelper(addr, undefined, port, confirmed);
   } catch (e) {
     if (!showLoaderHelp(e, port)) throw e;
+    if (first && other) {
+      logAction(`send helper: port 9021 is still closed after the ELF loader went ${FORM_WORDS[form]}, sending it ${FORM_WORDS[other]}`);
+      return deliver(addr, port, confirmed, first, away, why, [other]);
+    }
     if (first) why(tr("loader_closed_still"));
     if (first || away || usePayloadsStore.getState().said[addr]?.runs !== "goldhen") throw e;
     const choice = await loaderChoiceNow(addr);
     if (choice.kind === "none" || choice.kind === "ask") throw e;
     logAction("send helper: nothing on port 9021, starting the ELF loader through port 9090");
-    return deliver(addr, port, confirmed, choice, away, why);
+    return deliver(addr, port, confirmed, choice, away, why, forms);
   }
-  // It worked through GoldHEN: from now on one press does both.
-  if (first) usePayloadsStore.getState().say(addr, { runs: "goldhen" });
+  // It worked through GoldHEN: from now on one press does both, with the form that opened the port.
+  if (first) usePayloadsStore.getState().say(addr, { runs: "goldhen", form });
 }
 
 /** What a failed send leaves on show. */
@@ -247,17 +278,37 @@ function failure(e: unknown, port: number, away: boolean, first: boolean, why: s
   return { kind: "failed", text: helperSendError(tr, e) };
 }
 
+/** Until the shell's own look at this PS4 finds the new helper up, or `ms` are over: it looks often
+ *  after a send, and what it knows is not to be waited for once more. */
+function shellSees(addr: string, seen: Seen, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const from = Date.now();
+    const end = (up: boolean) => {
+      clearTimeout(timer);
+      stop();
+      resolve(up);
+    };
+    const timer = setTimeout(() => end(false), ms);
+    const stop = useConsoleStatusStore.subscribe((s) => {
+      const now = s.byAddr[addr];
+      if (now?.status?.helperUp && (now.at ?? 0) >= from && !stillTheOld(now.status, seen)) end(true);
+    });
+  });
+}
+
 /** Asks until the helper that was just sent answers, for about a minute. */
 async function awaitAnswer(addr: string, seen: Seen): Promise<void> {
   const mine: HelperSendView = { kind: "busy", step: "start" };
   show(addr, mine);
   for (const until = Date.now() + ANSWER_MS; Date.now() < until; ) {
-    await new Promise((r) => setTimeout(r, ASK_MS));
+    const known = await shellSees(addr, seen, ASK_MS);
     if (viewOf(addr) !== mine) return;
-    const up = await getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).then(
-      (s) => s.helperUp && !stillTheOld(s, seen),
-      () => false,
-    );
+    const up =
+      known ||
+      (await getConsoleStatus(addr, { quiet: true, timeoutMs: 5000 }).then(
+        (s) => s.helperUp && !stillTheOld(s, seen),
+        () => false,
+      ));
     if (viewOf(addr) !== mine) return;
     if (!up) continue;
     recheckSoon(addr);
@@ -279,6 +330,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
   show(addr, { kind: "busy", step: "check" });
   const port = opts.startLoader ? ELF_LOADER_PORT : (opts.port ?? usePayloadsStore.getState().helperPortFor(addr));
   const seen: Seen = { away: false, before: null, ours: null };
+  const ps4 = name && name !== addr ? `${name} (${addr})` : addr;
   let why: string | undefined;
   const send = async (confirmed: boolean) => {
     const { start, finish } = useActivity.getState();
@@ -293,7 +345,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
     }
   };
   try {
-    const may = await mayReplace(addr, opts.explained === true, seen);
+    const may = await mayReplace(addr, ps4, opts.explained === true, seen);
     if (may === "no") {
       show(addr, undefined);
       return false;
@@ -309,6 +361,7 @@ export async function sendHelperTo(addr: string, name: string | undefined, opts:
       const ok = await asker.confirm({
         title: tr(newer ? "notif_helper_newer_title" : "mesh_busy_title"),
         body: newer ? tr("mesh_downgrade_body") : helperSendError(tr, e),
+        details: [ps4],
         confirmLabel: tr(newer ? "mesh_downgrade_confirm" : "mesh_busy_confirm"),
         danger: true,
       });

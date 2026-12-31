@@ -637,6 +637,72 @@ mod tests {
         assert!(e.to_string().contains("dictionary"), "{e}");
     }
 
+    /// A `.7z` that is only a header: `header` as it stands, with good checksums.
+    fn only_a_header(path: &Path, header: &[u8]) {
+        let crc = |b: &[u8]| {
+            !b.iter().fold(!0u32, |c, &x| {
+                (0..8).fold(c ^ u32::from(x), |c, _| {
+                    (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg())
+                })
+            })
+        };
+        let mut start = vec![0u8; 8]; // where the header is: right behind the start header
+        start.extend((header.len() as u64).to_le_bytes());
+        start.extend(crc(header).to_le_bytes());
+        let mut file = vec![b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C, 0, 4];
+        file.extend(crc(&start).to_le_bytes());
+        file.extend(start);
+        file.extend(header);
+        std::fs::write(path, file).unwrap();
+    }
+
+    /// Why opening an archive that is only `header` fails.
+    fn refusal(header: &[u8]) -> String {
+        let s = Scratch::new("7z-crafted");
+        let p = s.0.join("crafted.7z");
+        only_a_header(&p, header);
+        let opened = SevenzSource::open(&p, &OpenOptions::default());
+        opened.err().expect("refused").to_string()
+    }
+
+    /// A compressed header whose one LZMA2 coder has this dictionary, unpacking to `size`.
+    fn compressed_header(dictionary: u8, size: &[u8]) -> Vec<u8> {
+        let head = [
+            0x17, 0x06, 0, 1, 0x09, 1, 0, 0x07, 0x0B, 1, 0, 1, 0x21, 0x21, 1, dictionary, 0x0C,
+        ];
+        [&head[..], size, &[0, 0]].concat()
+    }
+
+    #[test]
+    fn a_header_that_unpacks_to_gigabytes_is_refused() {
+        // 0xF0 + 4 bytes: 4 GiB - 1.
+        let e = refusal(&compressed_header(16, &[0xF0, 0xFF, 0xFF, 0xFF, 0xFF]));
+        assert!(e.contains("too large"), "{e}");
+        // A small one with a 4 GiB dictionary: refused for its memory.
+        let e = refusal(&compressed_header(40, &[100]));
+        assert!(e.contains("cannot read"), "{e}");
+    }
+
+    #[test]
+    fn a_crafted_chain_of_coders_is_refused() {
+        // Coders that copy, each 1 in and 1 out: `n` of them with these (in, out) pairs.
+        let chain = |n: u8, pairs: &[(u8, u8)]| {
+            let mut h = vec![0x17, 0x06, 0, 1, 0x09, 1, 0, 0x07, 0x0B, 1, 0, n];
+            h.extend([0x01, 0x00].repeat(usize::from(n)));
+            h.extend(pairs.iter().flat_map(|&(i, o)| [i, o]));
+            h.push(0x0C);
+            h.extend(vec![1u8; usize::from(n)]);
+            h.extend([0, 0]);
+            h
+        };
+        let line: Vec<(u8, u8)> = (1..100).map(|i| (i, i - 1)).collect();
+        let e = refusal(&chain(100, &line));
+        assert!(e.contains("too many coders"), "{e}");
+        // 0 → 1 → 2 → 1 → …
+        let e = refusal(&chain(4, &[(1, 0), (2, 1), (1, 2)]));
+        assert!(e.contains("bound twice"), "{e}");
+    }
+
     #[test]
     fn a_cut_short_archive_is_damaged() {
         let s = Scratch::new("7z-short");

@@ -2,6 +2,7 @@
  * files, in a temporary folder. */
 #include "shell.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -62,6 +63,83 @@ static int there_part(const char *dir) {
     yes = text && strstr(text, "ps4u-part") != NULL;
     free(text);
     return yes;
+}
+
+/* Links at the names a copy takes for its temporary file (.ps4u-part-<n>) in `dir`, each to
+ * `target`; and how many of them are still links. */
+static void plant_parts(const char *dir, unsigned from, unsigned to, const char *target) {
+    char p[1200];
+    unsigned n;
+    for (n = from; n <= to; n++) {
+        snprintf(p, sizeof p, "%s/.ps4u-part-%u", dir, n);
+        CHECK(symlink(target, p) == 0);
+    }
+}
+static unsigned planted_left(const char *dir, unsigned from, unsigned to, int remove_them) {
+    char p[1200];
+    struct stat st;
+    unsigned n, links = 0;
+    for (n = from; n <= to; n++) {
+        snprintf(p, sizeof p, "%s/.ps4u-part-%u", dir, n);
+        if (lstat(p, &st) == 0 && S_ISLNK(st.st_mode)) links++;
+        if (remove_them) (void)unlink(p);
+    }
+    return links;
+}
+static int file_is(const char *path, const char *text) {
+    char got[256];
+    FILE *f = fopen(path, "rb");
+    size_t n;
+    if (!f) return 0;
+    n = fread(got, 1, sizeof got - 1, f);
+    fclose(f);
+    got[n] = 0;
+    return !strcmp(got, text);
+}
+
+/* A copy writes into a temporary file beside its target. A link put at that name must never be
+ * written through: it could name any file on the PS4, the helper's list of trusted devices too. */
+static void planted_links(const char *real) {
+    char victim[1100], p[1200];
+    FILE *f;
+    int fd;
+    snprintf(victim, sizeof victim, "%s-victim", real); /* beside the shell's folder: not its to write */
+    f = fopen(victim, "w");
+    CHECK(f != NULL);
+    if (!f) return;
+    fputs("trusted devices", f);
+    fclose(f);
+    plant_parts(real, 1, 64, victim);
+    CHECK(ran("cp 'a/b/one two.txt' planted.txt", 0, "") && ran("cat planted.txt", 0, "second line"));
+    CHECK(file_is(victim, "trusted devices"));
+    CHECK(planted_left(real, 1, 64, 0) == 64); /* none taken, none removed */
+    snprintf(p, sizeof p, "%s/planted.txt", real);
+    {
+        struct stat st;
+        CHECK(lstat(p, &st) == 0 && S_ISREG(st.st_mode)); /* the copy is a file of its own, not a link moved there */
+    }
+    /* every name it would try is taken: the copy fails and says so; still nothing is written through */
+    plant_parts(real, 65, 600, victim);
+    CHECK(ran("cp 'a/b/one two.txt' planted2.txt", 1, ".ps4u-part-"));
+    CHECK(file_is(victim, "trusted devices"));
+    snprintf(p, sizeof p, "%s/planted2.txt", real);
+    CHECK(!there(p));
+    (void)planted_left(real, 1, 600, 1);
+    CHECK(ran("cp 'a/b/one two.txt' planted2.txt", 0, "") && ran("cat planted2.txt", 0, "second line"));
+    CHECK(ran("rm planted.txt planted2.txt", 0, "") && !there_part("."));
+    CHECK(unlink(victim) == 0);
+
+    /* `cp -r` keeps to the size a single copy keeps to: a file past 256 MiB is left out and named
+     * (it has no bytes on the drive: only its length is that big) */
+    snprintf(p, sizeof p, "%s/a/big.bin", real);
+    fd = open(p, O_WRONLY | O_CREAT, 0644);
+    CHECK(fd >= 0 && ftruncate(fd, 256LL * 1024 * 1024 + 1) == 0);
+    if (fd >= 0) close(fd);
+    CHECK(ran("cp -r a a3", 1, "more than 256 MiB; copy it in Files"));
+    CHECK(ran("cat 'a3/b/one two.txt'", 0, "second line") && ran("ls a3", 0, "b"));
+    snprintf(p, sizeof p, "%s/a3/big.bin", real);
+    CHECK(!there(p));
+    CHECK(ran("rm -rf a3 a/big.bin", 0, ""));
 }
 
 static void words(void) {
@@ -167,6 +245,7 @@ static void files(const char *root) {
     CHECK(ran("ls -a a2", 0, "copy.txt"));
     CHECK(ran("find a2", 0, "copy.txt") && !there_part("a2"));
     CHECK(ran("cp a2/copy.txt missing a2/b", 1, "missing") && ran("cat a2/b/copy.txt", 0, "last"));
+    planted_links(real);
     /* A link is removed, not followed; chmod -R leaves what it points at alone. */
     CHECK(ran("ln -s ../a a2/link", 0, ""));
     CHECK(ran("chmod -R 700 a2", 0, "") && ran("chmod 9z a2", 1, "invalid"));

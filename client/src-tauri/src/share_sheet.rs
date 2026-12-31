@@ -1,11 +1,12 @@
 //! A PS4 screenshot or clip handed to Android's own share sheet (Screenshots & Clips › Share;
-//! `client/src/lib/captureShare.ts`).
+//! `client/src/lib/captureShare.ts`), and a bug report (Bug Report › Share): the Android app writes
+//! a report into its own folder, where nobody but the app can read it.
 //!
 //! The copy that is shared sits in a folder of its own under the app's cache, `share/<unique>/`,
 //! never among the phone's files: `share_sheet_new` makes the folder and lets the page write that
 //! one file (as a save dialog does for the path picked in it), the page downloads the capture
-//! there, and `share_sheet_open` hands it on. Only a picture or clip in such a folder can be
-//! shared.
+//! there, and `share_sheet_open` hands it on. Only a picture, a clip or a bug report in such a
+//! folder can be shared.
 //!
 //! The other app reads the file through the FileProvider the Tauri project template declares
 //! (scripts/release/android-postinit-patch.sh checks that it is there). Android never says when
@@ -65,13 +66,36 @@ pub fn sweep(app: &AppHandle) {
     }
 }
 
-/// The type of a picture or clip, by its name.
+/// Whether `name` is a bug report's, as the engine names them:
+/// `ps4upload-report-YYYYMMDD-HHMMSS.zip`, with `-2`, `-3`... for one made in the same second
+/// (engine `bugreport.rs`, `is_report_name`). No other zip is shared.
+fn is_report_name(name: &str) -> bool {
+    let Some(rest) = name
+        .strip_prefix("ps4upload-report-")
+        .and_then(|r| r.strip_suffix(".zip"))
+    else {
+        return false;
+    };
+    let digits = |s: &str, n: std::ops::RangeInclusive<usize>| {
+        n.contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit())
+    };
+    let mut parts = rest.split('-');
+    let (Some(day), Some(time), again, None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    digits(day, 8..=8) && digits(time, 6..=6) && again.is_none_or(|n| digits(n, 1..=4))
+}
+
+/// The type of what may be shared, by its name: a picture, a clip, or a bug report.
 fn media_type(name: &str) -> Option<&'static str> {
     let (_, ext) = name.rsplit_once('.')?;
     Some(match ext.to_ascii_lowercase().as_str() {
         "jpg" | "jpeg" => "image/jpeg",
         "png" => "image/png",
         "mp4" => "video/mp4",
+        "zip" if is_report_name(name) => "application/zip",
         _ => return None,
     })
 }
@@ -80,7 +104,7 @@ fn media_type(name: &str) -> Option<&'static str> {
 fn new_copy(root: &Path, name: &str) -> Result<PathBuf, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     if media_type(name).is_none() || name.contains(['/', '\\', '\0']) {
-        return Err(format!("not a picture or clip: {name:?}"));
+        return Err(format!("not a picture, a clip or a bug report: {name:?}"));
     }
     sweep_older(root, KEEP);
     let nanos = std::time::SystemTime::now()
@@ -147,7 +171,7 @@ pub async fn share_sheet_open(app: AppHandle, path: String) -> Result<(), String
             .file_name()
             .and_then(|n| n.to_str())
             .and_then(media_type)
-            .ok_or_else(|| format!("not a picture or clip: {}", path.display()))?;
+            .ok_or_else(|| format!("not a picture, a clip or a bug report: {}", path.display()))?;
         send(&root, &path, mime)?;
         std::thread::spawn(move || {
             std::thread::sleep(KEEP);
@@ -325,6 +349,23 @@ mod tests {
         assert_ne!(a, b);
         assert!(copy_folder(&root, &a).unwrap().is_dir());
         for bad in ["../x.jpg", "a/b.jpg", "x.apk", "x", "a\\b.png", ""] {
+            assert!(new_copy(&root, bad).is_err(), "{bad:?}");
+        }
+        // A bug report under its own name, and no other zip.
+        let report = new_copy(&root, "ps4upload-report-20261230-195812.zip").unwrap();
+        assert!(copy_folder(&root, &report).unwrap().is_dir());
+        assert_eq!(
+            media_type("ps4upload-report-20261230-195812-2.zip"),
+            Some("application/zip")
+        );
+        for bad in [
+            "games.zip",
+            "ps4upload-report-.zip",
+            "ps4upload-report-20261230-195812.zip.apk",
+            "ps4upload-report-2026123-195812.zip",
+            "ps4upload-report-20261230-195812-2-3.zip",
+            "../ps4upload-report-20261230-195812.zip",
+        ] {
             assert!(new_copy(&root, bad).is_err(), "{bad:?}");
         }
         let _ = std::fs::remove_dir_all(&root);

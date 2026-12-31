@@ -6,6 +6,82 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **The helper as one file, `ps4upload-helper.bin`.** It starts the ELF loader and the helper by itself: from a
+  jailbreak page, any payload sender, or a USB stick. Get it in **Payloads > Send** or from the release. Not tested
+  on a PS4 yet.
+- **GoldHEN can start the helper at every boot.** On Connection, under **After a restart**, one button puts the file on
+  the PS4 and the steps for GoldHEN's AutoRun are beside it. The app keeps it up to date. Not tested on a PS4 yet.
+- **Hide or pin Play and Rooms** in the sidebar, like every other screen. **Edit** beside **Pinned** shows arrows to
+  change the order.
+- **New here?** While no PS4 is added, Home and Add a PS4 link to the first steps: from the network to your first
+  game and save backups.
+- **A short break when a job starts no longer fails it.** If the PS4 answered a moment ago, the app waits up to 10
+  seconds for it. Not tested on a PS4 yet.
+- **A PS4 that was reset can be connected again.** Its helper then has a new key, and the app only said that a
+  different PS4 answers there, with no way on. Connection now has **It's my PS4** for that.
+- **A slow install says why, where that is certain:** reading the package on this computer holds it back, or the
+  connection runs at the limit of 100 Mbit, which is most often the cable. Not tested on a PS4 yet.
+- **Help pages:** PS4Upload on a NAS, step by step, and how to build it yourself on Windows, macOS and Linux.
+- **GoldHEN: "The ELF loader was sent, but port 9021 stays closed".** Two people reported this on firmware the
+  ELF loader knows: GoldHEN took the file and never started it. One of them found the cause: with GoldHEN
+  2.4b18.7 it never started, and after updating to 2.4b18.10 it did. The message now says so. And when port 9021
+  is still closed after the `.elf`, the app sends the same ELF loader once more as a `.bin` file by itself, which
+  GoldHEN's loader was first made for, and uses the way that worked first from then on. The `.bin` way is not
+  tested on a PS4 yet.
+- **Bug reports show why the ELF loader or the helper doesn't start.** For 40 seconds after it sends one of them,
+  the app listens to what the PS4 itself says (the Klog Server of GoldHEN and nexHEN), and a bug report made
+  afterwards has it, also when the helper never answered. It only listens, and nothing is sent anywhere unless you
+  share the report. If you are stuck at "port 9021 stays closed": turn on Klog Server in GoldHEN's Server
+  Settings, press Send helper once more, then create a bug report. Not tested on a PS4 yet.
+- **Bug reports can be taken off a phone, and say which app made them.** A report made in the Android app stayed
+  in a folder that only developer tools reach: there is a **Share** button now, and in a browser a **Download**
+  button (the report lies on the computer the engine runs on). Every report said "App: unknown": it now names
+  the app's version, and the device the app runs on (which kind of app, its screen, the controllers it sees).
+  Reported from a real PlayStation Portal. Share is not tested on a phone yet.
+- **Save backups are safer.** A backup that was cut short is never restored as "the newest" any more. Automatic
+  backups that fail because the disk is full or a file can't be read now tell you; before, they failed silently.
+  An emptied folder, a computer clock that was wrong, or a USB drive shared by two PS4s no longer pushes out good
+  backups. Not tested on a PS4 yet.
+- **USB saves say when they are really copied**, not when the copy has only started. Copies, moves, unzips and PS4
+  backups end in Activity even after you leave their page.
+- **Remote Play on Windows:** no more "play in full screen" card after leaving full screen, and the menu bar stays
+  away while the mouse comes back.
+- **Uploads and the queue:** "Send now" no longer brings a cancelled or paused upload back. Resuming a mostly sent
+  archive is no longer refused for space it already used. After a restart the queue never follows an old install.
+  An upload that changed while it was sent says so in the queue.
+- **Automations:** "Rest mode" waits until the whole queue is done, and only says "resting" when the PS4 really
+  went quiet. A package whose install has an unknown end is not installed a second time.
+- **Servers and links, security:** a server you added, a payload's download page or a link can no longer send the
+  app to addresses inside your home or to this computer. A password typed into the Server field is moved to its own
+  protected field. Keys in download links no longer show up in logs or bug reports.
+- **Servers and links:** errors now say what really failed, with a hint that fits. Testing a server you edit accepts
+  the key you already trusted, and slow payload downloads can finish. A payload source that keeps its files at a
+  different home address is refused now; add it with that address.
+- **Helper on the PS4, security:** the pairing code is shown on the TV only and can no longer be read from the
+  notification list. Saved network share passwords moved to a protected folder that file access can't reach. A
+  download can't be redirected into your home network.
+- **Helper on the PS4:** if an old helper hangs, the TV now says to restart the PS4 instead of "already running".
+  Minion: an install that got lost is no longer shown as installed, and one slow cheat list no longer blocks every
+  page. When the PS4 doesn't say whether a game runs, saves are left alone. Logs no longer grow without limit.
+  Not tested on a PS4 yet.
+- **Docker, on a NAS above all:** when the engine can't write to its data folder, the app says so on every screen:
+  whose folder it is, who the engine runs as, and the command that repairs it. Before, every PS4 just failed with
+  "the engine has no data folder".
+- **Clean Up:** the later parts of a package in parts are left alone while it installs. More than about 30
+  leftovers are now deleted in one go instead of being reported as "not deleted". A file being uploaded from
+  another device is recognised even when the PS4's clock is wrong.
+- **Updating Play or Minion on the PS4** checks first that the PS4 can reach this computer. Before, the old
+  version was removed and then the new one could not be fetched.
+- **A list the PS4 did not send is an error now**, not "nothing is missing" or "no captures". Health also says
+  why a repair did not work.
+- **A damaged or tampered .7z file** is refused when it is opened. A crafted one could make the app run out of
+  memory, stop, or never finish.
+- **Remote Play on a PlayStation Portal, a phone or a TV:** "Ctrl+Alt to release" no longer sits on the picture
+  where there is no mouse, and the white layer that lay over the whole app after pressing a direction button first
+  is gone. Reported from a real PlayStation Portal; the fix was measured on an Android 13 emulator, not on a Portal.
+
+## 14.0.20
+
 - **Web page: drop files and whole folders anywhere on Upload & Install.** Drop files, folders or a mix, or choose
   a folder; subfolders are kept. If the computer running the engine doesn't have enough space, you are told before
   anything is copied. If a file fails or you press Cancel, what arrived whole stays on the list and a half-copied

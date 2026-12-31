@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { HelperFiles } from "../../components/HelperFiles";
 import { FilePlus, Loader2, PackageOpen, Send, TriangleAlert, Upload, X } from "lucide-react";
 import { BrowserPick } from "../../components/BrowserPick";
 import { Button } from "../../components/Button";
@@ -167,6 +168,7 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
           </ul>
         )}
       </Card>
+      <HelperFiles />
       <PlaylistsPanel addr={addr} />
     </>
   );

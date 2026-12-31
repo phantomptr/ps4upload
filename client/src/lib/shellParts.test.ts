@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import appSource from "../App.tsx?raw";
 import paletteSource from "../components/CommandPalette.tsx?raw";
-import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS, filterNavItems, groupNavItems, navMoved } from "../layout/navItems";
+import { ALL_NAV_ITEMS, HELP_ITEMS, NAV_ITEMS, filterNavItems, groupNavItems, navMoved, UNSECTIONED_NAV_ITEMS } from "../layout/navItems";
 import type { ActivityEntry } from "./activity";
 import { activityStats } from "./activityStats";
 import { MAX_SHOTS, MAX_SHOT_BYTES, draftJson, includedParts, parseDraft, shotProblem } from "./bugDraft";
@@ -22,7 +22,7 @@ describe("navigation", () => {
       "nav_section_diagnostics",
       "nav_section_app",
     ]);
-    expect(FIXED_NAV_ITEMS.map((i) => i.to)).toEqual(["/home", "/play", "/rooms", "/bug-report", "/thanks"]);
+    expect(UNSECTIONED_NAV_ITEMS.map((i) => i.to)).toEqual(["/home", "/play", "/rooms", "/bug-report", "/thanks"]);
   });
 
   it("reaches every screen the app has from the sidebar, Help or the command palette", () => {

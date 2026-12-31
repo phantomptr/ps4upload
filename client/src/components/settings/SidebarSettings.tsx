@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Pin, PinOff } from "lucide-react";
 import { Button } from "../Button";
-import { NAV_ITEMS } from "../../layout/navItems";
+import { ALL_NAV_ITEMS } from "../../layout/navItems";
 import { isArrangeable, toggleHidden, togglePin } from "../../layout/navPrefs";
 import { useTr } from "../../state/lang";
 import { useSettings } from "../../state/settings";
@@ -12,7 +12,7 @@ export function SidebarSettings() {
   const hidden = useSettings((s) => s.hiddenNav);
   const pinned = useSettings((s) => s.pinnedNav);
   const set = useSettings((s) => s.set);
-  const items = NAV_ITEMS.filter((i) => isArrangeable(i.to));
+  const items = ALL_NAV_ITEMS.filter((i) => isArrangeable(i.to));
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">

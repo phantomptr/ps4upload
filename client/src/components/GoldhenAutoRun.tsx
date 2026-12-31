@@ -12,6 +12,7 @@ import { followTransfers, useActivity } from "../state/activity";
 import { useTr } from "../state/lang";
 import { useLoaderChoice } from "../state/ps4Firmware";
 import { Button } from "./Button";
+import { GoldhenHelper } from "./GoldhenHelper";
 
 /** Where LaunchPad looks for payloads. */
 const FOLDER = "/data/payloads";
@@ -22,8 +23,8 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [error, setError] = useState("");
-  // No loader for this firmware (or none known): nothing to put there.
-  if (choice.kind === "none" || choice.kind === "ask") return null;
+  // No loader for this firmware (or none known): only the helper, which brings its own.
+  if (choice.kind === "none" || choice.kind === "ask") return <GoldhenHelper addr={addr} />;
 
   const put = async () => {
     setBusy(true);
@@ -44,6 +45,8 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
   };
 
   return (
+    <>
+    <GoldhenHelper addr={addr} />
     <div className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] border border-[var(--glass-edge)] p-3 text-sm" data-testid="goldhen-autorun">
       <span className="font-medium">{tr("goldhen_auto_title")}</span>
       <p className="text-[var(--color-muted)]">{tr("goldhen_auto_steps")}</p>
@@ -64,5 +67,6 @@ export function GoldhenAutoRun({ addr }: { addr: string }) {
         </p>
       )}
     </div>
+    </>
   );
 }

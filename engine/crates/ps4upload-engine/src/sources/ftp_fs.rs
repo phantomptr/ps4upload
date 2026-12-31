@@ -54,7 +54,7 @@ async fn timed<T>(
     fut: impl std::future::Future<Output = Result<T, RemoteError>>,
 ) -> Result<T, RemoteError> {
     tokio::time::timeout(STEP, fut).await.unwrap_or_else(|_| {
-        Err(RemoteError::Io(format!(
+        Err(RemoteError::Unreachable(format!(
             "{host}: no answer to {what} after 30 s"
         )))
     })
@@ -424,7 +424,7 @@ pub(super) async fn certificate_fingerprint(addr: &str) -> Result<String, Remote
     };
     tokio::time::timeout(STEP, attempt)
         .await
-        .map_err(|_| RemoteError::Io(format!("{addr}: no answer to TLS after 30 s")))??;
+        .map_err(|_| RemoteError::Unreachable(format!("{addr}: no answer to TLS after 30 s")))??;
     let shown = seen.lock().unwrap_or_else(|e| e.into_inner()).clone();
     shown.ok_or_else(|| RemoteError::Io(format!("{addr}: the server showed no certificate")))
 }
@@ -549,7 +549,9 @@ async fn sign_in(t: &Target) -> Result<SignedIn, RemoteError> {
     if t.tls && !implicit {
         let secured = tokio::time::timeout(STEP, ftp.into_secure(secure()?, &domain))
             .await
-            .map_err(|_| RemoteError::Io(format!("{addr}: no answer to TLS after 30 s")))?;
+            .map_err(|_| {
+                RemoteError::Unreachable(format!("{addr}: no answer to TLS after 30 s"))
+            })?;
         ftp = secured.map_err(tls_failed)?;
     }
     let (user, pass) = if t.conn.user.is_empty() {
@@ -3144,7 +3146,7 @@ mod tests {
         // Read in part: its connection is kept for the rest.
         assert!(right(0, &old.read_at(0, 1 << 18).await.unwrap()));
 
-        pool.lost(&id).await;
+        pool.lost(&store, &id).await;
         let new = open("/new.bin").await.unwrap();
         assert!(right(0, &new.read_at(0, 1 << 18).await.unwrap()));
         assert_eq!(pool.connects(), 2);

@@ -14,6 +14,11 @@
 /* 0 when the PS4 took it (sceKernelSendNotificationRequest's answer otherwise). One at a time. */
 int notify(const char *msg);
 void notifyf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* The pairing toast: "PS4Upload pairing: enter 123456 in the app (<device>)". Shown on the screen
+ * and NOT kept in the list: the code proves that someone is at the TV, and notif.list is read by
+ * every connected device (and by the engine's API), which could then pair a device with nobody
+ * there. Same answer as notify. */
+int notify_pair_code(const char *peer_name, uint32_t code);
 
 /* The text methods; each 0 with the reply in out, or -1 when it does not fit. */
 int notify_toast_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);

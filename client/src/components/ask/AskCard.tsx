@@ -6,6 +6,7 @@ import { logAction } from "../../lib/appLog";
 import { QUESTIONS, ABOUT_A_GAME, type Asked, type Named } from "../../lib/ask/understand";
 import { errorText } from "../../lib/errorText";
 import { useConsolesStore } from "../../state/consoles";
+import { selectAndGo } from "../../state/selectAndGo";
 import { useTr } from "../../state/lang";
 import { Button } from "../Button";
 import { answerTo, taskFor } from "./tasks";
@@ -40,7 +41,7 @@ export function AskCard({ asked, games, first, onClose }: { asked: Asked; games:
   const nameOf = (id: string) => games.find((g) => g.id === id)?.names[0] ?? id;
   const gameId = picked.game ?? (asked.games.length === 1 ? asked.games[0] : null);
   const about = addr
-    ? { tr, navigate, addr, name: ps4?.name || addr, game: gameId ? { id: gameId, name: nameOf(gameId) } : null }
+    ? { tr, navigate: (to: string) => selectAndGo(addr, to, navigate), addr, name: ps4?.name || addr, game: gameId ? { id: gameId, name: nameOf(gameId) } : null }
     : null;
   const question = QUESTIONS.has(asked.kind);
   const answer = useAnswer(question && about ? asked.kind : null, about, nameOf);
@@ -78,10 +79,12 @@ export function AskCard({ asked, games, first, onClose }: { asked: Asked; games:
     setSaid(null);
     logAction(`ask: ${asked.kind}`);
     try {
-      // The page it opens is about this PS4.
-      if (task.leaves && addr && addr !== selected) select(addr);
       const text = await task.run();
-      if (task.leaves && text === null) return onClose();
+      if (task.leaves && text === null) {
+        // What goes on after the bar closes is about this PS4.
+        if (addr && addr !== useConsolesStore.getState().selected) select(addr);
+        return onClose();
+      }
       if (!alive.current) return;
       setSaid({ ok: true, text: text ?? tr("ask_done") });
       setStep("done");

@@ -1,7 +1,7 @@
 import { AppLogo } from "../components/AppLogo";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, EyeOff, LayoutGrid, Pin, PinOff } from "lucide-react";
 import { useTr } from "../state/lang";
 import { PhoneFiles } from "../components/PhoneFiles";
 import { PickedFilesBar } from "../components/PickedFilesBar";
@@ -12,8 +12,9 @@ import { LiveAnnouncer } from "../components/LiveAnnouncer";
 import { SelfPlayWatch } from "../screens/Play/SelfPlayLine";
 import { SkipNav } from "../components/SkipNav";
 import { PhoneRunningPill, useRunning } from "../components/RunningJobs";
-import { ALL_NAV_ITEMS, FIXED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, navIsCurrent, type NavItem } from "./navItems";
-import { arrangeNav, isArrangeable, togglePin, toggleHidden } from "./navPrefs";
+import { ALL_NAV_ITEMS, BELOW_PINNED_NAV_ITEMS, MORE_ROUTE, PHONE_NAV_ROUTES, navHref, navIsCurrent, type NavItem } from "./navItems";
+import { arrangeNav, isArrangeable, movePin, togglePin, toggleHidden } from "./navPrefs";
+import { focusMovedRow } from "./pinFocus";
 import { ConsoleSwitcher } from "./ConsoleSwitcher";
 import { useSettings } from "../state/settings";
 import { SHARED_EVENT } from "../lib/sharedPrefs";
@@ -58,11 +59,13 @@ function readClosed(): string[] {
 /** Room at a row's end for its hover buttons (one is 28 px, 8 px from the edge). */
 const ROOM_FOR_ONE = "group-hover:pe-11 group-focus-within:pe-11";
 const ROOM_FOR_TWO = "group-hover:pe-[4.75rem] group-focus-within:pe-[4.75rem]";
+/** While the pins are put in order: the two arrows are always there, larger for a finger. */
+const ROOM_FOR_ARROWS = "pe-[5.25rem] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:pe-[6.25rem]";
 
 /**
  * Desktop: a labelled sidebar the person can collapse to icons. The brand and version on top,
- * the saved PS4s (layout/ConsoleSwitcher), then Home, Remote Play, Bug Report and Thanks, the pinned screens,
- * and the sections (each folds away). A row's pin and hide buttons show on hover; the arrow key
+ * the saved PS4s (layout/ConsoleSwitcher), then Home, Play and Rooms, the pinned screens (Edit shows arrows to
+ * put them in order), Bug Report and Thanks, and the sections (each folds away). A row's pin and hide buttons show on hover; the arrow key
  * toward them reaches them from the keyboard. More at the foot lists every screen.
  */
 function Sidebar() {
@@ -84,6 +87,9 @@ function Sidebar() {
   const setSettings = useSettings((s) => s.set);
   const hasUpdate = useSettingsDot();
   const arranged = arrangeNav(hiddenNav, pinnedNav);
+  // Edit on the Pinned heading. One pin has no order (and unpinning the last one ends the editing).
+  const [editingPins, setEditingPins] = useState(false);
+  if (editingPins && arranged.pinned.length < 2) setEditingPins(false);
   const hiddenCount = hiddenNav.filter((to) => isArrangeable(to)).length;
   const { pathname, search } = useLocation();
 
@@ -128,13 +134,14 @@ function Sidebar() {
     const Icon = item.icon;
     const label = tr(item.key);
     const hasButtons = kind !== "fixed" && !collapsed && isArrangeable(item.to);
+    const ordering = kind === "pinned" && !collapsed && editingPins;
     const isPinned = pinnedNav.includes(item.to);
     const pinLabel = isPinned ? tr("nav_unpin_item", { name: label }) : tr("nav_pin_item", { name: label });
     const showUpdate = item.to === "/settings" && hasUpdate;
     const buttonClass =
       "flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-float)] text-[var(--color-muted)] opacity-0 hover:text-[var(--color-text)] focus-visible:opacity-100 group-hover:opacity-100";
     return (
-      <li key={`${kind}-${item.to}`} className="group relative">
+      <li key={`${kind}-${item.to}`} className="group relative" data-pin-row={ordering ? item.to : undefined}>
         <Link
           to={navHref(item.to)}
           aria-current={navIsCurrent(item.to, pathname, search) ? "page" : undefined}
@@ -145,7 +152,7 @@ function Sidebar() {
           className={[
             "nav-pill relative flex min-h-9 items-center rounded-[var(--radius-field)] text-[0.875rem] transition-[background-color,color,box-shadow]",
             collapsed ? "justify-center px-2" : "gap-3 px-4",
-            hasButtons ? (kind === "section" ? ROOM_FOR_TWO : ROOM_FOR_ONE) : "",
+            ordering ? ROOM_FOR_ARROWS : hasButtons ? (kind === "section" ? ROOM_FOR_TWO : ROOM_FOR_ONE) : "",
           ].join(" ")}
         >
           <Icon size={19} strokeWidth={1.7} className="nav-pill-icon shrink-0" aria-hidden />
@@ -158,7 +165,34 @@ function Sidebar() {
             />
           )}
         </Link>
-        {hasButtons && (
+        {ordering && (
+          <span className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
+            {([-1, 1] as const).map((delta) => {
+              const at = arranged.pinned.indexOf(item);
+              const moveLabel = tr(delta < 0 ? "nav_move_up_item" : "nav_move_down_item", { name: label });
+              return (
+                <button
+                  key={delta}
+                  type="button"
+                  data-move={delta}
+                  disabled={delta < 0 ? at === 0 : at === arranged.pinned.length - 1}
+                  onKeyDown={betweenButtons}
+                  onClick={(e) => {
+                    const list = e.currentTarget.closest("ul");
+                    setSettings({ pinnedNav: movePin(hiddenNav, pinnedNav, item.to, delta) });
+                    focusMovedRow(list, item.to, delta);
+                  }}
+                  aria-label={moveLabel}
+                  title={moveLabel}
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-muted)] hover:bg-[var(--color-surface-3)] hover:text-[var(--color-text)] disabled:opacity-35 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                >
+                  {delta < 0 ? <ArrowUp size={16} aria-hidden /> : <ArrowDown size={16} aria-hidden />}
+                </button>
+              );
+            })}
+          </span>
+        )}
+        {hasButtons && !ordering && (
           <span className="absolute end-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
             <button
               type="button"
@@ -234,19 +268,32 @@ function Sidebar() {
       <ConsoleSwitcher collapsed={collapsed} />
 
       <nav aria-label={tr("nav_label")} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3 [overscroll-behavior:contain]">
-        <ul className="space-y-1">{FIXED_NAV_ITEMS.map((item) => renderItem(item, "fixed"))}</ul>
+        <ul className="space-y-1">{arranged.top.map((item) => renderItem(item, isArrangeable(item.to) ? "section" : "fixed"))}</ul>
         {arranged.pinned.length > 0 && (
           <section data-testid="nav-pinned" className="mt-5">
             {collapsed ? (
               <div aria-hidden className="mx-3 mb-3 border-t border-[var(--color-border)]" />
             ) : (
-              <h2 className="px-2 pb-2 text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)]">
-                {tr("nav_section_pinned")}
-              </h2>
+              <div className="flex items-center justify-between gap-2 px-2 pb-2">
+                <h2 className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-[var(--color-muted)]">
+                  {tr("nav_section_pinned")}
+                </h2>
+                {arranged.pinned.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingPins((v) => !v)}
+                    aria-pressed={editingPins}
+                    className="rounded-full px-2 text-xs font-medium text-[var(--color-accent)] hover:bg-[var(--color-surface-3)] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4"
+                  >
+                    {editingPins ? tr("nav_pinned_done") : tr("nav_pinned_edit")}
+                  </button>
+                )}
+              </div>
             )}
             <ul className="space-y-1">{arranged.pinned.map((item) => renderItem(item, "pinned"))}</ul>
           </section>
         )}
+        <ul className="mt-5 space-y-1">{BELOW_PINNED_NAV_ITEMS.map((item) => renderItem(item, "fixed"))}</ul>
         {arranged.groups.map((group) => {
           const open = collapsed || !closed.includes(group.section);
           return (

@@ -192,6 +192,58 @@ make ios-init                     # the Xcode project (needs Xcode)
 The APK and the IPA themselves are built by GitHub Actions (`publish.yml`, and `ios.yml` by hand);
 RELEASING.md has the details, including the signing key the Android build needs.
 
+### Build it yourself
+
+You don't have to use our downloads: the app can be built on your own computer, from this source, on
+Windows, macOS and Linux. The FAQ has [help for when it stops](FAQ.md#can-i-build-ps4upload-myself).
+
+**1. Get the tools**, once.
+
+| System | What to install |
+|---|---|
+| **Ubuntu, Debian, WSL2** | `sudo apt-get update && sudo apt-get install -y git make curl unzip file build-essential clang lld llvm patchelf xdg-utils libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev`, then [Node.js 26](https://nodejs.org) and [Rust](https://rustup.rs) |
+| **macOS** | `xcode-select --install`, then [Homebrew](https://brew.sh), [Node.js 26](https://nodejs.org) and [Rust](https://rustup.rs) |
+| **Windows** | [Git](https://git-scm.com), [Node.js 26](https://nodejs.org), [Rust](https://rustup.rs) with the Visual Studio C++ Build Tools it asks for, GNU Make (`winget install ezwinports.make`), and WSL2 with Ubuntu for the PS4 helper. Work in a **Git Bash** window |
+
+Open a new terminal window afterwards, so that they are found. The right version of Rust downloads by
+itself on the first build (`rust-toolchain.toml`).
+
+**2. Get the source.** Take a released version, not the newest work in progress:
+
+```bash
+git clone --recurse-submodules https://github.com/phantomptr/ps4upload.git
+cd ps4upload
+git checkout v<version>      # for example the number on the Releases page
+make install-sdk             # the PS4 Payload SDK, checked against its SHA-256 (not on Windows)
+make setup                   # the submodules and the libraries
+```
+
+**3. Build.** On a Mac or Linux:
+
+```bash
+make dist
+```
+
+It builds the PS4 helper, the engine and the app for the computer you build on. The app is then in
+`client/src-tauri/target/release/bundle/`. If the AppImage step fails on Linux, run
+`APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true make dist`, as our releases do.
+
+On Windows, build the helper in WSL2 first (the Linux tools above, then `make install-sdk` and
+`make payload` in the same folder; the app cannot send a helper it was built without). Then, in Git
+Bash, `make dist -o payload` builds the rest and leaves the helper as it is. The installer is in
+`bundle/nsis/`.
+
+**What was tried:** `make payload` on Ubuntu. `make dist` does what our releases do on GitHub's
+computers, but nobody has tried these steps on a clean computer yet, and least of all on Windows.
+
+**What to expect.** Your files won't be byte for byte the same as ours: ours are packed on GitHub's
+computers, and the Mac app is signed with our certificate. PS4Upload Play's PS4 package is built on
+its own, in Docker: `make play-ps4`.
+
+**Or check ours.** `gh attestation verify <file> -R phantomptr/ps4upload` (with the
+[GitHub CLI](https://cli.github.com)) shows that a download was built from this source by this
+repository's [release workflow](.github/workflows/publish.yml) and not changed since.
+
 ## Minion: PS4Upload in the PS4's browser
 
 Minion is a set of pages made for the controller that you open in the PS4's own **Internet

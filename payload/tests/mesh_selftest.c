@@ -343,8 +343,24 @@ static void test_no_folder(void) {
     CHECK(mesh_start("/nonexistent/folder", &ALL, "0.0.9") == -1);
     CHECK(admit(1, "Mac", HOME) == 1);
     online(1, HOME);
-    device(1, "block", 2);
+    /* it holds now, and the answer says that it was not kept */
+    CHECK(has(device(1, "block", 2), "\"err\":\"not_saved\""));
     CHECK(admit(2, "x", HOME) == -1);
+}
+
+/* The list cannot be written (its temporary file's name is taken by a folder). */
+static void test_list_not_written(void) {
+    char p[400];
+    start();
+    online(1, HOME);
+    CHECK(admit(2, "Pixel", HOME) == 1);
+    snprintf(p, sizeof p, "%s/v1/devices.tmp", g_dir);
+    CHECK(mkdir(p, 0700) == 0);
+    CHECK(has(device(1, "block", 2), "\"err\":\"not_saved\"") && g_nforgot == 1);
+    CHECK(refused(2) == 1);
+    CHECK(has(device(1, "unblock", 2), "\"err\":\"not_saved\""));
+    CHECK(rmdir(p) == 0);
+    CHECK(has(device(1, "block", 2), "\"ok\":true"));
 }
 
 static void test_locks(void) {
@@ -532,6 +548,7 @@ int main(void) {
     test_events();
     test_locks();
     test_no_folder();
+    test_list_not_written();
     test_docs();
     test_doc_unreadable();
     test_doc_json();

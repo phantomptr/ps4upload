@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { droppedPayload, fileName, MAX_RECENT, parseStored, portChoice, usePayloadsStore, validHelperPort, validLoaderPort, validPort, withRecent } from "./payloads";
+import { droppedPayload, fileName, loaderForms, MAX_RECENT, parseStored, portChoice, usePayloadsStore, validHelperPort, validLoaderPort, validPort, withRecent } from "./payloads";
 
 describe("payloads memory", () => {
   it("reads what it stored and drops what it can't read", () => {
@@ -74,6 +74,23 @@ describe("what runs on a PS4", () => {
 
   it("is read back, without what it doesn't know", () => {
     expect(parseStored(JSON.stringify({ said: { a: { runs: "goldhen" }, b: { runs: "x", firmware: 9 }, c: null } })).said).toEqual({ a: { runs: "goldhen" } });
+  });
+
+  it("keeps the form of the ELF loader GoldHEN starts there, when it is raw code", () => {
+    const s = () => usePayloadsStore.getState();
+    expect(loaderForms()).toEqual(["elf", "raw"]);
+    expect(loaderForms("raw")).toEqual(["raw", "elf"]);
+    s().say("10.0.0.3", { runs: "goldhen", form: "raw" });
+    expect(s().said["10.0.0.3"]).toEqual({ runs: "goldhen", form: "raw" });
+    // What else is said of it leaves that alone.
+    s().say("10.0.0.3", { firmware: "9.00" });
+    expect(s().said["10.0.0.3"]).toEqual({ runs: "goldhen", firmware: "9.00", form: "raw" });
+    expect(parseStored(JSON.stringify({ said: s().said })).said).toEqual(s().said);
+    // An ELF is what goes first anyway: nothing to keep.
+    s().say("10.0.0.3", { form: "elf" });
+    expect(s().said["10.0.0.3"]).toEqual({ runs: "goldhen", firmware: "9.00" });
+    expect(parseStored(JSON.stringify({ said: { a: { form: "raw" }, b: { form: "elf" }, c: { form: 1 } } })).said).toEqual({ a: { form: "raw" } });
+    s().forgetPorts("10.0.0.3");
   });
 });
 
