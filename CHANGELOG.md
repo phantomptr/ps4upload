@@ -49,6 +49,8 @@ What's new in PS4Upload, written for humans.
   faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
   screen yet.
 - **Rooms: somebody you block on this computer is listed once,** not twice.
+- **An answer without its list no longer takes the window down.** Share, Go live, Tailscale and alerts now show an
+  empty list or an error when an older engine, or something in between, answers with something else.
 
 ## 14.0.21
 

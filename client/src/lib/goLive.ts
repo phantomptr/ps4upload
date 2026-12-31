@@ -160,7 +160,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const goLiveApi = {
-  status: () => call<StreamStatus>("/api/stream/status"),
+  status: async () => {
+    const s = await call<StreamStatus | null>("/api/stream/status");
+    // Without these two, the panel took the whole window down with it.
+    if (!s?.ffmpeg) throw new LiveApiError("bad_response", "The answer was not Go live's status.");
+    return {
+      ...s,
+      presets: Array.isArray(s.presets) ? s.presets : [],
+      destinations: Array.isArray(s.destinations) ? s.destinations : [],
+    };
+  },
   start: (ids: string[], audioKbps = 160) =>
     call<{ ok: boolean; live: LiveRun }>("/api/stream/start", {
       method: "POST",
