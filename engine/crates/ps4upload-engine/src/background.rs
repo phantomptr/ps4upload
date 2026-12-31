@@ -51,6 +51,15 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
             ..Job::default()
         });
     }
+    for (id, label, done, total) in st.archive_links.working() {
+        out.push(Job {
+            id: format!("links:{id}"),
+            kind: "job",
+            label,
+            done,
+            total,
+        });
+    }
     for b in st.fpkg.list() {
         let v = b.status();
         if v["state"] == "running" {

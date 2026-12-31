@@ -44,6 +44,7 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         fpkg: Arc::default(),
         experimental: Arc::default(),
         queue: Arc::new(queue::Queue::quick()),
+        archive_links: Arc::default(),
         saves_auto: Arc::new(saves_auto::AutoBackup::quick(None)),
         play: Arc::default(),
         cheats_live: Arc::default(),
@@ -2840,6 +2841,7 @@ async fn remote_play_ws_refuses_other_sites() {
 }
 mod access;
 mod alerts;
+mod archive_links;
 mod archive_room;
 mod automations;
 mod bugreport;

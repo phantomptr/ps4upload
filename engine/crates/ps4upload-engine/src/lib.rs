@@ -36,6 +36,7 @@ mod alert_watch;
 pub mod alerts;
 pub mod api;
 mod app_icon;
+pub mod archive_links;
 pub mod archives;
 pub mod audit;
 mod automations;
@@ -261,6 +262,8 @@ pub struct AppState {
     pub experimental: Arc<experimental::Experimental>,
     /// The engine's own queue of uploads and installs, per PS4 (kept in the data folder).
     pub queue: Arc<queue::Queue>,
+    /// Lists of download links the engine works through (kept in the data folder).
+    pub archive_links: Arc<archive_links::ArchiveLinks>,
     /// The automatic save backups (settings and state kept in the data folder).
     pub saves_auto: Arc<saves_auto::AutoBackup>,
     /// How long each game was played, as the engine saw it (kept in the data folder).
@@ -345,6 +348,9 @@ impl AppState {
             scans: Arc::default(),
             fpkg: Arc::default(),
             queue: Arc::new(queue::Queue::from_data_dir(data_dir_for_queue.as_deref())),
+            archive_links: Arc::new(archive_links::ArchiveLinks::from_data_dir(
+                data_dir_for_queue.as_deref(),
+            )),
             saves_auto: Arc::new(saves_auto::AutoBackup::from_data_dir(
                 data_dir_for_queue.as_deref(),
             )),
@@ -1143,6 +1149,24 @@ pub fn router(state: AppState) -> Router {
         .route("/api/queue/{id}/resume", post(queue::resume))
         .route("/api/queue/{id}/remove", post(queue::remove))
         .route("/api/queue/{id}/move", post(queue::move_item))
+        // Lists of download links: downloaded, unpacked and installed by the engine.
+        .route(
+            "/api/archive-links",
+            get(archive_links::list).post(archive_links::add),
+        )
+        .route(
+            "/api/archive-links/{id}/cancel",
+            post(archive_links::cancel),
+        )
+        .route("/api/archive-links/{id}/retry", post(archive_links::retry))
+        .route(
+            "/api/archive-links/{id}/password",
+            post(archive_links::password),
+        )
+        .route(
+            "/api/archive-links/{id}/remove",
+            post(archive_links::remove),
+        )
         .route("/api/audit", get(audit::list))
         .with_state(state);
     // Sharing with a friend (share/): the page and its socket are the friend's, reached from the
@@ -1521,6 +1545,8 @@ pub async fn serve_with(
         // Installs an earlier engine was in the middle of go on.
         state.pkg_host.go_on(state.client.as_ref()).await;
         install_runs::go_on(&state);
+        // And lists of links.
+        archive_links::ArchiveLinks::go_on(&state).await;
         // Saves it was in the middle of putting back are finished, or undone.
         save_pairs::go_on(&state);
         keep_awake::start(state.clone());

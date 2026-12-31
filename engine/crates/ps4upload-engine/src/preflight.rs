@@ -207,6 +207,29 @@ pub fn evaluate(
     out
 }
 
+/// What the PS4 at `addr` says of itself for the checks.
+async fn ps4_side(st: &AppState, addr: &str) -> Ps4Side {
+    let mut ps4 = Ps4Side::default();
+    if let Some(c) = st.client.clone() {
+        let (status, space, games) = tokio::join!(
+            c.node_status(addr),
+            c.fs_freespace(addr, INSTALL_DRIVE),
+            crate::games::installed(st, &c, addr),
+        );
+        ps4.firmware = status.ok().map(|s| s.ps5_kernel).filter(|f| !f.is_empty());
+        ps4.free = space.ok().map(|s| s.usable);
+        ps4.games = games.ok();
+    }
+    ps4
+}
+
+/// The checks of one package on this computer, as [`preflight`] answers them.
+pub(crate) async fn check_one(st: &AppState, addr: &str, path: &str) -> Option<PreflightItem> {
+    let read = crate::library::any_package(st, path).await;
+    let ps4 = ps4_side(st, addr).await;
+    evaluate(vec![(PathBuf::from(path), read)], &ps4).pop()
+}
+
 #[derive(Deserialize)]
 pub struct PreflightBody {
     #[serde(alias = "host", alias = "console")]
@@ -246,17 +269,7 @@ pub async fn preflight(State(st): State<AppState>, Json(b): Json<PreflightBody>)
         let r = crate::library::any_package(&st, &p.to_string_lossy()).await;
         pkgs.push((p, r));
     }
-    let mut ps4 = Ps4Side::default();
-    if let Some(c) = st.client.clone() {
-        let (status, space, games) = tokio::join!(
-            c.node_status(&addr),
-            c.fs_freespace(&addr, INSTALL_DRIVE),
-            crate::games::installed(&st, &c, &addr),
-        );
-        ps4.firmware = status.ok().map(|s| s.ps5_kernel).filter(|f| !f.is_empty());
-        ps4.free = space.ok().map(|s| s.usable);
-        ps4.games = games.ok();
-    }
+    let ps4 = ps4_side(&st, &addr).await;
     let need: u64 = pkgs
         .iter()
         .filter_map(|(_, r)| r.as_ref().ok().map(|p| p.size))

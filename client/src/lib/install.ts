@@ -174,7 +174,7 @@ export function canCopyFirst(path: string): boolean {
 }
 
 /** Why an install item ended badly, or waits, in words. */
-export function queueProblem(item: QueueItem): InstallProblem | undefined {
+export function queueProblem(item: Pick<QueueItem, "status" | "code" | "ps4Code" | "error" | "request">): InstallProblem | undefined {
   const code = item.code ?? "";
   const ps4 = item.ps4Code ?? "";
   switch (item.status) {

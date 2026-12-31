@@ -777,6 +777,15 @@ pub async fn build(
             )
             .into_bytes(),
         ),
+        // Lists of links: how far each is and why it stopped, never a link or a password.
+        (
+            "links.json".to_string(),
+            red.text(
+                &serde_json::to_string_pretty(&crate::archive_links::diag_summary())
+                    .unwrap_or_default(),
+            )
+            .into_bytes(),
+        ),
     ];
     all.append(&mut files);
     // The pictures go in as they are: they are not text, so nothing in them can be masked.

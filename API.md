@@ -1476,7 +1476,7 @@ that waits, else the first one added that waits.
 
 An item is `{"id","console","addr","kind","label","status","request","added_at_ms","started_at_ms"?,
 "finished_at_ms"?,"phase"?,"job"?,"runs","error"?,"code"?,"ps4_code"?,"title_id"?,"info"?,"progress"?,
-"position"?}`. `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
+"position"?,"tag"?}` (`tag`: a list of links added it). `request` is the route's body without the PS4: an upload is `{"src","dest"}`, an archive `{"archive","dest","password"?,"excludes"?,"left_out"?}` (each
 gets its own `job_id`; `POST /api/transfers/archive`, with the same `excludes`; `left_out` is what the archive check
 said they leave out, kept to show; the password stays in memory only, so after a restart such an item comes back `interrupted` with
 `code` `secret_not_kept`), an install `{"src"}` (a .pkg on this computer, a `remote://` package on
@@ -1501,6 +1501,47 @@ Other `code`s: a route's reason (`unreachable`, `refused`, ...), `install_failed
 `ps4_code`), `install_lost`, `uninstall_failed`, `upload_lost`, `cancelled`, `paused`,
 `interrupted`. An upload that is `done` has `code` `changed_while_sent` when some of its files were written to
 while they were being sent; `error` names them, and the PS4 may have a mix of old and new.
+
+## Lists of download links
+
+| Route | Answer |
+|---|---|
+| `GET /api/archive-links?console=` | `{"lists":[..]}`; leave `console` out for every PS4 |
+| `POST /api/archive-links` `{"addr","links":[..],"install"?:bool,"password"?,"keep"?:bool,"folder"?}` | 201 with the list; 400 `bad_link` (named by its place) or `bad_request`, 404 `not_found` (`folder`) |
+| `POST /api/archive-links/{id}/cancel` `{"item"?}` | the list: one link or unit is stopped, or all of it |
+| `POST /api/archive-links/{id}/retry` `{"item"?}` | the list: what failed or was cancelled runs again |
+| `POST /api/archive-links/{id}/password` `{"password"}` | the list: the `.rar`s that ask for one go on with it |
+| `POST /api/archive-links/{id}/remove` `{"files"?:bool}` | `{"removed":true,"id","folder","files_left"}`; 409 `list_running` (cancel it first), 409 `in_use` |
+
+The engine works through a list by itself: it downloads the links (to archives, to every part of a
+multi-part `.rar`, or to packages) one after another to the computer it runs on, and with `install`
+unpacks the archives' packages there and installs every package over the PS4's queue, a game before
+its updates and add-ons. A package in parts (`Game_0.pkg`, `Game_1.pkg`) goes in as one. Lists are
+kept in `archive-links.json` in the data folder, with the links and the password encrypted; no
+answer has them. Downloads need no PS4, and an install waits until the PS4's helper answers. After a
+restart a download goes on from what arrived. An install whose end nobody saw is never started again
+by itself.
+
+A list is `{"id","console","added_at_ms","install","keep","folder","has_files","state","active",
+"code"?,"links","units"}`; `state` is `running`, `waiting_console`, `needs_password`, `failed`,
+`cancelled` or `done`, `code` is `no_first_part` or `nothing_to_install`. A link is
+`{"id","name"?,"status","written","total","error"?,"code"?,"deleted"}`. A unit (an archive, or the
+packages that came as links, then without a `name`) is `{"id","name"?,"status","stage":"unpack"|
+"check"|"install","done_bytes","total_bytes","packages":[{"name","title","title_id","kind",
+"version","size","files","status","message"?,"code"?,"ps4_code"?,"warned"}],"error"?,"code"?}`. A package's
+`status` can also be `skipped` (the PS4 has it already) or `unverified` (the PS4 took it, and its
+folder was not seen there); `warned` lists the checks before the install that only warn (`space`,
+`firmware`).
+
+- **Where the files go:** a folder of the list's own, in the data folder or in `folder`. A download
+  or an unpack that does not fit is not begun (`no_room_here`). Once every package of an archive is
+  seen installed, its files are deleted, unless `keep` is set. A list deletes only files it wrote.
+- **Where links lead:** to the internet only, at every redirect: a link to this computer or the home
+  network ends `link_home`. `PS4UPLOAD_ALLOW_LOCAL_LINKS=1` turns that off. These downloads use no proxy.
+- **Other codes of a link:** `link_page` (a web page, not a file), `link_gone`, `link_refused`,
+  `link_failed` (tried three times), `link_not_kept`, `same_name`, `disk`. Of a unit: the archive
+  reasons above, `no_packages`, `not_installed`. Of a package: `already_installed`,
+  `game_not_installed`, `incomplete`, `later_part`, `not_a_package`, `not_verified`, or the queue's.
 
 ## Alerts on the owner's phone
 
