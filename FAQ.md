@@ -339,6 +339,13 @@ If the install stays at 0% or the PS4 stops answering, the PS4 may not reach thi
 PS4Upload through your firewall (port 19311) and check that both are on the same network.
 If the install still fails, use Bug Report to save the logs for your report.
 
+## Can PS4Upload download from links by itself?
+
+Yes. On **Upload & Install**, paste direct links under **Download links**, one per line, with every part of a split
+archive. The computer needs room for the downloads and for what is unpacked. The files are deleted once the PS4 has
+everything installed, unless you choose to keep them. Links to devices in your own network are not opened there; use
+**Install from a link** for those. Not tested on a PS4 yet.
+
 ## Can I use Google Drive, OneDrive or Baidu Netdisk as a source?
 
 Yes, to read from: add the drive under **Shared Folders** and install or upload from it as from a NAS. PS4Upload

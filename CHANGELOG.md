@@ -6,6 +6,9 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **Paste a list of download links.** Upload & Install takes links to archives, to all parts of a split one, or to
+  packages. PS4Upload downloads them, unpacks them and installs everything, also after a restart. Not tested on a
+  PS4 yet.
 - **A new Thank you page.** Everyone who supports PhantomPtr's projects is a star, and together they make a heart.
   Their names light up in it one after the other, and all of them are listed below: point at a name to find its
   star. The same people are thanked on the website and in the README, because a gift supports every project.
