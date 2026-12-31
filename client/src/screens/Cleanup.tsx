@@ -310,7 +310,7 @@ function Leftovers({ addr }: { addr: string }) {
             </Button>
           </div>
         )}
-        <p className="text-xs text-[var(--color-muted)]">{tr("cleanup_hint")}</p>
+        <p className="text-xs text-[var(--color-muted)]">{tr("cleanup_hint")} {tr("cleanup_hint_more")}</p>
         {running && scan && (
           <div className="mt-3 flex flex-col gap-2 text-sm">
             <p className="text-[var(--color-muted)]">
