@@ -15,6 +15,12 @@ test("only names and a number are taken", () => {
   assert.throws(() => listFrom("<html>"));
 });
 
+test("the names are in order by name, whatever order they come in", () => {
+  const names = ["beta", "Zoe", "Alpha", "user10", "user9", "alpha"];
+  const sorted = ["Alpha", "alpha", "beta", "user9", "user10", "Zoe"];
+  for (const n of [names, [...names].reverse()]) assert.deepEqual(listFrom(JSON.stringify({ names: n, anonymous: 0 })).names, sorted);
+});
+
 test("README's list goes between its markers, as plain text", () => {
   const readme = read("README.md");
   const full = withSupporters(readme, { names: ["Robin $& Co", "a_b*"], anonymous: 2 });
@@ -25,6 +31,7 @@ test("README's list goes between its markers, as plain text", () => {
 
 test("the app, the website and README thank the same people", () => {
   const list = listFrom(read("client/src/data/supporters.json"));
+  assert.deepEqual(JSON.parse(read("client/src/data/supporters.json")), list);
   assert.deepEqual(JSON.parse(read("site/supporters.json")), list);
   assert.equal(withSupporters(read("README.md"), list), read("README.md"));
 });

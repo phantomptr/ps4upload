@@ -9,6 +9,7 @@
 // PS5Upload's client/src/data/supporters.json, where the Ko-fi export is read on the owner's
 // computer. It holds display names only, as they were given on Ko-fi, and how many gave none.
 // Whoever wants to be changed or left out is changed there. The app itself never fetches it.
+// The names are put in order by name here, whatever order the source has.
 
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,13 +21,16 @@ const OUT = join(ROOT, "client/src/data/supporters.json");
 const SITE_OUT = join(ROOT, "site/supporters.json");
 const README = join(ROOT, "README.md");
 
-/** The list as it is written here: names and a number, and nothing else the source may hold. */
+const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+
+/** The list as it is written here, by name: names and a number, and nothing else the source may hold. */
 export function listFrom(text) {
   const d = JSON.parse(text);
   const good = Array.isArray(d?.names) && d.names.length > 0 && d.names.every((n) => typeof n === "string" && n.trim() && !n.includes("@"));
   if (!good || !Number.isInteger(d.anonymous) || d.anonymous < 0) throw new Error("that is not a list of supporters");
   if (new Set(d.names).size !== d.names.length) throw new Error("a name is in the list twice");
-  return { names: d.names, anonymous: d.anonymous };
+  const names = [...d.names].sort((a, b) => byName.compare(a, b) || (a < b ? -1 : 1));
+  return { names, anonymous: d.anonymous };
 }
 
 /** README with the list between its markers. */

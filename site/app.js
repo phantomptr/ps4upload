@@ -506,7 +506,7 @@ function setupThanks() {
 
 let starHeart = null;
 
-/** The supporters, from supporters.json (names only, most first: scripts/supporters.mjs). It stays hidden
+/** The supporters, from supporters.json (names only, by name: scripts/supporters.mjs). It stays hidden
  *  while there are no names. */
 async function loadSupporters() {
   try {

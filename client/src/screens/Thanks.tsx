@@ -28,7 +28,7 @@ const PROJECTS: { name: string; by?: string; key: string }[] = [
   { name: "Rust, Tokio, axum, serde", key: "thanks_credit_engine" },
 ];
 
-/** Names only, most first (scripts/supporters.mjs). */
+/** Names only, in order by name (scripts/supporters.mjs). */
 export interface SupporterList {
   names: string[];
   anonymous: number;
