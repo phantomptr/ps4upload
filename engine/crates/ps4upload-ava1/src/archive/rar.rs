@@ -53,31 +53,42 @@ impl std::fmt::Debug for RarSource {
     }
 }
 
-/// The first missing part of a `name.partN.rar` set, when a later part exists (a gap), or when
-/// UnRAR stopped for want of the next one (`at_end`). `exists` is injected for the tests.
-pub(crate) fn missing_part(path: &Path, exists: &dyn Fn(&Path) -> bool) -> Option<String> {
+/// The first part of a set that is not there, and whether a later one is (a gap). Past the last
+/// part that is there, the set may simply end. Both ways of naming a set: `name.partN.rar`, and
+/// the older `name.rar`, `name.r00` … `name.r99`, `name.s00`. `exists` is injected for the tests.
+pub(crate) fn absent_part(path: &Path, exists: &dyn Fn(&Path) -> bool) -> Option<(String, bool)> {
     let file = path.file_name()?.to_str()?;
-    let lower = file.to_ascii_lowercase();
-    let pos = lower.rfind(".part")?;
-    let rest = &lower[pos + 5..];
-    let digits = rest.strip_suffix(".rar")?;
-    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
-    let width = digits.len();
-    let start: u32 = digits.parse().ok()?;
-    let stem = &file[..pos];
-    let name_of = |n: u32| format!("{stem}.part{n:0width$}.rar");
     let dir = path.parent().unwrap_or(Path::new(""));
-    let mut n = start;
-    loop {
-        n += 1;
-        let cand = name_of(n);
-        if exists(&dir.join(&cand)) {
-            continue;
+    let lower = file.to_ascii_lowercase();
+    let base = lower.strip_suffix(".rar")?;
+    let numbered = base.rfind(".part").and_then(|pos| {
+        let digits = &base[pos + 5..];
+        let all = !digits.is_empty() && digits.bytes().all(|c| c.is_ascii_digit());
+        all.then(|| Some((pos, digits.len(), digits.parse::<u32>().ok()?)))?
+    });
+    let name_of = |n: u32| match numbered {
+        Some((pos, width, _)) => Some(format!("{}.part{n:0width$}.rar", &file[..pos])),
+        None => {
+            let letter = char::from(b'r' + u8::try_from(n / 100).ok().filter(|l| *l <= 8)?);
+            let ext = format!("{letter}{:02}", n % 100);
+            let ext = if file.ends_with(".RAR") {
+                ext.to_uppercase()
+            } else {
+                ext
+            };
+            Some(format!("{}.{ext}", &file[..base.len()]))
         }
-        return Some(cand);
+    };
+    let there = |n: u32| name_of(n).is_some_and(|c| exists(&dir.join(c)));
+    let mut n = match numbered {
+        Some((_, _, start)) => start.checked_add(1)?,
+        None => 0,
+    };
+    while there(n) {
+        n += 1;
     }
+    let more = (1..=3).any(|ahead| n.checked_add(ahead).is_some_and(there));
+    Some((name_of(n)?, more))
 }
 
 /// UnRAR's failure in the user's terms. A volume error on a multi-part set names the part that
@@ -102,10 +113,12 @@ fn map_err(path: &Path, e: RarError) -> io::Error {
         ),
         Code::ERead => io::Error::other(format!("reading the .rar failed: {}", e.message)),
         _ => {
-            if let Some(next) = missing_part(path, &|p| p.exists()) {
-                // UnRAR says only that it could not go on; when the next part of the set is
-                // not there, that is why.
-                if e.code != Code::BadData {
+            if let Some((next, gap)) = absent_part(path, &|p| p.exists()) {
+                // UnRAR says only that it could not go on. That is for want of a part when it
+                // failed to open one, or when the set has a gap; a whole set that is damaged
+                // has no missing part to name.
+                let wanted = e.code == Code::EOpen && path.exists();
+                if wanted || (gap && e.code != Code::BadData) {
                     return fault(
                         PART_MISSING,
                         format!("a part of this .rar is missing: {next} (keep every part in one folder)"),
@@ -436,8 +449,70 @@ mod tests {
     fn a_missing_part_is_named() {
         let p = Path::new("/d/Game.part01.rar");
         let have = |q: &Path| q == Path::new("/d/Game.part02.rar");
-        assert_eq!(missing_part(p, &have).as_deref(), Some("Game.part03.rar"));
-        assert_eq!(missing_part(Path::new("/d/Game.rar"), &have), None);
+        let absent = |p: &str, there: &[&str]| {
+            absent_part(Path::new(p), &|q| there.iter().any(|t| q == Path::new(t)))
+        };
+        let said = |name: &str, gap| Some((name.to_string(), gap));
+        assert_eq!(absent_part(p, &have), said("Game.part03.rar", false));
+        assert_eq!(
+            absent("/d/Game.part1.rar", &["/d/Game.part3.rar"]),
+            said("Game.part2.rar", true)
+        );
+        // The older names: .rar, .r00 … .r99, .s00.
+        assert_eq!(
+            absent("/d/Game.rar", &["/d/Game.r00", "/d/Game.r02"]),
+            said("Game.r01", true)
+        );
+        assert_eq!(
+            absent("/d/GAME.RAR", &["/d/GAME.R00"]),
+            said("GAME.R01", false)
+        );
+        let hundred: Vec<String> = (0..100).map(|n| format!("/d/Game.r{n:02}")).collect();
+        let hundred: Vec<&str> = hundred.iter().map(String::as_str).collect();
+        assert_eq!(absent("/d/Game.rar", &hundred), said("Game.s00", false));
+        assert_eq!(absent("/d/Game.zip", &[]), None);
+    }
+
+    #[test]
+    fn a_whole_set_that_is_damaged_has_no_missing_part() {
+        let dir = std::env::temp_dir().join(format!("ps4upload-rar-parts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |n: &str| dir.join(n);
+        for n in [
+            "Game.part1.rar",
+            "Game.part2.rar",
+            "Old.rar",
+            "Old.r00",
+            "One.rar",
+        ] {
+            std::fs::write(at(n), b"x").unwrap();
+        }
+        let reason = |n: &str, code| {
+            let e = map_err(
+                &at(n),
+                RarError {
+                    code,
+                    message: "x".into(),
+                },
+            );
+            fault_of(&e).map(|f| (f.reason, f.message.clone())).unwrap()
+        };
+        for n in ["Game.part1.rar", "Old.rar", "One.rar"] {
+            assert_eq!(reason(n, Code::BadArchive).0, DAMAGED, "{n}");
+        }
+        // UnRAR wanted one more part and could not open it.
+        assert!(reason("Game.part1.rar", Code::EOpen)
+            .1
+            .contains("Game.part3.rar"));
+        assert!(reason("Old.rar", Code::EOpen).1.contains("Old.r01"));
+        // A gap in the middle is named whatever UnRAR says of it.
+        std::fs::write(at("Old.r02"), b"x").unwrap();
+        let (r, m) = reason("Old.rar", Code::BadArchive);
+        assert_eq!(r, PART_MISSING);
+        assert!(m.contains("Old.r01"), "{m}");
+        // The archive itself is gone: no part of it is.
+        assert_ne!(reason("Gone.rar", Code::EOpen).0, PART_MISSING);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

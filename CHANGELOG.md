@@ -4,6 +4,11 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+- **A .rar with a part missing says which part**, now also for sets named `.r00`, `.r01` and so on. A complete set
+  that is damaged is no longer blamed on a part that never existed.
+
 ## 14.0.21
 
 - **The helper as one file, `ps4upload-helper.bin`.** It starts the ELF loader and the helper by itself: from a
