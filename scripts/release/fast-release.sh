@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Release from a branch in one command: PR, gate, merge, tag, publish, verify. Always a
-# PRE-RELEASE: promote it by hand after a PS4 test (verify-release.sh --promote).
+# Release from a branch in one command: PR, gate, merge, tag, publish, verify, latest. It does not
+# stop at a pre-release: once every file is there and checked, the release becomes the latest.
 #
 #   scripts/release/fast-release.sh <X.Y.Z>             # merge only when the PR gate passes
 #   scripts/release/fast-release.sh <X.Y.Z> --no-gate   # merge at once, tag without waiting for ci
@@ -17,8 +17,11 @@
 #      and lint when the client changed.
 #   4. Push, open a PR, then scripts/release/merge-when-green.sh: waits for `PR gate` and merges
 #      ONLY on a pass (--no-gate: squash-merge with --admin at once).
-#   5. Dispatches release-tag (prerelease=true; force=true only with --no-gate), waits for the
-#      tag, then for publish, then runs verify-release.sh.
+#   5. Dispatches release-tag (force=true only with --no-gate), waits for the tag, then for publish.
+#      publish uploads as a pre-release, because only then can its retry still add a phone app or a
+#      package whose build failed.
+#   6. verify-release.sh --promote: checks every file and makes the release the latest. A failed
+#      check stops here, and people keep getting the version before.
 #
 # It never switches the branch you are on: after it, `git switch main && git pull` yourself.
 
@@ -157,7 +160,7 @@ else
 fi
 echo "PR #$PR merged"
 
-step "5. Tag v$V (pre-release) and publish"
+step "5. Tag v$V and publish"
 # This dispatch's own run: run ids only grow, so the first one newer than the newest before it.
 BEFORE="$(gh run list -R "$REPO" --workflow release-tag.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
 [[ "$BEFORE" =~ ^[0-9]+$ ]] || fail "could not read the release-tag runs"
@@ -186,8 +189,21 @@ done
 echo "publish run $PUB (about 30 minutes)"
 gh run watch -R "$REPO" "$PUB" --exit-status --interval 60 >/dev/null \
   || fail "publish failed: gh run view -R $REPO $PUB --log-failed"
-scripts/release/verify-release.sh "v$V"
+
+step "6. Check every file, then make it the latest"
+# A phone app or package whose build failed is built again by publish itself (up to 3 attempts), but
+# only while the release is not the latest yet: wait for it.
+for try in 1 2 3; do
+  FILES="$(scripts/release/verify-release.sh "v$V" 2>&1)" || { echo "$FILES"; fail "v$V is published but not whole (above), and NOT the latest"; }
+  MISSING="$(grep '^note  no ' <<<"$FILES" || true)"
+  [ -n "$MISSING" ] || break
+  echo "$MISSING"
+  [ "$try" -lt 3 ] || fail "v$V is NOT the latest: the files above are still missing. To go without them: scripts/release/verify-release.sh v$V --promote"
+  sleep 180
+  gh run watch -R "$REPO" "$PUB" --interval 60 >/dev/null || true
+done
+scripts/release/verify-release.sh "v$V" --promote \
+  || fail "v$V is published but NOT the latest: fix what is named above, then scripts/release/verify-release.sh v$V --promote"
 echo
-echo "v$V is out as a pre-release: https://github.com/$REPO/releases/tag/v$V"
-echo "Try it on the PS4 (TESTING.md, \"On a PS4\"), then: scripts/release/verify-release.sh v$V --promote"
+echo "v$V is the latest release: https://github.com/$REPO/releases/tag/v$V"
 echo "This checkout is still on $BRANCH: git switch main && git pull --ff-only"

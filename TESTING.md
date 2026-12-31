@@ -108,7 +108,7 @@ The release workflows (`release-tag.yml`, `publish.yml`, `rerun-failed.yml`) are
 
 ## On a PS4
 
-Do this with the release's own files (the pre-release), before promoting it.
+Do this with the release's own files.
 
 **Before you start**
 

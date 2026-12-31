@@ -4,7 +4,8 @@
 file that carries it; the helper reads it at build time. Release notes come from `CHANGELOG.md`.
 
 A release is a tag `vX.Y.Z` on a commit that only the tag reaches (main is never pushed to by a
-workflow). Releases start as **pre-releases**; promote one after trying it on a PS4.
+workflow). A release does not wait as a pre-release: it becomes the latest as soon as every file is
+there and checked.
 
 ## The short way
 
@@ -15,14 +16,10 @@ scripts/release/fast-release.sh 0.0.1          # or: make fast-release V=0.0.1
 ```
 
 It runs the quick checks, opens a PR, waits for `PR gate` and merges only when it passed, then
-dispatches `release-tag`, waits for `publish`, and checks the release with `verify-release.sh`.
+dispatches `release-tag`, waits for `publish`, checks the release with `verify-release.sh` and makes
+it the latest. When a check fails or a file stays missing it stops before that, says what is wrong,
+and people keep getting the version before.
 `--no-gate` merges at once and tags without waiting for CI (emergencies).
-
-Then try it on the PS4 ([TESTING.md](TESTING.md), "On a PS4") and promote it:
-
-```bash
-scripts/release/verify-release.sh v0.0.1 --promote
-```
 
 ## Step by step
 
@@ -48,7 +45,9 @@ scripts/release/verify-release.sh v0.0.1 --promote
 5. **Publish** (about 30 minutes) builds the helper ELF, the engine for six systems, the desktop
    apps with the engine and the helper inside, the Android APKs and the iPhone IPA (not gates, see
    "Phone apps" below), and creates the release with every file plus `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
-6. **Promote** after a PS4 test: `scripts/release/verify-release.sh v0.0.1 --promote`.
+6. **Make it the latest:** `scripts/release/verify-release.sh v0.0.1 --promote`. `fast-release.sh`
+   does this itself. Until then `publish` can still add a phone app or package whose build failed;
+   that is why it uploads as a pre-release.
 
 ### Docker images
 

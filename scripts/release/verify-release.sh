@@ -28,7 +28,6 @@
 # every check passes. It needs altstore.json on the release (iPhone source users read it from the
 # latest one, and would get a 404), and refuses a version older than the current latest release
 # (that would move everyone back).
-# Promote only after the release was tried on a real PS4 (TESTING.md, "On a PS4").
 
 set -euo pipefail
 
