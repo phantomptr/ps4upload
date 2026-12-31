@@ -394,6 +394,8 @@ const en: Translations = {
   err_console_unreachable: "The PS4 isn't answering. Check that it is on and on the same network.",
   err_details: "Details: {details}",
   err_wrong_console: "A different PS4 answers at this address now. Check the address on the Connection screen.",
+  console_new_key_hint: "This PS4's helper has a new key. That happens after the PS4 was reset or its PS4Upload folder was deleted, or when another PS4 took this address. If the PS4 is yours, PS4Upload can connect to it again.",
+  console_new_key_accept: "It's my PS4",
   err_helper_too_new: "The helper on this PS4 is newer than this app. Update the app.",
   err_helper_unreadable: "A helper is running on this PS4, but this app can't read its answers. Send this app's helper from the Connection screen.",
   err_helper_internal: "The helper on the PS4 ran into a problem. Try again. If it keeps happening, send the helper again from the Connection screen.",

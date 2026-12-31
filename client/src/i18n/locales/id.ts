@@ -392,6 +392,8 @@ const id: Translations = {
   err_console_unreachable: "PS4 tidak menjawab. Pastikan PS4 menyala dan berada di jaringan yang sama.",
   err_details: "Detail: {details}",
   err_wrong_console: "Sekarang PS4 lain yang menjawab di alamat ini. Periksa alamatnya di layar Koneksi.",
+  console_new_key_hint: "Helper di PS4 ini punya kunci baru. Itu terjadi setelah PS4 direset, folder PS4Upload-nya dihapus, atau PS4 lain memakai alamat ini. Jika PS4 ini milik Anda, PS4Upload bisa terhubung lagi.",
+  console_new_key_accept: "Ini PS4 saya",
   err_helper_too_new: "Helper di PS4 ini lebih baru daripada aplikasi ini. Perbarui aplikasinya.",
   err_helper_unreadable: "Ada helper yang berjalan di PS4 ini, tetapi aplikasi ini tidak bisa membaca jawabannya. Kirim helper aplikasi ini dari layar Koneksi.",
   err_helper_internal: "Helper di PS4 mengalami masalah. Coba lagi. Kalau terus terjadi, kirim helper lagi dari layar Koneksi.",

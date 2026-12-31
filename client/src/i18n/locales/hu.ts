@@ -392,6 +392,8 @@ const hu: Translations = {
   err_console_unreachable: "A PS4 nem válaszol. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e.",
   err_details: "Részletek: {details}",
   err_wrong_console: "Ezen a címen most egy másik PS4 válaszol. Ellenőrizd a címet a Kapcsolat képernyőn.",
+  console_new_key_hint: "A PS4 segédjének új kulcsa van. Ez akkor történik, ha a PS4-et visszaállították, törölték a PS4Upload mappáját, vagy másik PS4 kapta meg ezt a címet. Ha a tiéd, a PS4Upload újra csatlakozhat hozzá.",
+  console_new_key_accept: "Ez az én PS4-em",
   err_helper_too_new: "A segéd ezen a PS4-en újabb, mint ez az alkalmazás. Frissítsd az alkalmazást.",
   err_helper_unreadable: "Fut egy segéd ezen a PS4-en, de ez az alkalmazás nem tudja olvasni a válaszait. Küldd el ennek az alkalmazásnak a segédjét a Kapcsolat képernyőről.",
   err_helper_internal: "A segéd a PS4-en hibába futott. Próbáld újra. Ha ismétlődik, küldd el újra a segédet a Kapcsolat képernyőről.",

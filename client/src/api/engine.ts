@@ -499,6 +499,11 @@ export async function pairConsole(
   });
 }
 
+/** The PS4 at this address is the person's although its helper has a new key: the old one is forgotten. */
+export async function acceptNewKey(addr: string): Promise<void> {
+  await request("/api/ps4/pair/forget", { method: "POST", json: { addr }, timeoutMs: 15000 });
+}
+
 /** Turns the helper on this PS4 off (it stays off until it is sent again). */
 /** Removes PS4Upload's own files from the PS4 (not its pairing keys; the sign-in backup only when
  *  `keepNpBackup` is false), then stops the helper. */

@@ -392,6 +392,8 @@ const ja: Translations = {
   err_console_unreachable: "PS4 が応答しません。電源が入っていて同じネットワークにあるか確認してください。",
   err_details: "詳細: {details}",
   err_wrong_console: "このアドレスでは今、別の PS4 が応答しています。「接続」画面でアドレスを確認してください。",
+  console_new_key_hint: "この PS4 のヘルパーは新しい鍵を持っています。PS4 を初期化したとき、PS4Upload のフォルダーを削除したとき、または別の PS4 がこのアドレスを使うときに起こります。自分の PS4 であれば、PS4Upload はもう一度接続できます。",
+  console_new_key_accept: "自分の PS4 です",
   err_helper_too_new: "この PS4 のヘルパーはこのアプリより新しいです。アプリを更新してください。",
   err_helper_unreadable: "この PS4 でヘルパーが動いていますが、このアプリでは応答を読み取れません。「接続」画面からこのアプリのヘルパーを送ってください。",
   err_helper_internal: "PS4 のヘルパーで問題が起きました。もう一度お試しください。何度も起きる場合は、「接続」画面からヘルパーを送り直してください。",

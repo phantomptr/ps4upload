@@ -392,6 +392,8 @@ const tr: Translations = {
   err_console_unreachable: "PS4 yanıt vermiyor. Açık ve aynı ağda olduğunu kontrol edin.",
   err_details: "Ayrıntılar: {details}",
   err_wrong_console: "Bu adreste artık başka bir PS4 yanıt veriyor. Bağlantı ekranında adresi kontrol edin.",
+  console_new_key_hint: "Bu PS4'ün yardımcısının yeni bir anahtarı var. PS4 sıfırlandığında, PS4Upload klasörü silindiğinde ya da başka bir PS4 bu adresi aldığında olur. PS4 sizinse PS4Upload ona yeniden bağlanabilir.",
+  console_new_key_accept: "Bu benim PS4'üm",
   err_helper_too_new: "Bu PS4'teki yardımcı bu uygulamadan daha yeni. Uygulamayı güncelleyin.",
   err_helper_unreadable: "Bu PS4'te bir yardımcı çalışıyor, ancak bu uygulama yanıtlarını okuyamıyor. Bu uygulamanın yardımcısını Bağlantı ekranından gönderin.",
   err_helper_internal: "PS4'teki yardımcı bir sorunla karşılaştı. Yeniden deneyin. Tekrar olursa yardımcıyı Bağlantı ekranından yeniden gönderin.",

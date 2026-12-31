@@ -539,7 +539,12 @@ fn hint_for(reply: &ApiReply, reason: Option<&str>, said: &str) -> Option<&'stat
                  (payloads_send_helper), or to send it from the app's Connection screen: the PS4 \
                  needs GoldHEN and its ELF loader."
             }
-            "not_paired" | "wrong_console" => {
+            "wrong_console" => {
+                "The helper at that address has another key than before: the PS4 was reset, or it is \
+                 another PS4. Ask the user to open Connection in the app and press \"It's my PS4\" \
+                 if it is theirs."
+            }
+            "not_paired" => {
                 "This engine is not paired with the helper on that PS4. Ask the user to pair it \
                  in the app (the PS4 shows a code), or send the helper again from this engine."
             }

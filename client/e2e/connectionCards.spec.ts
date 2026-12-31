@@ -143,3 +143,28 @@ test("a helper that stopped is sent from the card, and Add a PS4 steps back for 
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("article", { name: "Den" }).getByTestId("consoles-reach-home")).toContainText("192.0.2.44");
 });
+
+test("a PS4 whose helper has a new key is connected again once the person says it is theirs", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/502/);
+  await seedConsole(page);
+  let accepted: Record<string, unknown> | null = null;
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/pair/forget") {
+      accepted = bodyOf(req);
+      return { body: { ok: true, had_key: true } };
+    }
+    if (path === "/api/ps4/status" && !accepted)
+      return { status: 502, body: { error: "A different console answers at this address than the one met there before.", reason: "wrong_console" } };
+    return undefined;
+  });
+  await openScreen(page, "/connection", "Consoles");
+  const ask = page.getByTestId("console-new-key");
+  await expect(ask).toContainText("has a new key");
+  expect(accepted).toBeNull();
+  await ask.getByRole("button", { name: "It's my PS4" }).click();
+  await expect(page.getByTestId("console-chips")).toContainText("Firmware 9.00");
+  await expect(ask).toHaveCount(0);
+  expect(accepted).toEqual({ addr: TEST_PS4.addr });
+  expect(errors).toEqual([]);
+});

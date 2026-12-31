@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { useNavigate } from "react-router";
 import { ChevronDown, ChevronRight, HardDrive, PackageX, Pencil, RefreshCw, Settings2, Trash2, Usb, UserPlus, Users } from "lucide-react";
 
-import { EngineError, getConsoleStatus, getVolumes, modelNameKey, removeHelperFromPs4, storageSummary, type ConsoleStatus, type Volume } from "../../api/engine";
+import { acceptNewKey, EngineError, getConsoleStatus, getVolumes, modelNameKey, removeHelperFromPs4, storageSummary, type ConsoleStatus, type Volume } from "../../api/engine";
 import { meshDevice } from "../../api/mesh";
 import { Badge, Button, OverflowMenu, StatusDot, useConfirm } from "../../components";
 import { ConsoleAway } from "../../components/ConsoleAway";
@@ -30,7 +30,7 @@ import { tempsText, useTemps } from "../../lib/useTemps";
 import { compareVersions } from "../../lib/version";
 import { helperStoppedByHand } from "../../state/bringUp";
 import { useConsoleSettings } from "../../state/consoleSettings";
-import { lightFor, useConsoleRuntime } from "../../state/consoleStatus";
+import { lightFor, recheckSoon, useConsoleRuntime } from "../../state/consoleStatus";
 import { useConsolesStore, type SavedConsole } from "../../state/consoles";
 import { forgetConsole } from "../../state/forgetConsole";
 import { useHelperSend } from "../../state/helperSend";
@@ -182,6 +182,24 @@ export function ConsoleCard({
       void refresh();
     } catch (e) {
       setRemoveNote({ ok: false, text: errorText(tr, e) });
+    }
+  };
+
+  // Its helper has another key than before (the PS4 was reset): the person says it is theirs.
+  const [accepting, setAccepting] = useState(false);
+  const [acceptError, setAcceptError] = useState("");
+  const acceptKey = async () => {
+    setAccepting(true);
+    setAcceptError("");
+    logAction("accept a PS4's new key");
+    try {
+      await acceptNewKey(c.addr);
+      await refresh();
+      recheckSoon(c.addr);
+    } catch (e) {
+      setAcceptError(errorText(tr, e));
+    } finally {
+      setAccepting(false);
     }
   };
 
@@ -352,6 +370,19 @@ export function ConsoleCard({
               <div className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] bg-[var(--color-warn-soft)] p-3 text-sm" data-testid="needs-pairing">
                 <p>{tr("session_needs_pairing")}</p>
                 <PairButton addr={c.addr} />
+              </div>
+            )}
+            {status.state === "error" && status.error.key === "err_wrong_console" && (
+              <div className="flex flex-col items-start gap-2 rounded-[var(--radius-field)] bg-[var(--color-warn-soft)] p-3 text-sm" data-testid="console-new-key">
+                <p>{tr("console_new_key_hint")}</p>
+                <Button size="sm" variant="primary" loading={accepting} onClick={() => void acceptKey()} data-testid="console-new-key-accept">
+                  {tr("console_new_key_accept")}
+                </Button>
+                {acceptError && (
+                  <p role="alert" className="error-text text-[var(--color-bad)]">
+                    {acceptError}
+                  </p>
+                )}
               </div>
             )}
             {status.state === "error" && (

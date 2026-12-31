@@ -392,6 +392,8 @@ const de: Translations = {
   err_console_unreachable: "Die PS4 antwortet nicht. Prüfe, ob sie eingeschaltet und im selben Netzwerk ist.",
   err_details: "Details: {details}",
   err_wrong_console: "Unter dieser Adresse antwortet jetzt eine andere PS4. Prüfe die Adresse im Bildschirm Verbindung.",
+  console_new_key_hint: "Der Helfer dieser PS4 hat einen neuen Schlüssel. Das passiert, wenn die PS4 zurückgesetzt oder ihr PS4Upload-Ordner gelöscht wurde, oder wenn eine andere PS4 diese Adresse bekommen hat. Ist es deine PS4, kann PS4Upload sich wieder verbinden.",
+  console_new_key_accept: "Das ist meine PS4",
   err_helper_too_new: "Der Helfer auf dieser PS4 ist neuer als diese App. Aktualisiere die App.",
   err_helper_unreadable: "Auf dieser PS4 läuft ein Helfer, aber diese App kann seine Antworten nicht lesen. Sende im Bildschirm Verbindung den Helfer dieser App.",
   err_helper_internal: "Der Helfer auf der PS4 hatte ein Problem. Versuche es erneut. Wenn es wieder passiert, sende den Helfer im Bildschirm Verbindung erneut.",

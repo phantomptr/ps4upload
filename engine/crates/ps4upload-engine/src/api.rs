@@ -543,6 +543,27 @@ pub struct AddrOnly {
     addr: Option<String>,
 }
 
+/// `POST /api/ps4/pair/forget {addr}` → `{ok, had_key}`: the person says that the PS4 answering at
+/// this address is theirs although its helper has another key than before (`wrong_console`): the
+/// old key is forgotten, and the next call keeps the new one. Nothing changes on the PS4.
+pub async fn pair_forget(State(st): State<AppState>, Json(b): Json<AddrOnly>) -> Response {
+    let (c, addr) = match client_and_addr(&st, b.addr) {
+        Ok(v) => v,
+        Err(r) => return *r,
+    };
+    match c.forget_key(&addr).await {
+        Ok(had) => {
+            ps4upload_core::clog!(Info, "ava1", "the key kept for {addr} is forgotten");
+            Json(json!({ "ok": true, "had_key": had })).into_response()
+        }
+        Err(e) => api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "internal",
+            format!("the list of keys: {e}"),
+        ),
+    }
+}
+
 /// `GET /api/ps4/jobs?addr=`
 pub async fn jobs(State(st): State<AppState>, Query(q): Query<AddrOnly>) -> Response {
     let (c, addr) = match client_and_addr(&st, q.addr) {

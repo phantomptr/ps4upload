@@ -392,6 +392,8 @@ const vi: Translations = {
   err_console_unreachable: "PS4 không phản hồi. Hãy kiểm tra máy đã bật và ở cùng mạng.",
   err_details: "Chi tiết: {details}",
   err_wrong_console: "Hiện có một PS4 khác trả lời ở địa chỉ này. Hãy kiểm tra địa chỉ ở màn hình Kết nối.",
+  console_new_key_hint: "Trình hỗ trợ trên PS4 này có khóa mới. Điều đó xảy ra khi PS4 được đặt lại, thư mục PS4Upload bị xóa, hoặc một PS4 khác dùng địa chỉ này. Nếu là PS4 của bạn, PS4Upload có thể kết nối lại.",
+  console_new_key_accept: "Đây là PS4 của tôi",
   err_helper_too_new: "Trình hỗ trợ trên PS4 này mới hơn ứng dụng. Hãy cập nhật ứng dụng.",
   err_helper_unreadable: "Có một trình hỗ trợ đang chạy trên PS4 này, nhưng ứng dụng không đọc được phản hồi của nó. Hãy gửi trình hỗ trợ của ứng dụng này từ màn hình Kết nối.",
   err_helper_internal: "Trình hỗ trợ trên PS4 gặp sự cố. Hãy thử lại. Nếu vẫn bị, hãy gửi lại trình hỗ trợ từ màn hình Kết nối.",

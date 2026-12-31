@@ -12,6 +12,8 @@ What's new in PS4Upload, written for humans.
   game and save backups.
 - **A short break when a job starts no longer fails it.** If the PS4 answered a moment ago, the app waits up to 10
   seconds for it. Not tested on a PS4 yet.
+- **A PS4 that was reset can be connected again.** Its helper then has a new key, and the app only said that a
+  different PS4 answers there, with no way on. Connection now has **It's my PS4** for that.
 - **A slow install says why, where that is certain:** reading the package on this computer holds it back, or the
   connection runs at the limit of 100 Mbit, which is most often the cable. Not tested on a PS4 yet.
 - **Help pages:** PS4Upload on a NAS, step by step, and how to build it yourself on Windows, macOS and Linux.

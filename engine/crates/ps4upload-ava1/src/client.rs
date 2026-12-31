@@ -327,6 +327,33 @@ impl Client {
         }
     }
 
+    /// Takes the key of `host` out again; whether there was one.
+    fn unpin(&self, host: &str) -> std::io::Result<bool> {
+        let p = self.dir.join("consoles");
+        let _lock = ava1::fslock::lock(&p)?;
+        let text = match std::fs::read_to_string(&p) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        let others: Vec<&str> = text
+            .lines()
+            .filter(|l| l.split_once(' ').map(|(h, _)| h) != Some(host))
+            .collect();
+        if others.len() == text.lines().count() {
+            return Ok(false);
+        }
+        let mut left = others.join("\n");
+        if !left.is_empty() {
+            left.push('\n');
+        }
+        let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(&p));
+        std::fs::write(tmp.path(), left)?;
+        std::fs::rename(tmp.path(), &p)?;
+        tmp.disarm();
+        Ok(true)
+    }
+
     async fn handshake(&self, host: &str) -> Result<Session, Ava1Error> {
         // The home network first; the engine's Tailscale way when that does not answer (core's
         // route.rs). The router may probe the home address, so it is asked off the async threads.
@@ -530,6 +557,20 @@ impl Client {
         s.close().await;
         self.forget(console).await;
         self.session(console).await.map(|_| ())
+    }
+
+    /// Forgets the key kept for the helper at `console`, because a person said that the PS4 there is
+    /// theirs: it has a new one after the PS4 was reset or its PS4Upload folder deleted, and so has
+    /// another PS4 at the same address. The next session keeps the key that answers then; whether
+    /// the PS4 lets this engine in is still the PS4's to say. True when a key was kept.
+    pub async fn forget_key(&self, console: &str) -> std::io::Result<bool> {
+        let host = host_of(console);
+        let console = self.console(&host);
+        let _opening = console.opening.lock().await;
+        let had = self.unpin(&host)?;
+        self.pending.lock().await.remove(&host);
+        self.sessions.lock().await.remove(&host);
+        Ok(had)
     }
 
     /// Drops the session with `console` (the next call opens a new one).
@@ -1360,6 +1401,28 @@ mod tests {
         let code = shown_code().await.expect("a new code after a wrong one");
         stranger.pair(&con, code).await.unwrap();
         assert!(stranger.node_status(&con).await.is_ok());
+    }
+
+    /// A PS4 that was reset has a helper with a new key: refused until a person says it is theirs.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_ps4_with_a_new_key_is_let_back_in_when_asked() {
+        let node = crate::test_node::TestNode::start().await;
+        let (c, con) = (&node.client, node.console());
+        c.node_status(&con).await.unwrap();
+        let now = c.pinned_key(&con).unwrap();
+        // The key met there before the reset, and another PS4's, which stays.
+        c.pin(&host_of(&con), [7; 32]);
+        c.pin("192.0.2.9", [9; 32]);
+        c.forget(&con).await;
+        for _ in 0..2 {
+            let e = c.node_status(&con).await.unwrap_err();
+            assert_eq!(classify(&e).reason, WRONG_CONSOLE);
+        }
+        assert!(c.forget_key(&con).await.unwrap());
+        c.node_status(&con).await.unwrap();
+        assert_eq!(c.pinned_key(&con), Some(now));
+        assert_eq!(c.pinned_key("192.0.2.9"), Some([9; 32]));
+        assert!(!c.forget_key("192.0.2.200").await.unwrap());
     }
 
     #[tokio::test]

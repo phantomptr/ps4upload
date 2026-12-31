@@ -392,6 +392,8 @@ const zhCN: Translations = {
   err_console_unreachable: "PS4 没有响应。请确认它已开机并在同一网络中。",
   err_details: "详细信息：{details}",
   err_wrong_console: "现在这个地址上应答的是另一台 PS4。请在连接页面检查地址。",
+  console_new_key_hint: "这台 PS4 上的助手有了新的密钥。PS4 被重置、它的 PS4Upload 文件夹被删除，或者另一台 PS4 用了这个地址时，就会这样。如果这是你的 PS4，PS4Upload 可以重新连接它。",
+  console_new_key_accept: "这是我的 PS4",
   err_helper_too_new: "这台 PS4 上的助手比本应用新。请更新本应用。",
   err_helper_unreadable: "这台 PS4 上有助手在运行，但本应用无法读取它的应答。请在连接页面发送本应用的助手。",
   err_helper_internal: "PS4 上的助手出了问题。请重试。如果一直出现，请在连接页面重新发送助手。",

@@ -392,6 +392,8 @@ const pl: Translations = {
   err_console_unreachable: "PS4 nie odpowiada. Sprawdź, czy jest włączona i w tej samej sieci.",
   err_details: "Szczegóły: {details}",
   err_wrong_console: "Pod tym adresem odpowiada teraz inna PS4. Sprawdź adres na ekranie Połączenie.",
+  console_new_key_hint: "Pomocnik na tej PS4 ma nowy klucz. Tak się dzieje, gdy PS4 została zresetowana, usunięto jej folder PS4Upload albo ten adres przejęła inna PS4. Jeśli to twoja PS4, PS4Upload może połączyć się z nią ponownie.",
+  console_new_key_accept: "To moja PS4",
   err_helper_too_new: "Pomocnik na tej PS4 jest nowszy niż ta aplikacja. Zaktualizuj aplikację.",
   err_helper_unreadable: "Na tej PS4 działa pomocnik, ale ta aplikacja nie rozumie jego odpowiedzi. Wyślij pomocnika tej aplikacji z ekranu Połączenie.",
   err_helper_internal: "Pomocnik na PS4 napotkał problem. Spróbuj ponownie. Jeśli to się powtarza, wyślij pomocnika jeszcze raz z ekranu Połączenie.",

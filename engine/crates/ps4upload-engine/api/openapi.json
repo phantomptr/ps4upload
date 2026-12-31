@@ -140,6 +140,21 @@
         },
         "type": "object"
       },
+      "AddrOnly": {
+        "properties": {
+          "addr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-aliases": [
+              "host",
+              "console"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AgainBody": {
         "properties": {
           "ids": {
@@ -29687,6 +29702,70 @@
           }
         },
         "summary": "Pair with a helper this engine did not send, by the code on the TV",
+        "tags": [
+          "consoles"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "console": {
+            "aliases": [
+              "host",
+              "console"
+            ],
+            "in": "body",
+            "name": "addr",
+            "required": false
+          },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/pair/forget": {
+      "post": {
+        "description": "`POST /api/ps4/pair/forget {addr}` → `{ok, had_key}`: the person says that the PS4 answering at\nthis address is theirs although its helper has another key than before (`wrong_console`): the\nold key is forgotten, and the next call keeps the new one. Nothing changes on the PS4.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddrOnly"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "had_key": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Accept the PS4 at this address although its helper has a new key",
         "tags": [
           "consoles"
         ],

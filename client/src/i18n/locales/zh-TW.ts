@@ -392,6 +392,8 @@ const zhTW: Translations = {
   err_console_unreachable: "PS4 沒有回應。請確認它已開機並在同一個網路中。",
   err_details: "詳細資訊：{details}",
   err_wrong_console: "現在這個位址上回應的是另一台 PS4。請在連線畫面檢查位址。",
+  console_new_key_hint: "這台 PS4 上的小幫手有了新的金鑰。PS4 被重設、它的 PS4Upload 資料夾被刪除，或者另一台 PS4 用了這個位址時，就會這樣。如果這是你的 PS4，PS4Upload 可以重新連接它。",
+  console_new_key_accept: "這是我的 PS4",
   err_helper_too_new: "這台 PS4 上的小幫手比這個應用程式新。請更新應用程式。",
   err_helper_unreadable: "這台 PS4 上有小幫手在執行，但這個應用程式無法讀取它的回應。請在連線畫面傳送這個應用程式的小幫手。",
   err_helper_internal: "PS4 上的小幫手發生問題。請再試一次。如果一直發生，請在連線畫面重新傳送小幫手。",

@@ -392,6 +392,8 @@ const es: Translations = {
   err_console_unreachable: "La PS4 no responde. Comprueba que esté encendida y en la misma red.",
   err_details: "Detalles: {details}",
   err_wrong_console: "Ahora responde otra PS4 en esta dirección. Revisa la dirección en la pantalla Conexión.",
+  console_new_key_hint: "El asistente de esta PS4 tiene una clave nueva. Ocurre cuando la PS4 se restableció, se borró su carpeta de PS4Upload u otra PS4 tomó esta dirección. Si la PS4 es tuya, PS4Upload puede volver a conectarse.",
+  console_new_key_accept: "Es mi PS4",
   err_helper_too_new: "El asistente de esta PS4 es más reciente que esta app. Actualiza la app.",
   err_helper_unreadable: "Hay un asistente en marcha en esta PS4, pero esta app no puede leer sus respuestas. Envía el asistente de esta app desde la pantalla Conexión.",
   err_helper_internal: "El asistente de la PS4 tuvo un problema. Inténtalo de nuevo. Si sigue pasando, vuelve a enviar el asistente desde la pantalla Conexión.",

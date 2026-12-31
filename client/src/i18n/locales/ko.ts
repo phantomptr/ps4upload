@@ -392,6 +392,8 @@ const ko: Translations = {
   err_console_unreachable: "PS4가 응답하지 않습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하세요.",
   err_details: "세부 정보: {details}",
   err_wrong_console: "지금 이 주소에서는 다른 PS4가 응답합니다. 연결 화면에서 주소를 확인하세요.",
+  console_new_key_hint: "이 PS4의 헬퍼에 새 키가 있습니다. PS4를 초기화했거나 PS4Upload 폴더를 삭제했거나 다른 PS4가 이 주소를 쓰게 되면 이렇게 됩니다. 내 PS4라면 PS4Upload가 다시 연결할 수 있습니다.",
+  console_new_key_accept: "내 PS4입니다",
   err_helper_too_new: "이 PS4의 헬퍼가 이 앱보다 최신입니다. 앱을 업데이트하세요.",
   err_helper_unreadable: "이 PS4에서 헬퍼가 실행 중이지만 이 앱이 응답을 읽을 수 없습니다. 연결 화면에서 이 앱의 헬퍼를 보내세요.",
   err_helper_internal: "PS4의 헬퍼에 문제가 생겼습니다. 다시 시도하세요. 계속 발생하면 연결 화면에서 헬퍼를 다시 보내세요.",

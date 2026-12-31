@@ -540,6 +540,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/ps4/nexhen", get(nexhen::status))
         .route("/api/ps4/nexhen/autoload", post(nexhen::autoload))
         .route("/api/ps4/pair", post(api::pair))
+        .route("/api/ps4/pair/forget", post(api::pair_forget))
         .route("/api/ps4/helper/check", get(helper_send::check_route))
         .route("/api/mesh/me", get(mesh_api::me_get).post(mesh_api::me_set))
         .route("/api/mesh/state", get(mesh_api::state))
