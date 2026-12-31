@@ -144,6 +144,15 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   link_unreachable: "err_link_unreachable",
   link_refused: "err_link_refused",
   link_no_pieces: "err_link_no_pieces",
+  // A list of download links (the engine's archive_links).
+  link_failed: "err_link_unreachable",
+  link_gone: "err_link_refused",
+  link_home: "err_link_home",
+  link_page: "err_link_page",
+  link_not_kept: "err_link_not_kept",
+  same_name: "err_same_name",
+  no_packages: "err_no_packages",
+  incomplete: "err_package_incomplete",
   // Cheat repositories and payload sources
   repos_unreachable: "err_repos_unreachable",
   // GitHub's limit on requests from one network: the engine's words say for how long.

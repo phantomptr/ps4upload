@@ -17,6 +17,7 @@ import { OnPs4Packages } from "../components/OnPs4Packages";
 import { InstallHistory } from "../components/InstallHistory";
 import { PackageDetailsDialog } from "../components/PackageDetailsDialog";
 import { KeptCopy, leftCopy } from "../components/KeptCopy";
+import { LinkLists } from "../components/LinkLists";
 import { PlayInstalled } from "../components/PlayInstalled";
 import { QueueControls } from "../components/QueueControls";
 import { QueueWaits } from "../components/QueueWaits";
@@ -367,6 +368,7 @@ function SendView({
       <Card title={tr("install_link_title")} icon={Link2}>
         <AddByLink onAdd={(url) => setPending((prev) => [...(prev ?? []), url])} />
       </Card>
+      <LinkLists addr={addr} />
       {batch.length > 0 && (
         <BatchReview
           addr={addr}
