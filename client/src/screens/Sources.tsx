@@ -44,6 +44,8 @@ import { useSelectedConsole } from "../state/selectedConsole";
 import { useConfirm } from "../components/ConfirmDialog";
 import { namesIn } from "../lib/folderNames";
 import { remoteName, sendFromSource } from "../state/sourceSend";
+import { protocolName } from "../lib/places";
+import { AddPlace } from "./AddPlace";
 import { CloudSignIn } from "./CloudSignIn";
 
 /** The game folders as saved on this device (Games keeps them the same as the engine's). */
@@ -69,7 +71,10 @@ export function ServersSection() {
   const ps4 = useSelectedConsole();
   const [sources, setSources] = useState<Source[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [editing, setEditing] = useState<Source | "new" | null>(null);
+  /** The form with every field: a saved source, or a new one with what is known of it. */
+  const [editing, setEditing] = useState<Source | { form?: SourceForm } | null>(null);
+  /** Adding a place by what it is. */
+  const [adding, setAdding] = useState(false);
   const [browsing, setBrowsing] = useState<Source | null>(null);
   const [removing, setRemoving] = useState<Source | null>(null);
   /** The saved cloud drive that is being signed in to. */
@@ -127,7 +132,7 @@ export function ServersSection() {
     const edit = params.get("edit");
     const browse = params.get("browse");
     if (browse) setBrowsing(sources.find((s) => s.id === browse) ?? null);
-    else if (params.get("add")) setEditing("new");
+    else if (params.get("add")) setAdding(true);
     else if (edit) setEditing(sources.find((s) => s.id === edit) ?? null);
     else return;
     setParams({}, { replace: true });
@@ -192,7 +197,7 @@ export function ServersSection() {
               <RefreshCw className="h-4 w-4" aria-hidden />
               {tr("refresh")}
             </Button>
-            <Button variant="primary" onClick={() => setEditing("new")}>
+            <Button variant="primary" onClick={() => setAdding(true)}>
               <Plus className="h-4 w-4" aria-hidden />
               {tr("sources_add")}
             </Button>
@@ -244,9 +249,32 @@ export function ServersSection() {
         />
       )}
 
+      {adding && (
+        <AddPlace
+          services={services}
+          onClose={() => setAdding(false)}
+          onCloud={(p) => {
+            setAdding(false);
+            setEditing({ form: { name: cloudName(p, tr), protocol: p, host: "" } });
+          }}
+          onEveryField={(form) => {
+            setAdding(false);
+            setEditing({ form });
+          }}
+          onAdded={(s, protocol) => {
+            setAdding(false);
+            setStatus((m) => ({ ...m, [s.id]: "reachable" }));
+            setNotice({ tone: "good", text: tr("place_connected", { name: s.name, protocol: protocolName(protocol) }) });
+            setBrowsing(s);
+            void load();
+          }}
+        />
+      )}
+
       {editing && (
         <SourceDialog
-          source={editing === "new" ? null : editing}
+          source={"id" in editing ? editing : null}
+          start={"id" in editing ? undefined : editing.form}
           services={services}
           onClose={() => setEditing(null)}
           onSaved={(s) => {
@@ -584,11 +612,14 @@ function CloudFields({
 
 function SourceDialog({
   source,
+  start,
   services,
   onClose,
   onSaved,
 }: {
   source: Source | null;
+  /** A new one: what is known of it already. */
+  start?: SourceForm;
   /** The cloud drives this engine knows. */
   services: readonly CloudService[];
   onClose: () => void;
@@ -609,7 +640,7 @@ function SourceDialog({
           insecureTls: source.insecureTls,
           allowRename: source.allowRename,
         }
-      : { name: "", protocol: "smb", host: "", share: "", user: "", startPath: "" },
+      : { name: "", protocol: "smb", host: "", share: "", user: "", startPath: "", ...start },
   );
   const [busy, setBusy] = useState<"" | "test" | "save" | "shares">("");
   const [result, setResult] = useState<SourceTest | null>(null);

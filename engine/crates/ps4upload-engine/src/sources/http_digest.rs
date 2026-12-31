@@ -150,6 +150,8 @@ fn response_value(
 pub(super) struct DigestState {
     challenge: Challenge,
     nc: u32,
+    /// The server has taken this user and password.
+    accepted: bool,
 }
 
 /// How a connection signs its requests.
@@ -193,6 +195,7 @@ impl Auth {
             state: Mutex::new(DigestState {
                 challenge: best_challenge(challenges)?,
                 nc: 0,
+                accepted: false,
             }),
         })
     }
@@ -238,10 +241,18 @@ impl Auth {
         }
     }
 
+    /// A signed request was not refused: the user and password are right.
+    pub(super) fn accepted(&self) {
+        if let Self::Digest { state, .. } = self {
+            state.lock().unwrap_or_else(|e| e.into_inner()).accepted = true;
+        }
+    }
+
     /// After a 401: take the new nonce it offers. True when the request is worth sending again:
     /// the server says the old one is stale, or simply offers another, as servers that never say
-    /// `stale` do. A wrong password with the same nonce isn't; one with a new nonce each time costs
-    /// one more request, and fails then.
+    /// `stale` do. Another nonce means that only once the password was taken: before that it is how
+    /// a server answers a wrong one, and sending it again counts twice where a NAS locks out
+    /// whoever fails too often.
     pub(super) fn renew<'a>(&self, challenges: impl Iterator<Item = &'a str>) -> bool {
         let Self::Digest { state, .. } = self else {
             return false;
@@ -250,7 +261,7 @@ impl Auth {
             return false;
         };
         let mut s = state.lock().unwrap_or_else(|e| e.into_inner());
-        if !fresh.stale && fresh.nonce == s.challenge.nonce {
+        if !fresh.stale && (!s.accepted || fresh.nonce == s.challenge.nonce) {
             return false;
         }
         s.challenge = fresh;
@@ -346,6 +357,11 @@ mod tests {
             "a wrong password"
         );
         assert!(a.renew(["Digest realm=\"r\", nonce=\"n\", stale=true"].into_iter()));
+        assert!(
+            !a.renew(["Digest realm=\"r\", nonce=\"m\""].into_iter()),
+            "a wrong password, answered with a new nonce"
+        );
+        a.accepted();
         assert!(
             a.renew(["Digest realm=\"r\", nonce=\"m\""].into_iter()),
             "a new nonce"

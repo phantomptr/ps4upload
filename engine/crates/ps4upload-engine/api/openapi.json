@@ -957,6 +957,13 @@
               "null"
             ]
           },
+          "host_key": {
+            "description": "A source not saved yet: the server key the person accepted for it (\"SHA256:…\"), as a try\nof it answered. A saved one's is accepted with `/host-key`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "description": "Editing a saved connection: a form without a new secret borrows the saved one.",
             "type": [

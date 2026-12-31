@@ -85,7 +85,8 @@ test("adding a source checks the form and sends no password back to the page", a
   });
   await openScreen(page, "/shared-folders", "Shared Folders");
   await expect(page.getByText("Add your NAS, another computer or a cloud drive", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Add a server" }).click();
+  await page.getByRole("button", { name: "Add a place" }).click();
+  await page.getByTestId("place-every-field").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await dialog.getByLabel("Name", { exact: true }).fill("Home NAS");
@@ -113,7 +114,8 @@ test("an NFS source takes an export and IDs, no password, and renaming stays off
     return undefined;
   });
   await openScreen(page, "/shared-folders", "Shared Folders");
-  await page.getByRole("button", { name: "Add a server" }).click();
+  await page.getByRole("button", { name: "Add a place" }).click();
+  await page.getByTestId("place-every-field").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Kind of server").selectOption("nfs");
   await dialog.getByLabel("Name", { exact: true }).fill("Linux box");
@@ -251,9 +253,11 @@ test("a cloud drive is added with a key of one's own, and signed in to with the 
     return undefined;
   });
   await openScreen(page, "/shared-folders", "Shared Folders");
-  await page.getByRole("button", { name: "Add a server" }).click();
-  await page.getByLabel("Kind of server").selectOption("gdrive");
-  // One that this version does not offer is not in the list.
+  await page.getByRole("button", { name: "Add a place" }).click();
+  // One that this version does not offer is not among the places.
+  await expect(page.getByTestId("place-dropbox")).toHaveCount(0);
+  await page.getByTestId("place-gdrive").click();
+  await expect(page.getByLabel("Kind of server")).toHaveValue("gdrive");
   await expect(page.locator("option", { hasText: "Dropbox" })).toHaveCount(0);
   await page.getByLabel("Name", { exact: true }).fill("My Drive");
   await page.getByLabel("Client ID").fill("client-id.example");
