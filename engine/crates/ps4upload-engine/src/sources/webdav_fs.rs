@@ -1483,6 +1483,10 @@ mod tests {
                         "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: {scheme}, nonce=\"n{n}\"\r\n\
                          Content-Length: 0\r\nConnection: close\r\n\r\n"
                     );
+                    // Closed with the request's body unread, the connection is reset, and the answer
+                    // can be lost with it.
+                    let _ = s.shutdown(std::net::Shutdown::Write);
+                    while matches!(s.read(&mut piece), Ok(n) if n > 0) {}
                 }
             });
             let mut conn = crate::sources::store::conn("t", Protocol::Webdav);
