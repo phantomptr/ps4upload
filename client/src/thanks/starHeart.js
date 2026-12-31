@@ -100,6 +100,11 @@ function linesOf(stars) {
   return d;
 }
 
+/** What is long gets smaller, so it stays clear of the stars. */
+function fit(el) {
+  el.style.fontSize = `${Math.max(0.6, Math.min(1, 12 / [...el.textContent].length)).toFixed(2)}em`;
+}
+
 let drawn = 0;
 
 function make(name, attrs) {
@@ -149,6 +154,7 @@ export function drawStarHeart(host, { names, anonymous = 0, rest = "", still = f
   const said = document.createElement("span");
   said.dir = "auto";
   said.textContent = rest;
+  fit(said);
   middle.append(said);
   host.replaceChildren(svg, middle);
   host.classList.toggle("is-still", still);
@@ -159,14 +165,14 @@ export function drawStarHeart(host, { names, anonymous = 0, rest = "", still = f
     glow.classList.add("on");
     const next = said.cloneNode();
     next.textContent = names[i];
-    // A long name gets smaller, so it stays clear of the stars.
-    next.style.fontSize = `${Math.max(0.6, Math.min(1, 16 / [...names[i]].length)).toFixed(2)}em`;
+    fit(next);
     middle.replaceChildren(next);
   };
   const quiet = () => {
     glow.classList.remove("on");
     const next = said.cloneNode();
     next.textContent = rest;
+    fit(next);
     middle.replaceChildren(next);
   };
 
