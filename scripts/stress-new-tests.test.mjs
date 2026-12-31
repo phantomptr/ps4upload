@@ -89,6 +89,20 @@ test("the Makefile's commands for one self-test: builds, runs, and what they nee
   assert.match(ring.builds[0], /tests\/notify_ring_selftest\.c src\/notify_ring\.c -lpthread$/);
   assert.deepEqual(ring.runs, ["./build/host/notify_ring_selftest", "./build/host/notify_ring_selftest --threads 8"], "both runs, and not the echo naming the binary");
 
+  // A test in two programs, and one that is given a file a script writes: made first. The small
+  // program has no C library, so no sanitizer goes in.
+  const two = logicalCommands(`mkdir -p build/host
+cc -shared -nostdlib -o build/host/prog.elf tests/prog.c
+cc -Wall -o build/host/start_selftest tests/start_selftest.c
+./build/host/start_selftest ../x.bin build/host/prog.elf
+cc -Wall -o build/host/carried_selftest tests/carried_selftest.c
+python3 ../carrier.py fill ../x.elf build/host/helper.bin
+./build/host/carried_selftest build/host/helper.bin ../x.elf`);
+  assert.deepEqual(selftestCommands(two, "tests/prog.c").preps, [two[0], two[2]]);
+  assert.deepEqual(selftestCommands(two, "tests/start_selftest.c").preps, [two[0], two[1]]);
+  assert.deepEqual(selftestCommands(two, "tests/carried_selftest.c").preps, [two[0], two[5]]);
+  assert.equal(withSanitizers(two[1]), two[1]);
+
   assert.deepEqual(selftestCommands(cmds, "tests/missing_selftest.c"), { builds: [], runs: [], preps: ["mkdir -p build/host"] });
 });
 

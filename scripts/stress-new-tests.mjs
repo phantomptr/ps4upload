@@ -144,7 +144,8 @@ const COMPILERS = /^(?:\S*\/)?(?:cc|gcc|clang|c\+\+|g\+\+|clang\+\+)(?:-\d+)?(?:
  * `testFile` is relative to payload/ (tests/x.c). A build is a compiler command naming the file; a run is any later command naming the
  * binary a build writes (-o); a prep is a fixture `mkdir -p` under the self-test folder, or a
  * sub-make (`: ... -C <dir> ...` under MAKE=:) whose folder the build reads from, or one of a
- * file target the build links (`: --no-print-directory <dir>/libx.a`).
+ * file target the build links (`: --no-print-directory <dir>/libx.a`), or a command that makes
+ * another file the run is given.
  */
 export function selftestCommands(cmds, testFile) {
   const builds = [];
@@ -178,12 +179,25 @@ export function selftestCommands(cmds, testFile) {
     if (file && builds.some((b) => b.split(" ").includes(file[2]))) preps.push(`make ${file[1]}${file[2]}`);
     if (/^mkdir -p \S+$/.test(c)) preps.push(c);
   }
+  // What a run is given beside its own binary, made by an earlier command: a second program (a
+  // test in two files), or a file a script writes.
+  for (const run of runs) {
+    const given = new Set(run.split(" ").map(bare));
+    for (const c of cmds.slice(0, cmds.indexOf(run))) {
+      if (builds.includes(c) || runs.includes(c) || /^(?:\.\/|: |echo\s|mkdir\s)/.test(c)) continue;
+      const made = COMPILERS.test(c) ? [/(?:^|\s)-o\s+(\S+)/.exec(c)?.[1] ?? ""] : c.split(" ").filter((w) => /^(?:\.\/)?build\//.test(w));
+      if (made.some((w) => given.has(bare(w)))) preps.push(c);
+    }
+  }
   return { builds, runs, preps: [...new Set(preps)] };
 }
 
-/** A compile command with ASan + UBSan added when it has no sanitizer of its own. */
+/**
+ * A compile command with ASan + UBSan added when it has no sanitizer of its own. Not for a program
+ * without the C library (-nostdlib): there is nothing in it that could load them.
+ */
 export function withSanitizers(cmd) {
-  if (/-fsanitize=/.test(cmd)) return cmd;
+  if (/-fsanitize=|(?:^|\s)-nostdlib(?:\s|$)/.test(cmd)) return cmd;
   return cmd.replace(COMPILERS, (m) => `${m.trimEnd()} -g -fsanitize=address,undefined -fno-sanitize-recover=undefined `);
 }
 
