@@ -170,6 +170,18 @@ impl Set {
         panic!("never {state}: {}", self.list(id).await);
     }
 
+    /// What this engine kept, in a folder of its own for the one that starts after it. This one is
+    /// not really gone: a list is over a moment before its last save, which must not write over
+    /// what a test changes in the file.
+    fn next_start(&self) -> std::path::PathBuf {
+        let to = self.dir.0.join("next");
+        std::fs::create_dir(&to).unwrap();
+        for f in [FILE, "sources.key"] {
+            std::fs::copy(self.dir.0.join(f), to.join(f)).unwrap();
+        }
+        to
+    }
+
     async fn press(&self, id: &str, what: &str, b: Value) -> (u16, Value) {
         let route = format!("/api/archive-links/{id}/{what}");
         req(self.a, "POST", &route, &body(b)).await
@@ -275,7 +287,8 @@ async fn a_download_goes_on_from_what_arrived_after_a_restart() {
     let l = s.until(&id, "failed").await;
     assert_eq!(l["links"][0]["code"], "link_failed", "{l}");
     // As an engine that stopped in the middle leaves it.
-    let file = s.dir.0.join(FILE);
+    let next = s.next_start();
+    let file = next.join(FILE);
     let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let link = &mut kept["lists"][0]["links"][0];
     link["status"] = json!("running");
@@ -287,7 +300,7 @@ async fn a_download_goes_on_from_what_arrived_after_a_restart() {
     host.down.lock().unwrap().clear();
     host.asked.lock().unwrap().clear();
     let mut st = s.st.clone();
-    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&s.dir.0)));
+    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&next)));
     // A new engine: it starts its own work.
     st.transfers = Arc::default();
     let again = Set {
@@ -316,7 +329,8 @@ async fn an_install_whose_end_is_unknown_is_not_repeated() {
         .await;
     let l = s.until(&id, "done").await;
     let src = folder(&l).join("a.pkg");
-    let file = s.dir.0.join(FILE);
+    let next = s.next_start();
+    let file = next.join(FILE);
     let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
     let list = &mut kept["lists"][0];
     list["install"] = json!(true);
@@ -333,7 +347,7 @@ async fn an_install_whose_end_is_unknown_is_not_repeated() {
         "request": { "src": src }, "added_at_ms": 1, "started_at_ms": 1 });
     std::fs::write(&line, json!({ "version": 1, "items": [item] }).to_string()).unwrap();
     let mut st = s.st.clone();
-    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&s.dir.0)));
+    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&next)));
     // A new engine: it starts its own work.
     st.transfers = Arc::default();
     let quick = queue::Timing {
