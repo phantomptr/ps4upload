@@ -3244,6 +3244,8 @@ export interface SourceForm {
   keyPassphrase?: string;
   /** Cloud drives whose key has two parts. Left empty on an edit, the saved one stays. */
   clientSecret?: string;
+  /** A source not saved yet: the server key the person trusted for it ("SHA256:..."). */
+  hostKey?: string;
 }
 
 export function parseSource(v: unknown): Source | null {
@@ -3297,6 +3299,7 @@ function sourceBody(form: SourceForm, id?: string): unknown {
     key_pem: form.keyPem || undefined,
     key_passphrase: form.keyPassphrase || undefined,
     client_secret: form.clientSecret?.trim() || undefined,
+    host_key: form.hostKey || undefined,
   };
 }
 

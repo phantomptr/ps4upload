@@ -1185,7 +1185,7 @@ Copying from one PS4 to another directly is not in this version.
 | Route | Answer |
 |---|---|
 | `GET /api/sources` | `{"sources":[{"id","name","protocol","host","port","share","user","start_path","from_root","host_key","insecure_tls","has_secret","cloud"?:{"sign_in":"none"\|"ok"\|"again","account"}}]}`: never a password. `cloud` for cloud drives only |
-| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?,"client_secret"?}` | The saved source (as listed); no name or server: 400 `bad_request`. A cloud drive has no `host` (see below) |
+| `POST /api/sources` `{"source":{"name","protocol","host","port"?,"share"?,"user"?,"start_path"?,"from_root"?,"insecure_tls"?},"password"?,"key_pem"?,"key_passphrase"?,"client_secret"?,"host_key"?}` | The saved source (as listed), with the server key the person accepted for it (`host_key`, as a try answered it); no name or server: 400 `bad_request`. A cloud drive has no `host` (see below) |
 | `PUT /api/sources/{id}` (the same body) | The changed source; no password keeps the saved one (unless the server or protocol changed). A server cannot become a cloud drive, or a cloud drive a server: 400 |
 | `DELETE /api/sources/{id}` | `{"ok":true}`; its password goes too, and a cloud drive's sign-in |
 | `GET /api/sources/cloud` | `{"services":[{"id","name","available","key":"none"\|"id"\|"id_and_secret","sign_in":"browser"\|"code"\|"qr"\|"paste","app_folder"}]}`: the cloud drives, and what each needs |
@@ -1195,7 +1195,7 @@ Copying from one PS4 to another directly is not in this version.
 | `DELETE /api/sources/{id}/sign-in` | `{"ok":true}`: stops the one under way |
 | `POST /api/sources/{id}/sign-out` | The source (as listed), without its sign-in; its keys stay |
 | `POST /api/sources/{id}/test` | `{"ok":true}` or `{"ok":false,"error","reason","hint"?,"host_key"?}` |
-| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
+| `POST /api/sources/test` (the add body, `"id"` when editing) | The same, one sign-in at most, for a source not saved yet; an edit that keeps its password sends it only to the same server and port |
 | `POST /api/sources/{id}/host-key` `{"fingerprint":"SHA256:..."}` | `{"ok":true}`: the server key the user accepted |
 | `GET /api/sources/{id}/shares`, `POST /api/sources/shares` (the add body) | `{"shares":[{"name","comment"}]}` (SMB) |
 | `POST /api/sources/browse` `{"path":"remote://<id>/<folder>","cursor"?,"refresh"?}` | `{"entries":[{"name","is_dir","size","mtime"}],"next_cursor"}`: 200 entries a page. `refresh`: a cloud drive's list kept from before is asked for anew |

@@ -57,6 +57,10 @@ pub struct ConnectionBody {
     /// Cloud drives: the secret of the person's own app there.
     #[serde(default)]
     pub client_secret: Option<String>,
+    /// A source not saved yet: the server key the person accepted for it ("SHA256:…"), as a try
+    /// of it answered. A saved one's is accepted with `/host-key`.
+    #[serde(default)]
+    pub host_key: Option<String>,
 }
 
 fn err(code: StatusCode, msg: impl Into<String>) -> Response {
@@ -170,6 +174,13 @@ fn parse_body(mut body: ConnectionBody) -> Result<(Connection, Option<Secret>), 
             join_typed_path(&typed_path, c.start_path.trim()),
         )
     };
+    let host_key = body.host_key.filter(|k| !k.is_empty());
+    if host_key.as_ref().is_some_and(|k| !k.starts_with("SHA256:")) {
+        return Err(Box::new(err(
+            StatusCode::BAD_REQUEST,
+            "That is not a key fingerprint.",
+        )));
+    }
     let from_root =
         c.from_root && matches!(c.protocol, Protocol::Sftp | Protocol::Ftp | Protocol::Ftps);
     Ok((
@@ -183,7 +194,7 @@ fn parse_body(mut body: ConnectionBody) -> Result<(Connection, Option<Secret>), 
             user,
             start_path,
             from_root,
-            host_key: None,
+            host_key,
             insecure_tls,
             allow_rename: c.allow_rename,
         },
@@ -499,7 +510,7 @@ async fn login_start(r: &Remote, v: ConnectionView) -> ConnectionView {
 }
 
 pub(crate) async fn update_connection(r: &Remote, id: &str, body: ConnectionBody) -> Response {
-    let (conn, secret) = match parse_body(body) {
+    let (mut conn, secret) = match parse_body(body) {
         Ok(v) => v,
         Err(resp) => return *resp,
     };
@@ -509,6 +520,8 @@ pub(crate) async fn update_connection(r: &Remote, id: &str, body: ConnectionBody
     if existing.protocol.cloud().is_some() != conn.protocol.cloud().is_some() {
         return err(StatusCode::BAD_REQUEST, super::store::OTHER_KIND);
     }
+    // Only `accept_host_key` changes the key of a saved source.
+    conn.host_key = None;
     r.pool.invalidate(id);
     let updated = r.store.update(id, conn, secret);
     // Again once the new settings are stored: a sign-in that read the old ones in between
@@ -1538,6 +1551,39 @@ mod tests {
             crate::sources::host_key::check_host_key(conn.host_key.as_deref(), "SHA256:abc")?;
             Ok(Arc::new(MemFs::new(&[("/a", b"x")])))
         }
+    }
+
+    /// Tried with the key that was accepted, and saved with it: nothing is kept of a server that
+    /// turned out not to work, and another key than the accepted one is asked about.
+    #[tokio::test]
+    async fn a_new_source_is_tried_and_saved_with_the_key_that_was_accepted() {
+        let store = crate::sources::store::Store::open(&crate::sources::store::test_dir()).unwrap();
+        let r = Remote {
+            store: Arc::new(store),
+            pool: Arc::new(crate::sources::pool::Pool::new(Box::new(KeyedConnector))),
+        };
+        let with = |key: Option<&str>| {
+            let mut f = nas_form();
+            f.host_key = key.map(str::to_string);
+            f
+        };
+        let asked = body(test_form(&r, with(None)).await).await;
+        assert_eq!(asked["host_key"], "SHA256:abc");
+        let other = body(test_form(&r, with(Some("SHA256:other"))).await).await;
+        assert_eq!(other["host_key"], "SHA256:abc");
+        assert_eq!(
+            body(test_form(&r, with(Some("SHA256:abc"))).await).await["ok"],
+            true
+        );
+        let odd = test_form(&r, with(Some("abc"))).await;
+        assert_eq!(odd.status(), StatusCode::BAD_REQUEST);
+        assert!(r.store.list().is_empty());
+        let saved = body(add_connection(&r, with(Some("SHA256:abc"))).await).await;
+        assert_eq!(saved["host_key"], "SHA256:abc");
+        // An edit does not slip another one in.
+        let id = saved["id"].as_str().unwrap();
+        let edited = body(update_connection(&r, id, with(Some("SHA256:evil"))).await).await;
+        assert_eq!(edited["host_key"], "SHA256:abc");
     }
 
     #[tokio::test]
