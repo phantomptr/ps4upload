@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
-# Check a published GitHub release, and optionally promote it.
+# Check a GitHub release, and publish it as the latest when it is whole.
 #
 #   scripts/release/verify-release.sh vX.Y.Z            # check only
 #   scripts/release/verify-release.sh vX.Y.Z --deep     # also SHA256SUMS and the provenance record
-#   scripts/release/verify-release.sh vX.Y.Z --promote  # check as --deep does, then make it the latest
+#   scripts/release/verify-release.sh vX.Y.Z --publish  # check as --deep does, then make it the latest
 #
-# Checks that the release exists, is not a draft, and carries every file in
+# publish.yml collects the files in a draft, which only we can see; there are no pre-releases.
+# Checks that the release exists, is not a pre-release, and carries every file in
 # scripts/release/expected-assets.sh, none of them empty. The optional files (the phone apps,
 # the iOS source, PS4Upload Play: expected-assets.sh --optional) are listed when present and noted when not; they
 # do not fail the check. Files on the release that neither list names are printed and left alone.
@@ -24,21 +25,21 @@
 # build provenance publish.yml recorded for it (a gh too old for that command is reported, not
 # failed).
 #
-# --promote runs the --deep checks too, and `gh release edit vX.Y.Z --prerelease=false --latest` once
+# --publish runs the --deep checks too, and `gh release edit vX.Y.Z --draft=false --latest` once
 # every check passes. It needs altstore.json on the release (iPhone source users read it from the
 # latest one, and would get a 404), and refuses a version older than the current latest release
 # (that would move everyone back).
 
 set -euo pipefail
 
-usage() { echo "usage: $0 vX.Y.Z [--deep | --promote]" >&2; exit 2; }
+usage() { echo "usage: $0 vX.Y.Z [--deep | --publish]" >&2; exit 2; }
 tag="${1:-}"
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage
-promote=0
+publish=0
 deep=0
 case "${2:-}" in
   "") ;;
-  --promote) promote=1; deep=1 ;;
+  --publish) publish=1; deep=1 ;;
   --deep) deep=1 ;;
   *) usage ;;
 esac
@@ -56,10 +57,12 @@ json="$(gh release view "$tag" --json isPrerelease,isDraft,url,assets 2>&1)" || 
 
 fail=0
 if [[ "$(jq -r .isDraft <<<"$json")" == true ]]; then
-  echo "FAIL  $tag is a draft"; fail=1
+  echo "note  $tag is a draft: nobody else sees it yet"
+else
+  echo "note  $tag is out"
 fi
-if [[ "$(jq -r .isPrerelease <<<"$json")" != true ]]; then
-  echo "note  $tag is not a pre-release (already promoted?)"
+if [[ "$(jq -r .isPrerelease <<<"$json")" == true ]]; then
+  echo "FAIL  $tag is a pre-release: gh release edit $tag --prerelease=false"; fail=1
 fi
 
 # name<TAB>size for every file on the release.
@@ -88,8 +91,8 @@ present_optional=""
 while IFS= read -r name; do
   [[ -n "$name" ]] || continue
   size="$(awk -F'\t' -v n="$name" '$1 == n { print $2 }' <<<"$assets")"
-  if [[ -z "$size" && "$name" == altstore.json ]] && (( promote )); then
-    echo "FAIL  missing: $name (a promoted release without it is a 404 for every iPhone source user)"; fail=1
+  if [[ -z "$size" && "$name" == altstore.json ]] && (( publish )); then
+    echo "FAIL  missing: $name (a release without it is a 404 for every iPhone source user)"; fail=1
   elif [[ -z "$size" && "$name" == latest.json.sig ]]; then
     echo "warn  no $name: the app can't take this release from a mirror (signing it failed, or it is from before 14.0.18)"
   elif [[ -z "$size" ]]; then
@@ -205,23 +208,23 @@ if (( fail )); then
 fi
 echo "verify-release: complete"
 
-if (( promote )); then
+if (( publish )); then
   latest_err="$(mktemp)"
   trap 'rm -f "$latest_err"' EXIT
   if latest_tag="$(gh api "repos/{owner}/{repo}/releases/latest" --jq .tag_name 2>"$latest_err")"; then
     latest="${latest_tag#v}"
     if [[ "$latest" != "$version" ]] \
         && [[ "$(printf '%s\n%s\n' "$version" "$latest" | sort -V | head -n 1)" == "$version" ]]; then
-      echo "verify-release: NOT promoted: $tag is older than the latest release, $latest_tag." >&2
-      echo "  To publish it without moving latest: gh release edit $tag --prerelease=false --latest=false" >&2
+      echo "verify-release: NOT published: $tag is older than the latest release, $latest_tag." >&2
+      echo "  To publish it without moving latest: gh release edit $tag --draft=false --latest=false" >&2
       exit 1
     fi
   elif ! grep -q 'HTTP 404' "$latest_err"; then
     # No answer is not "there is no latest release": do not guess.
     cat "$latest_err" >&2
-    echo "verify-release: NOT promoted: could not read the latest release (above)" >&2
+    echo "verify-release: NOT published: could not read the latest release (above)" >&2
     exit 1
   fi
-  gh release edit "$tag" --prerelease=false --latest
-  echo "promoted $tag to the latest release"
+  gh release edit "$tag" --draft=false --latest
+  echo "$tag is out, as the latest release"
 fi

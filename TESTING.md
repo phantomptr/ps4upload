@@ -1,7 +1,7 @@
 # Testing PS4Upload
 
 Three layers: the unit tests on a computer, CI on every PR, and a short check on a real PS4
-before a release is promoted.
+before a release goes out.
 
 ## On a computer
 

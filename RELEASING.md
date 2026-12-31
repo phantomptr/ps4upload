@@ -4,8 +4,8 @@
 file that carries it; the helper reads it at build time. Release notes come from `CHANGELOG.md`.
 
 A release is a tag `vX.Y.Z` on a commit that only the tag reaches (main is never pushed to by a
-workflow). A release does not wait as a pre-release: it becomes the latest as soon as every file is
-there and checked.
+workflow). There are no pre-releases: the files are collected in a draft, which only we can see,
+and it goes out as the latest as soon as every file is there and checked.
 
 ## The short way
 
@@ -41,15 +41,16 @@ and people keep getting the version before.
    pull request's pass counts when main holds exactly the same files, so nothing is waited for twice:
    `scripts/release/pr-checks-cover.sh`.) Then it writes the version into every file, renames
    `## Unreleased` to `## 0.0.1`, commits that on top of main, tags the commit, pushes only the
-   tag and dispatches `publish.yml`. `-f prerelease=false` makes it the latest release at once.
+   tag and dispatches `publish.yml`. `-f draft=false` makes it the latest release at once,
+   without the check in step 6.
    A `ci` run that failed gets 5 minutes before release-tag gives up, so an automatic re-run of a
    runner failure can start.
 5. **Publish** (about 30 minutes) builds the helper ELF, the engine for six systems, the desktop
    apps with the engine and the helper inside, the Android APKs and the iPhone IPA (not gates, see
-   "Phone apps" below), and creates the release with every file plus `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
-6. **Make it the latest:** `scripts/release/verify-release.sh v0.0.1 --promote`. `fast-release.sh`
+   "Phone apps" below), and creates the draft with every file plus `SHA256SUMS`. Its last job runs `verify-release.sh --deep`. See "What publish checks" below.
+6. **Make it the latest:** `scripts/release/verify-release.sh v0.0.1 --publish`. `fast-release.sh`
    does this itself. Until then `publish` can still add a phone app or package whose build failed;
-   that is why it uploads as a pre-release.
+   that is why it uploads to a draft.
 
 ### Docker images
 
@@ -57,11 +58,11 @@ and people keep getting the version before.
 `VERSION`, builds the helper, builds `ghcr.io/phantomptr/ps4upload-engine` and
 `ghcr.io/phantomptr/ps4upload-engine-webui` on amd64 and arm64 (one job per architecture: the
 engine is the same program in both), runs each one
-(`scripts/docker-smoke.sh`) and pushes `:0.0.1`. Promoting the release moves `:latest` and `:0.0`
+(`scripts/docker-smoke.sh`) and pushes `:0.0.1`. When the release goes out, `:latest` and `:0.0` move
 to it (the workflow's `promote` job, on the `released` event); a release published as the latest
 at once moves them in the same run. A failed run re-runs its failed jobs by itself, up to twice
-(`rerun-failed.yml`, as publish does). It refuses to rebuild the images of a release that was
-already promoted. Again by hand:
+(`rerun-failed.yml`, as publish does). It refuses to rebuild the images of a release that is
+already out. Again by hand:
 `gh workflow run docker-engine.yml --ref v0.0.1 -f tag=v0.0.1`.
 
 The first push creates both packages as **private**. Once, in the owner's GitHub account:
@@ -106,7 +107,7 @@ PS4 helper is a resource (`ps4upload.elf`). All are added by
 
 ### What publish checks
 
-- **Before building:** the tag matches `VERSION`, and the release was not already promoted.
+- **Before building:** the tag matches `VERSION`, and the release is not already out.
 - **Faster start:** the desktop builds do their setup while the helper builds, and wait for the
   helper ELF only when they need it (`wait-for-artifact.mjs`; if the helper build failed, they
   stop at once).
@@ -117,7 +118,7 @@ PS4 helper is a resource (`ps4upload.elf`). All are added by
   and nothing that list and its `--optional` list do not name. A missing phone file is a warning.
 - **Provenance:** each file gets a signed record that this workflow built it from this tag.
   Anyone can check a download: `gh attestation verify <file> -R phantomptr/ps4upload`.
-- **Latest:** a release published as full (`prerelease=false`) never moves "latest" back to an
+- **Latest:** a release published as full (`draft=false`) never moves "latest" back to an
   older version.
 - **After publishing:** `verify-release.sh --deep` checks every file is on the release,
   `SHA256SUMS` names them all, and the helper ELF matches its checksum and its provenance.
@@ -156,7 +157,7 @@ publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` n
   <run id>` sorts each failure into runner trouble or a real error. Then re-run its failed jobs
   (`gh run rerun <id> --failed`), or dispatch it again for the same tag:
   `gh workflow run publish.yml --ref v0.0.1 -f tag=v0.0.1`. It refuses to rebuild a release that
-  was already promoted.
+  is already out.
 - **virus-scan or the release scan found something:** do not publish. Download the build
   artifact from the run, scan it yourself, and find out which file and why before anything else.
 - **Wrong notes or a broken build shipped:** a tag cannot be moved or deleted (the tag ruleset).
@@ -173,10 +174,10 @@ and `android-postinit-patch.sh` / `ios-postinit-patch.sh` patch them, in CI and 
 
 `build-android` and `build-ios` in `publish.yml` are **not release gates**: they are
 continue-on-error, so a failed phone build ends with a warning and the release ships without that
-file. The run stays green, so its summary names what is missing, and a pre-release run tries the
+file. The run stays green, so its summary names what is missing, and a run that fills a draft tries the
 failed build again (up to twice, through `rerun-failed.yml`) and adds the file to the release; a
 release published as the full one is not tried again. `build-play` is the same. Read the warning
-before promoting. A dry run builds them too. `ios.yml` builds the IPA by
+before publishing. A dry run builds them too. `ios.yml` builds the IPA by
 hand between releases (Actions > ios > Run workflow).
 
 **The Android signing key (the owner, once).** An APK must be signed, and an update installs over
@@ -201,7 +202,7 @@ cannot update the installed app), the job warns, and the release has no APK. To 
 
 **iPhone:** nothing to add. The IPA is unsigned; people sideload it with their own Apple ID.
 `altstore.json` on each release is the iOS source: it describes the release's IPA, and carries the
-previous release's file over when a build has no IPA. Do not promote a release whose
+previous release's file over when a build has no IPA. Do not publish a release whose
 create-release warned "no altstore.json".
 
 The iPhone build (build-ios, ios.yml) runs on `macos-26`, GitHub's standard macOS runner. A
@@ -272,7 +273,7 @@ it the steps are skipped. Not tried with a real account yet.
 
 ## The in-app updater
 
-The app reads `latest.json` from the newest promoted release
+The app reads `latest.json` from the newest release
 (`https://github.com/phantomptr/ps4upload/releases/latest/download/latest.json`), or with
 pre-releases turned on from the newest release of any kind. On a computer it downloads the file
 for its own kind of copy, checks it against the SHA-256 and the signature in `latest.json`, and
@@ -290,7 +291,7 @@ installs it itself where it can (`client/src-tauri/src/updates.rs`, `update_sign
 A file with no signature, or with one that is not ours or is for another version, is never
 installed. On Android, the app checks the APK against the SHA-256 and hands it to Android's
 installer, which checks who signed it. iPhones get a link to the unsigned IPA; the iOS source
-follows the latest promoted release.
+follows the latest release.
 
 **The key is set up.** The public key is `plugins.updater.pubkey` in
 `client/src-tauri/tauri.conf.json` (public, committed): the app reads it from there, and so does
@@ -334,8 +335,8 @@ from GitHub alone. **Settings › Updates › Update from** can put the mirror f
 - If it could not be signed, the release still comes out without it, with a warning:
   `verify-release.sh` warns too, and fails on one that is there and wrong.
 - Copying a release to the mirror is not done here: one job does it for all projects. It must put a
-  release's files in place first and `latest.json` with its signature last, and only for a promoted
-  release.
+  release's files in place first and `latest.json` with its signature last, and only for a release that
+  is out.
 
 To try an update against a stand-in server, build with the feature `update-test`. Only such a build
 reads `PS4UPLOAD_TEST_MIRROR` (a base address, `http://` too) and `PS4UPLOAD_TEST_UPDATE_KEY` (the

@@ -14,9 +14,9 @@ name: docker-engine
 # A release tag (vX.Y.Z): the tag is checked against VERSION (as publish.yml does), the helper
 # (payload/ps4upload.elf) is built with the PS4 Payload SDK and staged for the engine to carry,
 # the images are built natively on amd64 and arm64, run, pushed by digest and joined into one
-# multi-arch :X.Y.Z on ghcr.io. Releases go out as pre-releases (publish.yml), so a tag publishes
-# only :X.Y.Z; :latest and :X.Y move when the release is promoted (`release: released`, the
-# `promote` job). `docker pull ...:latest` never gets a build nobody has tried on a PS4.
+# multi-arch :X.Y.Z on ghcr.io. The release is a draft until its files are checked (publish.yml), so a tag
+# publishes only :X.Y.Z; :latest and :X.Y move when the release goes out (`release: released`, the
+# `promote` job).
 #
 # release-tag.yml pushes its tag with GITHUB_TOKEN, which fires no `push` workflow, so it
 # dispatches this one. By hand:
@@ -50,7 +50,7 @@ on:
         description: "Also move :latest and :X.Y to this version once its images are pushed (for a release published as the latest at once)"
         type: boolean
         default: false
-  # A pre-release promoted to a release: its images get :latest and :X.Y. Nothing is rebuilt.
+  # A release goes out: its images get :latest and :X.Y. Nothing is rebuilt.
   release:
     types: [released]
 
@@ -173,9 +173,9 @@ jobs:
             exit 1
           fi
 
-      # As publish.yml: rebuilding a promoted release's images would swap :X.Y.Z under the people
-      # already on it. Tag runs only: a `released` event is the promotion itself, and re-tags.
-      - name: Refuse to rebuild a promoted release
+      # As publish.yml: rebuilding a published release's images would swap :X.Y.Z under the people
+      # already on it. Tag runs only: a `released` event is the release going out, and re-tags.
+      - name: Refuse to rebuild a published release
         if: github.event_name != 'release'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,22 +184,18 @@ jobs:
           set -euo pipefail
           err="$RUNNER_TEMP/release-lookup.err"
           for attempt in 1 2 3; do
-            if prerelease="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .prerelease 2>"$err")"; then
-              if [ "$prerelease" = false ]; then
-                echo "::error::$TAG is already promoted: its images are not rebuilt. Cut the next version, or first: gh release edit $TAG --prerelease"
-                exit 1
-              fi
-              echo "$TAG exists as a pre-release; building its images."
-              exit 0
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .tag_name 2>"$err"; then
+              echo "::error::$TAG is already out: its images are not rebuilt. Cut the next version."
+              exit 1
             fi
             if grep -q 'HTTP 404' "$err"; then
-              echo "No release for $TAG yet."
+              echo "$TAG is not out yet."
               exit 0
             fi
             cat "$err" >&2
             sleep $((attempt * 10))
           done
-          echo "::error::could not tell whether $TAG is promoted (GitHub API error above)"
+          echo "::error::could not tell whether $TAG is out (GitHub API error above)"
           exit 1
 
   # ── The helper the images carry (as publish.yml's build-payload builds it) ─
@@ -426,7 +422,7 @@ jobs:
       - name: Inspect
         run: docker buildx imagetools inspect "${IMAGE}:${VERSION}"
 
-  # ── A pre-release became a release: :latest and :X.Y move to it ──────────
+  # ── The release is out: :latest and :X.Y move to it ──────────────────────
   # On `release: released`, and on a dispatch with promote=true after that run's images are
   # pushed. Nothing is rebuilt: the :X.Y.Z manifests are re-tagged. Never moves backwards.
   promote:
@@ -449,7 +445,7 @@ jobs:
     steps:
       # :latest follows the release page: on a promote=true dispatch the images can be ready
       # before publish.yml has made the release.
-      - name: Wait until the release is published and not a pre-release
+      - name: Wait until the release is out
         id: release
         timeout-minutes: 50
         env:
@@ -466,7 +462,7 @@ jobs:
             sleep 30
           done
           if [ "$state" != "prerelease=false draft=false" ]; then
-            echo "::error::$TAG is not a published full release after 45 minutes (${state:-no release}); :latest was not moved. Once it is promoted, re-run this job."
+            echo "::error::$TAG is not a published full release after 45 minutes (${state:-no release}); :latest was not moved. Once it is out, re-run this job."
             exit 1
           fi
           lower() {

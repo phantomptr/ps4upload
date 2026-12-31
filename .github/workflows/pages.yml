@@ -11,8 +11,8 @@ name: pages
 #
 # When it deploys:
 # - a change to site/, FAQ.md or the site scripts on main;
-# - after a release: publish.yml's `refresh-site` job dispatches this;
-# - once a day, so the copies never drift far (this picks up a pre-release promoted by hand);
+# - after a release: fast-release.sh (and publish.yml's `refresh-site` job) dispatches this;
+# - once a day, so the copies never drift far (this picks up a release that went out by hand);
 # - by hand (Actions -> pages -> Run workflow).
 # Pull requests that touch the site only run the checks.
 
