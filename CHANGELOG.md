@@ -61,7 +61,6 @@ What's new in PS4Upload, written for humans.
 - **A second way past "port 9021 stays closed" (#227).** On one PS4 with 14.02 the ELF loader crashes while the PS4
   loads a library the loader never uses. The app's second try now sends a loader without that step. Not tested on a
   PS4 yet.
-||||||| 13c05c93
 - **The picture can follow a 120 Hz screen in the Mac and Linux apps.** They drew at most 60 times a second, also on a
   faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
   screen yet.
