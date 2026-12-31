@@ -18,6 +18,9 @@ use crate::{api_err, AppState};
 use std::path::Path;
 
 const ELF: &[u8] = include_bytes!("../../../../third_party/elfldr/elfldr-ps4.elf");
+/// The same loader without `libSceNet`, which it never calls: loading it is where the loader's
+/// process crashes on one PS4 (issue 227). What the second try sends ([`second_try`]).
+pub(crate) const LEAN: &[u8] = include_bytes!("../../../../third_party/elfldr/elfldr-ps4-lean.elf");
 /// The name GoldHEN's LaunchPad lists it by, and the one its steps in the app say.
 const FILE: &str = "elfldr.elf";
 /// The start code of the ELF loader's raw form (third_party/elfldr: bootstrap-bin.c, cut out by its
@@ -34,6 +37,12 @@ pub fn raw_form(elf: &[u8]) -> Vec<u8> {
     v.extend_from_slice(elf);
     v.extend_from_slice(&(elf.len() as u32).to_le_bytes());
     v
+}
+
+/// What goes to GoldHEN's loader when the ELF loader sent as an ELF did not open its port: raw code,
+/// and the lean build. It knows every firmware the releases know.
+pub fn second_try() -> Vec<u8> {
+    raw_form(LEAN)
 }
 
 /// Whether `path` is an ELF loader this engine keeps: its own build, or a release of the catalog's
@@ -115,6 +124,50 @@ mod tests {
         assert_eq!(&raw[..BIN_START.len()], BIN_START);
         assert_eq!(&raw[BIN_START.len()..raw.len() - 4], ELF);
         assert_eq!(raw[raw.len() - 4..], (ELF.len() as u32).to_le_bytes());
+    }
+
+    /// The dynamic section says which libraries the PS4 loads (DT_NEEDED): the lean build's do
+    /// not include the one it is made without.
+    #[test]
+    fn the_lean_loader_loads_no_network_library() {
+        let needed = |elf: &[u8]| {
+            let word = |at: usize| u64::from_le_bytes(elf[at..at + 8].try_into().unwrap()) as usize;
+            let half = |at: usize| u16::from_le_bytes([elf[at], elf[at + 1]]) as usize;
+            let (table, size, count) = (word(32), half(54), half(56));
+            let segments: Vec<_> = (0..count).map(|i| table + i * size).collect();
+            let kind = |p: usize| u32::from_le_bytes(elf[p..p + 4].try_into().unwrap());
+            let file = |address: usize| {
+                let p = segments
+                    .iter()
+                    .find(|&&p| {
+                        kind(p) == 1
+                            && (word(p + 16)..word(p + 16) + word(p + 32)).contains(&address)
+                    })
+                    .unwrap();
+                address - word(p + 16) + word(p + 8)
+            };
+            let dynamic = segments.iter().find(|&&p| kind(p) == 2).unwrap();
+            let entries: Vec<_> = (word(dynamic + 8)..)
+                .step_by(16)
+                .map(|at| (word(at), word(at + 8)))
+                .take_while(|e| e.0 != 0)
+                .collect();
+            let names = file(entries.iter().find(|e| e.0 == 5).unwrap().1);
+            entries
+                .iter()
+                .filter(|e| e.0 == 1)
+                .map(|e| {
+                    let name = &elf[names + e.1..];
+                    let end = name.iter().position(|b| *b == 0).unwrap();
+                    String::from_utf8_lossy(&name[..end]).into_owned()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(needed(ELF).contains(&"libSceNet.sprx".to_string()));
+        let mut lean = needed(LEAN);
+        lean.sort();
+        assert_eq!(lean, ["libSceLibcInternal.sprx", "libkernel_web.sprx"]);
+        assert!(ps4upload_core::payload::has_section_table(LEAN));
     }
 
     #[test]

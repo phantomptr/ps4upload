@@ -22,7 +22,7 @@ endif
 
 CFLAGS := -fPIC -Wall -Werror -mstackrealign
 
-all: elfldr-ps4.elf binstart-ps4.bin elfldr-carrier.small
+all: elfldr-ps4.elf elfldr-ps4-lean.elf binstart-ps4.bin elfldr-carrier.small
 
 socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
 	$(CC) $(CFLAGS) $^ -o $@
@@ -35,6 +35,27 @@ socksrv_elf.c: socksrv.elf
 elfldr-ps4.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c socksrv_elf.c
 	$(CC) $(CFLAGS) $(filter-out socksrv_elf.c,$^) -o $@
 	$(STRIP) $@
+
+# The same sources without libSceNet, which orbis-clang links into everything and the loader never
+# calls. Loading it is where the loader's process crashes on one PS4 (14.02, issue 227). It is what the
+# app sends when the loader above did not open its port.
+LEAN := -nodefaultlibs
+LEAN_LIBS := -lc -lSceLibcInternal -lkernel_web
+lean/socksrv.elf: socksrv.c elfldr.c elfread.c pt.c uri.c selfldr.c notify.c
+	@mkdir -p lean
+	$(CC) $(CFLAGS) $(LEAN) $^ $(LEAN_LIBS) -o $@
+	$(STRIP) $@
+
+lean/socksrv_elf.c: lean/socksrv.elf
+	cd lean && xxd -i socksrv.elf > socksrv_elf.c
+
+# (bootstrap-elf.c is copied beside it: an include looks in its own folder first.)
+elfldr-ps4-lean.elf: bootstrap-elf.c elfldr.c elfread.c pt.c notify.c lean/socksrv_elf.c
+	cp bootstrap-elf.c lean/
+	$(CC) $(CFLAGS) $(LEAN) -I. lean/bootstrap-elf.c elfldr.c elfread.c pt.c notify.c $(LEAN_LIBS) -o $@
+	$(STRIP) $@
+	! readelf -d $@ | grep libSceNet
+	! readelf -d lean/socksrv.elf | grep libSceNet
 
 # The same loader as raw code, for a loader that jumps into what it is sent and knows no ELF files
 # (a GoldHEN whose BinLoader starts none): upstream's bootstrap-bin.c in front of the ELF, as in
@@ -78,7 +99,7 @@ elfldr-carrier.small: carrier/elfldr-carrier.elf carrier.py
 	python3 carrier.py shrink carrier/elfldr-carrier.elf $@
 
 clean:
-	rm -rf carrier
+	rm -rf carrier lean
 	rm -f *.o socksrv.elf socksrv_elf.c elfldr_elf.c elfldr-ps4.bin
 
 .INTERMEDIATE: socksrv.elf socksrv_elf.c elfldr_elf.c bootstrap-bin.o elfldr-ps4.bin

@@ -61,9 +61,10 @@ uint64_t mesh_wall_ms(void);
 
 /* Loads the list and settings from dir (made when missing). 0, or -1 when dir cannot be made (the
  * module then keeps everything in memory). Calling it again replaces the state (tests). */
+int mesh_start(const char *dir, const mesh_hooks_t *hooks, const char *helper_version);
+
 /* 1: the console goes to rest or has just woken, so saves that can wait do; 0: written now. */
 void mesh_hold_saves(int on);
-int mesh_start(const char *dir, const mesh_hooks_t *hooks, const char *helper_version);
 
 /* Whether a device at `ip` (network order; 0: unknown) is on a private network. */
 int mesh_ip_private(uint32_t ip);

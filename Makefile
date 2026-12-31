@@ -77,6 +77,7 @@ elfldr:
 	@test -n "$(PS4_PAYLOAD_SDK)" || { echo "PS4 Payload SDK not found: run make install-sdk"; exit 1; }
 	$(MAKE) -C third_party/elfldr
 	scripts/ps4-preflight.sh third_party/elfldr/elfldr-ps4.elf
+	scripts/ps4-preflight.sh third_party/elfldr/elfldr-ps4-lean.elf
 
 preflight: payload
 	scripts/ps4-preflight.sh payload/ps4upload.elf

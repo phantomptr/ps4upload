@@ -45,6 +45,9 @@ What's new in PS4Upload, written for humans.
 - **Remote Play on Windows names the firewall.** When the PS4 doesn't answer, the app now also says to choose Allow
   if Windows asks whether PS4Upload may use the network.
 - **Long answers from the engine are no longer cut off now and then**, which could make a list fail to load.
+- **A second way past "port 9021 stays closed" (#227).** On one PS4 with 14.02 the ELF loader crashes while the PS4
+  loads a library the loader never uses. The app's second try now sends a loader without that step. Not tested on a
+  PS4 yet.
 
 ## 14.0.21
 

@@ -33,9 +33,19 @@ ELF's parts, fills in its addresses and runs it.
 `bootstrap-bin.c` and `bin_x86_64.x` here are upstream's, unchanged. Only the start code is kept,
 as `binstart-ps4.bin` (2384 bytes): the engine puts it in front of the ELF loader it sends, this
 build or a release, and the ELF's length behind it (`engine/crates/ps4upload-engine/src/own_loader.rs`).
-For this build that is byte for byte what the SDK links as `elfldr-ps4.bin`, which the Makefile
-checks. `payload/tests/elfldr_binstart_selftest.c` runs the start code for real on Linux, in front
+In front of `elfldr-ps4.elf` that is byte for byte what the SDK links as `elfldr-ps4.bin`, which the
+Makefile checks. `payload/tests/elfldr_binstart_selftest.c` runs the start code for real on Linux, in front
 of a small program. It has not been tried on a PS4 yet.
+
+### What goes out this way is the lean build
+
+`elfldr-ps4-lean.elf` is the same source without `libSceNet`. The SDK links that library into every
+program, and the loader never calls it. The kernel log of issue 227 (CUH-12xx, 14.02, GoldHEN 2.4b19)
+shows the loader's own process crash each time while the SDK's start code loads it: in
+`sceSysmoduleLoadModuleInternal`, on a lock that was never set up. Why it is not set up on that PS4 is not
+known. The lean build has no such step. It is sent only when the normal loader did not open port
+9021, so nothing changes where that works. It may well be that the helper, which needs such
+libraries, then crashes the same way: the kernel log would show it. Not tried on a PS4 yet.
 
 ## With the helper in it: ps4upload-helper.bin
 
@@ -55,5 +65,5 @@ With the PS4 Payload SDK installed, and `xxd`:
 make elfldr        # from the repo root
 ```
 
-`elfldr-ps4.elf` and `binstart-ps4.bin` and `elfldr-carrier.small` are checked in, so building the engine needs no SDK. After
+`elfldr-ps4.elf`, `elfldr-ps4-lean.elf`, `binstart-ps4.bin` and `elfldr-carrier.small` are checked in, so building the engine needs no SDK. After
 changing a source, build them again and refresh `ps4upload.patch`.

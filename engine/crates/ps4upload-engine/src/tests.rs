@@ -710,17 +710,17 @@ async fn the_elf_loader_goes_as_raw_code_when_asked() {
     let got = loader.join().unwrap();
     assert_eq!(v["bytes"], got.len());
     assert_eq!(v["helper"], false);
-    // Start code, the very file, its length: what the ELF loader's own elfldr.bin is made of.
+    // Start code, the lean build, its length: how the ELF loader's own elfldr.bin is made.
+    let lean = crate::own_loader::LEAN;
     assert!(!ps4upload_core::payload::is_elf(&got));
-    let start = got.len() - elf.len() - 4;
+    let start = got.len() - lean.len() - 4;
     assert!(start > 0);
-    assert_eq!(&got[start..got.len() - 4], &elf[..]);
-    assert_eq!(got[got.len() - 4..], (elf.len() as u32).to_le_bytes());
-    assert_eq!(got, crate::own_loader::raw_form(&elf));
-    // The log names the file by what is on this computer, not by what went out.
+    assert_eq!(&got[start..got.len() - 4], lean);
+    assert_eq!(got[got.len() - 4..], (lean.len() as u32).to_le_bytes());
+    // The log says which build went out.
     let named = format!(
         "elfldr.elf (sha256 {}…), made raw code",
-        &crate::payload_catalog::sha256_hex(&elf)[..12]
+        &crate::payload_catalog::sha256_hex(lean)[..12]
     );
     let (_, log) = req(a, "GET", "/api/logs/recent?limit=2000", b"").await;
     assert!(
@@ -756,10 +756,7 @@ async fn the_elf_loader_goes_as_raw_code_when_asked() {
     )
     .await;
     assert_eq!(code, 200, "{v}");
-    assert_eq!(
-        loader.join().unwrap(),
-        crate::own_loader::raw_form(b"\x7FELF a release of the loader")
-    );
+    assert_eq!(loader.join().unwrap(), crate::own_loader::second_try());
 
     // Nothing listens on `closed`: a guard that let a send through would fail differently (502).
     let closed = closed_port();

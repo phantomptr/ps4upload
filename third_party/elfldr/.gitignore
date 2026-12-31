@@ -5,3 +5,4 @@ socksrv_elf.c
 elfldr_elf.c
 elfldr-ps4.bin
 carrier/
+lean/
