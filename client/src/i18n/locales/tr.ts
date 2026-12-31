@@ -664,6 +664,7 @@ const tr: Translations = {
   rp_end_busy: "PS4 son Remote Play oturumunu hâlâ kapatıyor ya da başka bir cihaz Remote Play kullanıyor. Biraz bekleyip yeniden deneyin.",
   rp_end_asleep: "PS4 dinlenme modunda. Uyandır'a basın, yaklaşık 20 saniye bekleyin, sonra yeniden başlatın.",
   rp_end_unreachable: "PS4 ağda yanıt vermiyor. Açık olduğundan ve bu bilgisayarla aynı ağda olduğundan emin olun.",
+  rp_end_unreachable_windows: "Windows, PS4Upload'ın ağı kullanıp kullanamayacağını sorarsa izin verin: neden Windows güvenlik duvarı da olabilir.",
   rp_end_lost: "PS4 sessizleştiği için yayın durdu. Yeniden başlatın.",
   rp_passcode_title: "Bu PS4 kullanıcısının parolasını girin",
   rp_passcode_body: "PS4, Remote Play başlamadan önce bunu ister. PS4'e gönderilir ve kaydedilmez.",

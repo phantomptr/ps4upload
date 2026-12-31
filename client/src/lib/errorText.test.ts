@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineError } from "../api/engine";
 import en from "../i18n/locales/en";
 import { interpolate } from "../i18n";
@@ -304,5 +304,22 @@ describe("a connection this computer refused to open", () => {
     expect(explainReason("unreachable", "timed out (os error 110)").key).toBe("err_console_unreachable");
     // A file here that may not be read.
     expect(explainReason("internal", "/x: Permission denied (os error 13)").key).not.toBe("err_connection_blocked_here");
+  });
+});
+
+describe("a PS4 that doesn't answer Remote Play", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("names Windows' firewall question in the Windows app only", () => {
+    const at = (ua: string, app: boolean) => {
+      vi.stubGlobal("navigator", { userAgent: ua, platform: "", maxTouchPoints: 0 });
+      vi.stubGlobal("window", app ? { __TAURI_INTERNALS__: {} } : {});
+      return [rpEndText(tr, "unreachable", ""), rpEndReason(tr, "unreachable", "raw")];
+    };
+    const windows = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+    const both = `${en.rp_end_unreachable} ${en.rp_end_unreachable_windows}`;
+    expect(at(windows, true)).toEqual([both, `${both}\nDetails: raw`]);
+    expect(at(windows, false)[0]).toBe(en.rp_end_unreachable);
+    expect(at("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", true)[0]).toBe(en.rp_end_unreachable);
   });
 });

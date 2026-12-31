@@ -664,6 +664,7 @@ const it: Translations = {
   rp_end_busy: "La PS4 sta ancora chiudendo l’ultima sessione di Remote Play, oppure un altro dispositivo lo sta usando. Aspetta un po’ e riprova.",
   rp_end_asleep: "La PS4 è in modalità di riposo. Premi Riattiva, aspetta circa 20 secondi, poi avvia di nuovo.",
   rp_end_unreachable: "La PS4 non risponde in rete. Controlla che sia accesa e sulla stessa rete di questo computer.",
+  rp_end_unreachable_windows: "Se Windows chiede se PS4Upload può usare la rete, scegli Consenti: anche il suo firewall può essere la causa.",
   rp_end_lost: "Lo streaming si è fermato perché la PS4 non risponde più. Avvialo di nuovo.",
   rp_passcode_title: "Inserisci il codice di questo utente della PS4",
   rp_passcode_body: "La PS4 lo chiede prima di avviare Remote Play. Viene inviato alla PS4 e non viene salvato.",

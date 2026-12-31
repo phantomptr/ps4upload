@@ -664,6 +664,7 @@ const id: Translations = {
   rp_end_busy: "PS4 masih menyelesaikan sesi Remote Play terakhir, atau perangkat lain sedang memakai Remote Play. Tunggu sebentar lalu coba lagi.",
   rp_end_asleep: "PS4 dalam mode istirahat. Tekan Bangunkan, tunggu sekitar 20 detik, lalu mulai lagi.",
   rp_end_unreachable: "PS4 tidak menjawab di jaringan. Pastikan PS4 menyala dan berada di jaringan yang sama dengan komputer ini.",
+  rp_end_unreachable_windows: "Jika Windows bertanya apakah PS4Upload boleh memakai jaringan, pilih Izinkan: firewall Windows juga bisa jadi penyebabnya.",
   rp_end_lost: "Stream berhenti karena PS4 tidak merespons. Mulai lagi.",
   rp_passcode_title: "Masukkan kode sandi pengguna PS4 ini",
   rp_passcode_body: "PS4 memintanya sebelum Remote Play dimulai. Kode dikirim ke PS4 dan tidak disimpan.",

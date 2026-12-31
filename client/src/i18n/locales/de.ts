@@ -664,6 +664,7 @@ const de: Translations = {
   rp_end_busy: "Die PS4 beendet noch die letzte Remote-Play-Sitzung, oder ein anderes Gerät nutzt Remote Play. Warte kurz und versuche es erneut.",
   rp_end_asleep: "Die PS4 ist im Ruhemodus. Drücke Aufwecken, warte etwa 20 Sekunden und starte dann erneut.",
   rp_end_unreachable: "Die PS4 antwortet im Netzwerk nicht. Prüfe, ob sie eingeschaltet und im selben Netzwerk wie dieser Computer ist.",
+  rp_end_unreachable_windows: "Fragt Windows, ob PS4Upload das Netzwerk nutzen darf, wähle „Zulassen“: Auch die Windows-Firewall kann der Grund sein.",
   rp_end_lost: "Der Stream wurde beendet, weil die PS4 nicht mehr reagiert hat. Starte ihn erneut.",
   rp_passcode_title: "Passcode dieses PS4-Benutzers eingeben",
   rp_passcode_body: "Die PS4 fragt danach, bevor Remote Play startet. Er wird an die PS4 gesendet und nicht gespeichert.",

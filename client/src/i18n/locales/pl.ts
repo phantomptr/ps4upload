@@ -664,6 +664,7 @@ const pl: Translations = {
   rp_end_busy: "PS4 jeszcze kończy poprzednią sesję Remote Playgo albo korzysta z niego inne urządzenie. Poczekaj chwilę i spróbuj ponownie.",
   rp_end_asleep: "PS4 jest w trybie spoczynku. Naciśnij Wybudź, poczekaj około 20 sekund i uruchom ponownie.",
   rp_end_unreachable: "PS4 nie odpowiada w sieci. Sprawdź, czy jest włączona i w tej samej sieci co ten komputer.",
+  rp_end_unreachable_windows: "Jeśli Windows zapyta, czy PS4Upload może korzystać z sieci, wybierz Zezwól: przyczyną może być też zapora Windows.",
   rp_end_lost: "Transmisja zatrzymała się, bo PS4 przestała odpowiadać. Uruchom ją ponownie.",
   rp_passcode_title: "Wpisz kod dostępu tego użytkownika PS4",
   rp_passcode_body: "PS4 prosi o niego przed rozpoczęciem Remote Playgo. Kod jest wysyłany do PS4 i nie jest zapisywany.",

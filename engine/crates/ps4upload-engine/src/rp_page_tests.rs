@@ -102,7 +102,6 @@ fn a_page_that_asks_for_timing_gets_kind_7() {
     let mut q = PageQueue::new(Wire::Player { timing: true }, VIDEO_QUEUE);
     let before = crate::room_rp::engine_us();
     r.sink.video(KEY, false);
-    let after = crate::room_rp::engine_us();
     r.feed(&mut q);
     let Some(Message::Binary(b)) = take_all(&mut q)
         .into_iter()
@@ -110,13 +109,12 @@ fn a_page_that_asks_for_timing_gets_kind_7() {
     else {
         panic!()
     };
+    // The stamp is made as the picture is packed for the first page.
+    let after = crate::room_rp::engine_us();
     assert_eq!(b[0], 7);
     let t = u64::from_be_bytes(b[1..9].try_into().unwrap());
     // The engine's own clock, which the pong says too.
-    assert!(
-        (before..=after + 1000).contains(&(t + 1000)),
-        "{before} {t} {after}"
-    );
+    assert!((before..=after).contains(&t), "{before} {t} {after}");
     assert_eq!(&b[9..], KEY);
 }
 

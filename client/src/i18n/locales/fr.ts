@@ -664,6 +664,7 @@ const fr: Translations = {
   rp_end_busy: "La PS4 termine encore la dernière session Remote Play, ou un autre appareil utilise Remote Play. Patientez un peu puis réessayez.",
   rp_end_asleep: "La PS4 est en mode repos. Appuyez sur Réveiller, attendez environ 20 secondes, puis redémarrez.",
   rp_end_unreachable: "La PS4 ne répond pas sur le réseau. Vérifiez qu’elle est allumée et sur le même réseau que cet ordinateur.",
+  rp_end_unreachable_windows: "Si Windows demande si PS4Upload peut utiliser le réseau, choisissez Autoriser : son pare-feu peut aussi être en cause.",
   rp_end_lost: "Le flux s’est arrêté parce que la PS4 ne répond plus. Redémarrez-le.",
   rp_passcode_title: "Saisissez le code de cet utilisateur de la PS4",
   rp_passcode_body: "La PS4 le demande avant de lancer Remote Play. Il est envoyé à la PS4 et n’est pas enregistré.",

@@ -664,6 +664,7 @@ const ptBR: Translations = {
   rp_end_busy: "O PS4 ainda está encerrando a última sessão da Reprodução Remota, ou outro dispositivo está usando a Reprodução Remota. Espere um pouco e tente de novo.",
   rp_end_asleep: "O PS4 está em modo de repouso. Aperte Ligar, espere cerca de 20 segundos e inicie de novo.",
   rp_end_unreachable: "O PS4 não responde na rede. Verifique se ele está ligado e na mesma rede que este computador.",
+  rp_end_unreachable_windows: "Se o Windows perguntar se o PS4Upload pode usar a rede, escolha Permitir: o firewall dele também pode ser a causa.",
   rp_end_lost: "A transmissão parou porque o PS4 deixou de responder. Inicie de novo.",
   rp_passcode_title: "Digite a senha deste usuário do PS4",
   rp_passcode_body: "O PS4 pede a senha antes de a Reprodução Remota começar. Ela é enviada ao PS4 e não é salva.",

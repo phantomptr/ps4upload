@@ -6,7 +6,8 @@
  */
 import { EngineError } from "../api/engine";
 import { PACKAGE_REASON_KEYS } from "./packageBuild";
-import { isMobile } from "./platform";
+import { isMobile, isWindows } from "./platform";
+import { isTauriEnv } from "./tauriEnv";
 
 export type Params = Record<string, string | number>;
 
@@ -222,12 +223,21 @@ const RP_END_KEYS: Readonly<Record<string, string>> = {
   lost: "rp_end_lost",
 };
 
+/** The sentence for `key`. Until its firewall question is answered, Windows lets no answer to the
+ *  search for the PS4 in, while everything else with the PS4 works. Said in the Windows app only: in
+ *  a browser the engine may be on another computer. */
+function rpEndSentence(tr: Tr, key: string): string {
+  const asks = key === "rp_end_unreachable" && isTauriEnv() && isWindows();
+  return asks ? `${tr(key)} ${tr("rp_end_unreachable_windows")}` : tr(key);
+}
+
 /** Why a Remote Play session ended: the app's sentence for the engine's `code`, with the raw text
  *  on a details line; the raw text alone for a code it has no sentence for. */
 export function rpEndText(tr: Tr, code: string | null | undefined, error: string): string {
   const key = code ? RP_END_KEYS[code] : undefined;
   if (!key) return tr("rp_ended_error", { error });
-  return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+  const text = rpEndSentence(tr, key);
+  return error ? `${text}\n${tr("err_details", { details: error })}` : text;
 }
 
 /** What ended a stream, under a "The stream ended." title: the app's sentence for the engine's
@@ -235,7 +245,7 @@ export function rpEndText(tr: Tr, code: string | null | undefined, error: string
  *  nothing is known. */
 export function rpEndReason(tr: Tr, code: string | null | undefined, error: string): string {
   const key = code ? RP_END_KEYS[code] : undefined;
-  if (key) return error ? `${tr(key)}\n${tr("err_details", { details: error })}` : tr(key);
+  if (key) return rpEndText(tr, code, error);
   return error ? tr("err_details", { details: error }) : "";
 }
 

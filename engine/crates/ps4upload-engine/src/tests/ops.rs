@@ -120,3 +120,24 @@ async fn jobs_lists_transfers_and_since_seq_leaves_out_what_did_not_change() {
         "{v}"
     );
 }
+
+/// A route that takes no body answers only once the body is in: else the connection is closed with
+/// it still waiting, and the end of a long answer is lost.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_body_no_route_reads_is_taken_in_before_the_answer() {
+    let a = start(state(None)).await;
+    let mut s = tokio::net::TcpStream::connect(a).await.unwrap();
+    let head = format!("POST /api/nope HTTP/1.1\r\nHost: {a}\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n");
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut buf = Vec::new();
+    let early =
+        tokio::time::timeout(std::time::Duration::from_millis(400), s.read_buf(&mut buf)).await;
+    assert!(early.is_err(), "answered before the body was there");
+    s.write_all(b"{}").await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(20), s.read_to_end(&mut buf))
+        .await
+        .unwrap()
+        .unwrap();
+    let text = String::from_utf8_lossy(&buf);
+    assert!(text.starts_with("HTTP/1.1 404"), "{text}");
+}

@@ -42,6 +42,9 @@ What's new in PS4Upload, written for humans.
   when an older version starts it. A precaution: our PS5 app's update sometimes failed there, PS4Upload's did not.
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
   VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app.
+- **Remote Play on Windows names the firewall.** When the PS4 doesn't answer, the app now also says to choose Allow
+  if Windows asks whether PS4Upload may use the network.
+- **Long answers from the engine are no longer cut off now and then**, which could make a list fail to load.
 
 ## 14.0.21
 

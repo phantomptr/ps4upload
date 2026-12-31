@@ -664,6 +664,7 @@ const hu: Translations = {
   rp_end_busy: "A PS4 még az előző Remote Play munkamenetet fejezi be, vagy egy másik eszköz használja a Remote Play-t. Várj egy kicsit, és próbáld újra.",
   rp_end_asleep: "A PS4 pihenő módban van. Nyomd meg a Felébresztés gombot, várj kb. 20 másodpercet, majd indítsd újra.",
   rp_end_unreachable: "A PS4 nem válaszol a hálózaton. Ellenőrizd, hogy be van-e kapcsolva, és ugyanazon a hálózaton van-e, mint ez a számítógép.",
+  rp_end_unreachable_windows: "Ha a Windows megkérdezi, hogy a PS4Upload használhatja-e a hálózatot, engedélyezd: a Windows tűzfala is lehet az ok.",
   rp_end_lost: "A közvetítés leállt, mert a PS4 elnémult. Indítsd újra.",
   rp_passcode_title: "Add meg ennek a PS4-felhasználónak a jelkódját",
   rp_passcode_body: "A PS4 a Remote Play indítása előtt kéri. A PS4-re kerül elküldésre, és nem mentjük el.",

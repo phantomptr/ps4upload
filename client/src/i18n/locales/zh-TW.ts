@@ -664,6 +664,7 @@ const zhTW: Translations = {
   rp_end_busy: "PS4 仍在結束上一次遙控遊玩工作階段，或有其他裝置正在使用遙控遊玩。請稍等片刻再試。",
   rp_end_asleep: "PS4 處於休息模式。請按「喚醒」，等待約 20 秒，然後再次開始。",
   rp_end_unreachable: "PS4 在網路上沒有回應。請確認它已開機，並與這台電腦在同一網路。",
+  rp_end_unreachable_windows: "如果 Windows 詢問是否允許 PS4Upload 使用網路，請選擇允許：Windows 防火牆也可能是原因。",
   rp_end_lost: "串流已停止，因為 PS4 沒有了回應。請重新開始。",
   rp_passcode_title: "輸入此 PS4 使用者的密碼",
   rp_passcode_body: "PS4 在遙控遊玩開始前會要求輸入密碼。密碼只會傳送給 PS4，不會被儲存。",

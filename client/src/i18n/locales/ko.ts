@@ -664,6 +664,7 @@ const ko: Translations = {
   rp_end_busy: "PS4가 이전 리모트 플레이 세션을 아직 마무리하는 중이거나, 다른 기기가 리모트 플레이를 사용 중입니다. 잠시 기다린 뒤 다시 시도하세요.",
   rp_end_asleep: "PS4가 휴식 모드입니다. 깨우기를 누르고 약 20초 기다린 뒤 다시 시작하세요.",
   rp_end_unreachable: "PS4가 네트워크에서 응답하지 않습니다. 전원이 켜져 있고 이 컴퓨터와 같은 네트워크에 있는지 확인하세요.",
+  rp_end_unreachable_windows: "Windows가 PS4Upload의 네트워크 사용을 허용할지 물으면 허용을 선택하세요. Windows 방화벽이 원인일 수도 있습니다.",
   rp_end_lost: "PS4에서 응답이 없어 전송이 멈췄습니다. 다시 시작하세요.",
   rp_passcode_title: "이 PS4 사용자의 패스코드를 입력하세요",
   rp_passcode_body: "리모트 플레이를 시작하기 전에 PS4가 요청합니다. PS4로만 전송되며 저장되지 않습니다.",

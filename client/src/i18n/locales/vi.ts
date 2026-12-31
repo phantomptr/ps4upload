@@ -664,6 +664,7 @@ const vi: Translations = {
   rp_end_busy: "PS4 vẫn đang kết thúc phiên Remote Play trước, hoặc thiết bị khác đang dùng Remote Play. Hãy đợi một lát rồi thử lại.",
   rp_end_asleep: "PS4 đang ở chế độ nghỉ. Nhấn Đánh thức, đợi khoảng 20 giây rồi bắt đầu lại.",
   rp_end_unreachable: "PS4 không phản hồi trên mạng. Hãy kiểm tra PS4 đã bật và cùng mạng với máy tính này.",
+  rp_end_unreachable_windows: "Nếu Windows hỏi có cho PS4Upload dùng mạng không, hãy chọn Cho phép: tường lửa của Windows cũng có thể là nguyên nhân.",
   rp_end_lost: "Luồng phát dừng vì PS4 không còn phản hồi. Hãy bắt đầu lại.",
   rp_passcode_title: "Nhập mật mã của người dùng PS4 này",
   rp_passcode_body: "PS4 yêu cầu mật mã trước khi bắt đầu Remote Play. Mật mã được gửi cho PS4 và không được lưu.",

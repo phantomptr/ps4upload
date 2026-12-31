@@ -1487,6 +1487,36 @@ pub fn router(state: AppState) -> Router {
         .layer(cors())
 }
 
+/// The largest body [`take_small_body`] takes in. Every ordinary call of the app is far below.
+const SMALL_BODY: usize = 64 * 1024;
+
+/// Takes a small body in before the route runs. A route that has no use for a body never reads one:
+/// the connection is then closed with the body still waiting, the system answers with a reset, and
+/// what was not yet delivered of a long answer is lost (seen with PS5Upload's engine). A larger
+/// body, or one of unknown length, is left to its route.
+async fn take_small_body(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let small = req
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok()?.parse::<usize>().ok())
+        .is_some_and(|n| (1..=SMALL_BODY).contains(&n));
+    if !small {
+        return next.run(req).await;
+    }
+    let (parts, body) = req.into_parts();
+    match axum::body::to_bytes(body, SMALL_BODY).await {
+        Ok(b) => {
+            next.run(axum::extract::Request::from_parts(
+                parts,
+                axum::body::Body::from(b),
+            ))
+            .await
+        }
+        // The client went away in the middle of it.
+        Err(_) => StatusCode::BAD_REQUEST.into_response(),
+    }
+}
+
 /// `ps4upload-engine mcp [--url ...]`: bridges an MCP client's stdio to the running engine's
 /// `/mcp`. Returns the process exit code.
 pub fn run_mcp_bridge(args: Vec<String>) -> i32 {
@@ -1691,6 +1721,8 @@ pub fn app(state: AppState, cfg: &net::NetConfig) -> Router {
         net::guard,
     ))
     .merge(pages)
+    // Around everything, so that no answer comes before a small body is in.
+    .layer(axum::middleware::from_fn(take_small_body))
 }
 
 /// `GET /api/version`

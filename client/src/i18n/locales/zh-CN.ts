@@ -664,6 +664,7 @@ const zhCN: Translations = {
   rp_end_busy: "PS4 仍在结束上一次遥控游戏会话，或有其他设备正在使用遥控游戏。请稍等片刻再试。",
   rp_end_asleep: "PS4 处于休息模式。请点“唤醒”，等待约 20 秒，然后再次开始。",
   rp_end_unreachable: "PS4 在网络上没有响应。请确认它已开机，并与这台电脑在同一网络。",
+  rp_end_unreachable_windows: "如果 Windows 询问是否允许 PS4Upload 使用网络，请选择允许：Windows 防火墙也可能是原因。",
   rp_end_lost: "串流已停止，因为 PS4 没有了响应。请重新开始。",
   rp_passcode_title: "输入此 PS4 用户的密码",
   rp_passcode_body: "PS4 在遥控游戏开始前会要求输入密码。密码只会发送给 PS4，不会被保存。",

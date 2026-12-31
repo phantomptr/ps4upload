@@ -664,6 +664,7 @@ const es: Translations = {
   rp_end_busy: "La PS4 aún está terminando la última sesión de Remote Play, u otro dispositivo está usando Remote Play. Espera un poco y vuelve a intentarlo.",
   rp_end_asleep: "La PS4 está en modo de reposo. Pulsa Encender, espera unos 20 segundos y empieza de nuevo.",
   rp_end_unreachable: "La PS4 no responde en la red. Comprueba que está encendida y en la misma red que este ordenador.",
+  rp_end_unreachable_windows: "Si Windows pregunta si PS4Upload puede usar la red, elige Permitir: su firewall también puede ser la causa.",
   rp_end_lost: "La transmisión se detuvo porque la PS4 dejó de responder. Vuelve a iniciarla.",
   rp_passcode_title: "Introduce el código de este usuario de la PS4",
   rp_passcode_body: "La PS4 lo pide antes de iniciar Remote Play. Se envía a la PS4 y no se guarda.",
