@@ -49,6 +49,8 @@ static inline int wake_catches_up(int saw, int64_t real_s, int64_t mono_s, int64
 /* One look at the clocks; from one thread only, every few seconds at most (a minute between two
  * looks would read as a rest). Returns what it saw (WAKE_*). */
 int wake_look(void);
+/* Called at each wake, before a line about it is written (rest_quiet.h). Set before the first look. */
+void wake_on_wake(void (*fn)(int64_t mono_s));
 /* [wake_look] with the clocks given (the host test). */
 int wake_look_at(int64_t real_s, int64_t mono_s);
 /* Wakes seen since the helper started. Any thread. */

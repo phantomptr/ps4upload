@@ -7,6 +7,7 @@
 static unsigned g_wakes;       /* __atomic */
 static int64_t g_rest_asked_s; /* __atomic: wall clock, 0 = never */
 static int g_have;
+static void (*g_on_wake)(int64_t mono_s);
 static int64_t g_real, g_mono;
 static int64_t g_owed, g_woke_mono; /* wake_catches_up */
 
@@ -15,6 +16,8 @@ static int64_t clock_s(clockid_t id) {
     if (clock_gettime(id, &ts) != 0) return 0;
     return (int64_t)ts.tv_sec;
 }
+
+void wake_on_wake(void (*fn)(int64_t mono_s)) { g_on_wake = fn; }
 
 unsigned wake_count(void) { return __atomic_load_n(&g_wakes, __ATOMIC_ACQUIRE); }
 
@@ -48,6 +51,7 @@ int wake_look_at(int64_t real_s, int64_t mono_s) {
     if (saw == WAKE_REST || saw == WAKE_REST_UNSURE) {
         g_owed = dm > dr ? dm - dr : 0;
         g_woke_mono = mono_s;
+        if (g_on_wake) g_on_wake(mono_s);
         unsigned n = __atomic_add_fetch(&g_wakes, 1, __ATOMIC_ACQ_REL);
         __atomic_store_n(&g_rest_asked_s, (int64_t)0, __ATOMIC_RELEASE);
         fprintf(stderr, "[power] woke from rest after %lld s%s (wake %u)\n", (long long)(dr > dm ? dr : dm),
