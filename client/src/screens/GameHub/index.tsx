@@ -85,6 +85,7 @@ import { CardTitle } from "./CardTitle";
 import { ConsolesCard } from "./ConsolesCard";
 import { CopyRow, PhaseLabel } from "./CopyRow";
 import { GameDoctorCard } from "./GameDoctorCard";
+import { GameLeftovers } from "./GameLeftovers";
 import { OnThisPs4Card } from "./OnThisPs4Card";
 import { PlayedLine } from "./PlayedLine";
 import { RenameCopyDialog } from "./RenameCopyDialog";
@@ -505,6 +506,7 @@ function Hub({
               <OnThisPs4Card addr={addr} consoleName={consoleName} title={t} running={running} onChanged={() => void readPs4().catch(() => undefined)} />
             )}
             {addr && t.kind === "game" && (t.installed || ps4) && <GameDoctorCard key={addr} addr={addr} title={t} />}
+            {addr && ps4 && <GameLeftovers key={`clean ${addr}`} addr={addr} titleId={t.titleId} />}
           </div>
           <div className="grid min-w-0 gap-4">
             <Card>

@@ -13,6 +13,7 @@ import { hasFullCopy } from "../../lib/spacePlan";
 import { errorWords, useActivity } from "../../state/activity";
 import { useLangStore, useTr } from "../../state/lang";
 import { CardTitle } from "./CardTitle";
+import { GameLocations, useStoredPlaces } from "./GameLocations";
 import { InstalledFiles } from "./InstalledFiles";
 
 export function OnThisPs4Card({
@@ -36,6 +37,12 @@ export function OnThisPs4Card({
   const [error, setError] = useState<unknown>(null);
   const [files, setFiles] = useState(false);
   const i = t.installed;
+  // Looked for again when its installation changes.
+  const stored = useStoredPlaces(addr, t.titleId, {
+    extended: i?.location === "extended",
+    addOns: (i?.addOns ?? 0) > 0,
+    stamp: i ? `${i.version}|${i.installedAt}|${i.addOns}` : "",
+  });
   if (!i) return null;
 
   const remove = async () => {
@@ -78,7 +85,10 @@ export function OnThisPs4Card({
   const rows: [string, string, boolean?][] = [
     [tr("games_version"), i.version || "—", true],
     [tr("games_size"), formatBytes(i.size), true],
-    [tr("games_location"), tr(i.location === "extended" ? "games_location_extended" : "games_location_internal")],
+    // The PS4's own word for the drive, until the place itself is known.
+    ...(stored.places.some((p) => p.what === "game")
+      ? []
+      : ([[tr("games_location"), tr(i.location === "extended" ? "games_location_extended" : "games_location_internal")]] as [string, string][])),
     ...(i.installedAt ? ([[tr("games_installed"), formatInstalled(i.installedAt, lang)]] as [string, string][]) : []),
     ...(i.contentId ? ([[tr("games_content_id"), i.contentId, true]] as [string, string, boolean][]) : []),
     [tr("collection_addons_title"), String(i.addOns)],
@@ -98,6 +108,7 @@ export function OnThisPs4Card({
             </div>
           ))}
         </dl>
+        <GameLocations {...stored} />
         {error !== null && (
           <div className="mb-3">
             <ErrorCard words={errorText(tr, error)} action={needsConnection(error) ? <OpenConnectionLink /> : undefined} />
