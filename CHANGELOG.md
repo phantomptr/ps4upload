@@ -38,8 +38,8 @@ What's new in PS4Upload, written for humans.
 - **Quieter around rest mode.** The helper keeps its log lines, and when it last saw which device, in memory while the
   PS4 falls asleep and for half a minute after it wakes, instead of writing to the drive then. A precaution: a report
   about our PS5 app links such writes to a console that sometimes didn't wake up. Not tested on a PS4 yet.
-- **Updates on Windows wait for the app to close.** "Install and restart" could stop with "Failed to kill PS4Upload"
-  and leave the app closed. The setup now waits until the app is gone, also when an older version starts it.
+- **Updates on Windows wait for the app to close.** The setup now gives the app time to end before it goes on, also
+  when an older version starts it. A precaution: our PS5 app's update sometimes failed there, PS4Upload's did not.
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
   VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app.
 

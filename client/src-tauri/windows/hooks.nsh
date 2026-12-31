@@ -2,8 +2,8 @@
 ;
 ; An update is started by PS4Upload itself, which quits right after. The setup's own check ends a
 ; running app, and when that app is just leaving by itself the check fails: "Failed to kill
-; PS4Upload", the setup gives up, and nothing opens again. Seen on Windows 11 with PS5Upload, which
-; updates itself the same way.
+; PS4Upload", the setup gives up, and nothing opens again. Seen on Windows 11 with PS5Upload; with
+; PS4Upload not in 8 tries (it ends its engine first), but the two overlap for a moment here too.
 ; So with /UPDATE the setup first waits for the app to be gone. It is in the setup and not in the
 ; app, because it is an older app that starts the setup of a newer version.
 ;
