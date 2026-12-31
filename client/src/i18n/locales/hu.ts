@@ -4084,6 +4084,7 @@ const hu: Translations = {
   thanks_count_anonymous: "+{n} névtelen",
   thanks_anonymous: "…és még {n} ember, aki névtelen akart maradni. Nektek is köszönöm.",
   thanks_listing_note: "A nevek úgy jelennek meg, ahogy a Ko-fin megadtátok, és a lista minden kiadással bővül. Módosítanád vagy törölnéd a neved? Szólj a Discordon.",
+  thanks_family: "Egy adomány a PhantomPtr összes projektjét támogatja, nem csak egy alkalmazást. Ezért mindegyik ugyanazoknak az embereknek mond köszönetet.",
   // Sharing with a friend
   receive_title: "Fogadd, amit egy barátod megosztott",
   receive_intro_v2: "Illeszd be a linkjét. Látod, mit kínál, mielőtt bármi megérkezik.",

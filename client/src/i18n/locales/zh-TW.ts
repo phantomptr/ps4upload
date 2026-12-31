@@ -4084,6 +4084,7 @@ const zhTW: Translations = {
   thanks_count_anonymous: "+{n} 位匿名",
   thanks_anonymous: "…還有 {n} 位選擇匿名的朋友，同樣感謝。",
   thanks_listing_note: "名字依你在 Ko-fi 上填寫的顯示，名單隨每個版本增加。想改名或移除？在 Discord 上說一聲就好。",
+  thanks_family: "每一份支持都會幫助 PhantomPtr 的所有專案，而不只是某一個應用程式。因此，每個專案都感謝同樣的這些人。",
   // Sharing with a friend
   receive_title: "接收朋友分享的內容",
   receive_intro_v2: "貼上對方的連結。在任何內容傳過來之前，你都能先看到對方提供了什麼。",

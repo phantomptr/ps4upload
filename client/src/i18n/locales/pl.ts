@@ -4084,6 +4084,7 @@ const pl: Translations = {
   thanks_count_anonymous: "+{n} anonimowo",
   thanks_anonymous: "…i jeszcze {n} osób, które wolały pozostać anonimowe. Wam też dziękuję.",
   thanks_listing_note: "Imiona widać tak, jak podaliście je na Ko-fi, a lista rośnie z każdym wydaniem. Chcesz zmienić lub usunąć swoje? Napisz na Discordzie.",
+  thanks_family: "Darowizna wspiera wszystkie projekty PhantomPtr, a nie tylko jedną aplikację. Dlatego każdy z nich dziękuje tym samym osobom.",
   // Sharing with a friend
   receive_title: "Odbierz to, co udostępnił znajomy",
   receive_intro_v2: "Wklej link od znajomego. Zobaczysz, co oferuje, zanim cokolwiek dotrze.",

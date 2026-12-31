@@ -25,6 +25,8 @@ and people keep getting the version before.
 
 1. **Notes.** In the PR, write what changed under `## Unreleased` at the top of `CHANGELOG.md`, in
    plain user words. Say what was not tested ("Not tested on a PS4 yet").
+   `node scripts/supporters.mjs` takes the newest list of supporters (the same for every PhantomPtr
+   project; `fast-release.sh` stops when ours is older).
 2. **Checks.** `make release-check` (`scripts/release/release-check.sh`): version files match
    `VERSION`, the Tauri npm packages match the Rust crates, every locale translates every English
    string, the scripts' tests, shellcheck and the security scan, with one summary at the end.

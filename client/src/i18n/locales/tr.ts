@@ -4084,6 +4084,7 @@ const tr: Translations = {
   thanks_count_anonymous: "+{n} isimsiz",
   thanks_anonymous: "…ve adının görünmemesini seçen {n} kişi daha. Size de teşekkürler.",
   thanks_listing_note: "İsimler Ko-fi'de verdiğiniz gibi gösterilir ve liste her sürümde büyür. Adınızı değiştirmek ya da kaldırmak mı istiyorsunuz? Discord'da söylemeniz yeterli.",
+  thanks_family: "Bir bağış yalnızca tek bir uygulamayı değil, PhantomPtr'nin tüm projelerini destekler. Bu yüzden hepsi aynı insanlara teşekkür eder.",
   // Sharing with a friend
   receive_title: "Bir arkadaşınızın paylaştığını al",
   receive_intro_v2: "Bağlantısını yapıştırın. Bir şey gelmeden önce ne sunduğunu görürsünüz.",

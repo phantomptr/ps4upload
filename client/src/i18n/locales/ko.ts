@@ -4084,6 +4084,7 @@ const ko: Translations = {
   thanks_count_anonymous: "+익명 {n}명",
   thanks_anonymous: "…그리고 익명으로 남기를 원한 {n}분. 감사합니다.",
   thanks_listing_note: "이름은 Ko-fi에 적어 주신 그대로 표시되고, 릴리스마다 목록이 늘어나요. 이름을 바꾸거나 빼고 싶으면 Discord로 알려 주세요.",
+  thanks_family: "후원은 앱 하나가 아니라 PhantomPtr의 모든 프로젝트에 도움이 됩니다. 그래서 모든 프로젝트가 같은 분들께 감사를 전합니다.",
   // Sharing with a friend
   receive_title: "친구가 공유한 것 받기",
   receive_intro_v2: "상대의 링크를 붙여 넣으세요. 무엇이든 받기 전에 상대가 보내려는 것을 확인할 수 있습니다.",

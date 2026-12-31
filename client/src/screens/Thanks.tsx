@@ -2,15 +2,18 @@
 // thank-you to the projects and people PS4Upload builds on, and the ways to support it (Ko-fi,
 // or crypto straight to the owner's wallet).
 
-import { useMemo, useState, type ReactNode } from "react";
-import { AtSign, Check, Code2, Coffee, Copy, Heart, MessageCircle, ShieldAlert, Users, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AtSign, Check, Code2, Coffee, Copy, MessageCircle, Pause, Play, ShieldAlert, Users, Wallet } from "lucide-react";
 import { Card } from "../components/Card";
 import { SupportButton } from "../components/SupportButton";
 import { openLink } from "../lib/webLink";
 import qrcode from "qrcode-generator";
 import supporters from "../data/supporters.json";
 import { CRYPTO, DISCORD_URL, GITHUB_URL, X_HANDLE, X_URL } from "../lib/support";
+import { useAccessibility } from "../state/accessibility";
 import { useTr } from "../state/lang";
+import { drawStarHeart, type StarHeart } from "../thanks/starHeart";
+import "../thanks/thanksSky.css";
 
 /** Names, the same in every language. */
 const KOFI = "Ko-fi";
@@ -35,23 +38,7 @@ export default function Thanks({ list = supporters as SupporterList }: { list?: 
   const tr = useTr();
   return (
     <div className="app-page mx-auto flex max-w-4xl flex-col gap-6 pb-10" data-testid="thanks">
-      <header className="surface-panel relative overflow-hidden px-6 py-10 text-center sm:px-10">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(60% 80% at 50% 0%, color-mix(in srgb, #ff3d6e 20%, transparent), transparent 70%), radial-gradient(40% 60% at 90% 100%, color-mix(in srgb, #ff9a3c 14%, transparent), transparent 70%)",
-          }}
-        />
-        <div className="relative flex flex-col items-center gap-4">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full text-white shadow-[0_10px_30px_-8px_rgb(255_61_110/0.7)] [background-image:linear-gradient(135deg,#ff3d6e,#ff9a3c)]">
-            <Heart size={26} fill="currentColor" aria-hidden className="support-heart" />
-          </span>
-          <h1 className="font-display text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">{tr("thanks_title")}</h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[var(--color-muted)] sm:text-base">{tr("thanks_intro")}</p>
-        </div>
-      </header>
+      <ThankYou list={list} />
 
       <section aria-labelledby="thanks-support" className="flex flex-col gap-3">
         <SectionTitle id="thanks-support" icon={<Wallet size={16} />}>
@@ -79,34 +66,6 @@ export default function Thanks({ list = supporters as SupporterList }: { list?: 
           {tr("thanks_voluntary")}
         </p>
       </section>
-
-      {/* The wall of thanks: nothing at all while there are no names. */}
-      {list.names.length > 0 && (
-        <section aria-labelledby="thanks-wall" className="flex flex-col gap-3">
-          <SectionTitle id="thanks-wall" icon={<Heart size={16} />}>
-            {tr("thanks_wall_title")}
-          </SectionTitle>
-          <p className="text-sm text-[var(--color-muted)]" data-testid="thanks-counts">
-            {tr("thanks_count_named", { n: list.names.length })}
-            {list.anonymous > 0 && ` · ${tr("thanks_count_anonymous", { n: list.anonymous })}`}
-          </p>
-          <ul className="flex flex-wrap justify-center gap-2" data-testid="thanks-names">
-            {list.names.map((name) => (
-              <li
-                key={name}
-                dir="auto"
-                className="rounded-full border border-[color-mix(in_srgb,#ff3d6e_35%,transparent)] bg-[color-mix(in_srgb,#ff3d6e_8%,transparent)] px-3.5 py-1.5 text-sm"
-              >
-                {name}
-              </li>
-            ))}
-          </ul>
-          {list.anonymous > 0 && (
-            <p className="text-center text-sm text-[var(--color-muted)]">{tr("thanks_anonymous", { n: list.anonymous })}</p>
-          )}
-          <p className="text-center text-xs text-[var(--color-muted)]">{tr("thanks_listing_note")}</p>
-        </section>
-      )}
 
       <section aria-labelledby="thanks-projects" className="flex flex-col gap-3">
         <SectionTitle id="thanks-projects" icon={<Code2 size={16} />}>
@@ -160,6 +119,72 @@ export default function Thanks({ list = supporters as SupporterList }: { list?: 
         </div>
       </footer>
     </div>
+  );
+}
+
+/** The night sky: a heart with a star for everyone who gave something, then all their names. While
+ *  there are no names it is only the thank-you. */
+function ThankYou({ list }: { list: SupporterList }) {
+  const tr = useTr();
+  const host = useRef<HTMLDivElement>(null);
+  const heart = useRef<StarHeart | null>(null);
+  const [paused, setPaused] = useState(false);
+  const motion = useAccessibility((s) => s.motion);
+  const count = tr("thanks_count_named", { n: list.names.length });
+  const some = list.names.length > 0;
+  useEffect(() => {
+    if (!host.current || !some) return;
+    // What the setting here and the system's own come to (state/accessibility.ts).
+    const still = document.documentElement.dataset.motion !== "full";
+    const drawn = drawStarHeart(host.current, { names: list.names, anonymous: list.anonymous, rest: count, still });
+    heart.current = drawn;
+    return () => {
+      heart.current = null;
+      drawn.end();
+    };
+  }, [list, some, count, motion]);
+  useEffect(() => heart.current?.pause(paused), [paused, list, some, count, motion]);
+  return (
+    <header className="thanks-sky" data-testid="thanks-sky">
+      <h1 className="font-display text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">{tr("thanks_title")}</h1>
+      <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed opacity-85 sm:text-base">{tr("thanks_intro")}</p>
+      {some && (
+        <section aria-label={tr("thanks_wall_title")}>
+          <div ref={host} className="star-heart mt-4" data-testid="thanks-heart" />
+          <p className="mx-auto max-w-xl text-sm opacity-85" data-testid="thanks-counts">
+            {count}
+            {list.anonymous > 0 && ` · ${tr("thanks_count_anonymous", { n: list.anonymous })}`}
+          </p>
+          <p className="mx-auto mt-1 max-w-xl text-sm opacity-85">{tr("thanks_family")}</p>
+          <ul
+            className="thanks-names"
+            data-testid="thanks-names"
+            onPointerOver={(e) => {
+              const li = (e.target as Element).closest("li");
+              if (li?.parentElement) heart.current?.light([...li.parentElement.children].indexOf(li));
+            }}
+            onPointerLeave={() => heart.current?.light(null)}
+          >
+            {list.names.map((name) => (
+              <li key={name} dir="auto">
+                {name}
+              </li>
+            ))}
+          </ul>
+          {list.anonymous > 0 && <p className="mt-6 text-sm">{tr("thanks_anonymous", { n: list.anonymous })}</p>}
+          <p className="mx-auto mt-3 max-w-xl text-xs opacity-75">{tr("thanks_listing_note")}</p>
+          <button
+            type="button"
+            className="absolute end-4 top-4 grid h-9 w-9 place-items-center rounded-full text-[#fff0df] opacity-70 hover:bg-white/10 hover:opacity-100"
+            aria-label={tr(paused ? "transfer_resume" : "transfer_pause")}
+            title={tr(paused ? "transfer_resume" : "transfer_pause")}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
+          </button>
+        </section>
+      )}
+    </header>
   );
 }
 

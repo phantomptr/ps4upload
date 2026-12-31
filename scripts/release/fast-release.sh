@@ -107,6 +107,8 @@ has() { grep -qE "$1" <<<"$CHANGED"; }
 check version-sync node scripts/update-version.js --check
 check changelog node scripts/release/changelog-release.mjs "$V" --previous "$LAST" --check
 check i18n node scripts/i18n-coverage.mjs
+# Everyone who supported us since the last release is thanked in this one.
+check supporters node scripts/supporters.mjs --check
 check tauri-versions node scripts/check-tauri-versions.mjs
 if has '^(scripts|\.github)/'; then
   # (SC2337 is newer than ci's shellcheck.)

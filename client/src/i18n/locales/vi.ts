@@ -4084,6 +4084,7 @@ const vi: Translations = {
   thanks_count_anonymous: "+{n} ẩn danh",
   thanks_anonymous: "…và {n} người khác chọn ẩn danh. Cũng cảm ơn các bạn.",
   thanks_listing_note: "Tên được hiển thị đúng như bạn đã ghi trên Ko-fi, và danh sách dài thêm mỗi bản phát hành. Muốn đổi hoặc gỡ tên? Cứ nói trên Discord.",
+  thanks_family: "Mỗi khoản ủng hộ giúp tất cả dự án của PhantomPtr, không chỉ một ứng dụng. Vì vậy dự án nào cũng cảm ơn cùng những người này.",
   // Sharing with a friend
   receive_title: "Nhận những gì bạn bè chia sẻ",
   receive_intro_v2: "Dán liên kết của họ. Bạn sẽ thấy họ gửi gì trước khi có gì được chuyển tới.",

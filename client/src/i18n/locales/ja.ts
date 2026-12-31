@@ -4084,6 +4084,7 @@ const ja: Translations = {
   thanks_count_anonymous: "+匿名 {n} 人",
   thanks_anonymous: "…ほか、匿名を選んだ {n} 人の皆さん。ありがとうございます。",
   thanks_listing_note: "お名前は Ko-fi で入力されたとおりに表示し、リリースごとに追加します。変更や削除をご希望の方は Discord でお知らせください。",
+  thanks_family: "ご支援は1つのアプリだけでなく、PhantomPtr のすべてのプロジェクトを支えています。だから、どのプロジェクトも同じみなさんに感謝を伝えています。",
   // Sharing with a friend
   receive_title: "友だちが共有したものを受け取る",
   receive_intro_v2: "相手のリンクを貼り付けてください。何かが届く前に、相手が何を送ろうとしているか確認できます。",

@@ -4084,6 +4084,7 @@ const id: Translations = {
   thanks_count_anonymous: "+{n} anonim",
   thanks_anonymous: "…dan {n} orang lain yang memilih tetap anonim. Terima kasih juga.",
   thanks_listing_note: "Nama ditampilkan sesuai yang Anda berikan di Ko-fi, dan daftarnya bertambah setiap rilis. Ingin nama Anda diubah atau dihapus? Bilang saja di Discord.",
+  thanks_family: "Setiap donasi mendukung semua proyek PhantomPtr, bukan hanya satu aplikasi. Karena itu semuanya berterima kasih kepada orang-orang yang sama.",
   // Sharing with a friend
   receive_title: "Terima yang dibagikan teman",
   receive_intro_v2: "Tempel tautan darinya. Anda melihat yang ditawarkan sebelum apa pun tiba.",
