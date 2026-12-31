@@ -1,5 +1,6 @@
 import { Button, Select, Toggle } from "../../components";
-import { DEFAULT_PICTURE, type Enhance, type PictureTools } from "../../lib/rpPicture";
+import { DEFAULT_PICTURE, lookOf, withLook, type Enhance, type Look, type PictureTools } from "../../lib/rpPicture";
+import { forgetWork } from "../../lib/rpPace";
 import { useTr } from "../../state/lang";
 import { isMobile, isWindows } from "../../lib/platform";
 import { backgroundPadsAvailable } from "../../lib/nativePad";
@@ -43,11 +44,15 @@ export function EnhanceSetting() {
         block={false}
         className="w-64"
         value={pic.enhance}
-        onChange={(e) => setPrefs({ picture: { ...pic, enhance: e.target.value as Enhance } })}
+        onChange={(e) => {
+          forgetWork();
+          setPrefs({ picture: { ...pic, enhance: e.target.value as Enhance, auto: false } });
+        }}
         data-testid="rp-picture-enhance"
         options={[
           { value: "off", label: tr("rp_picture_enhance_off", undefined, "Off") },
           { value: "sharpen", label: tr("rp_picture_enhance_sharpen", undefined, "Sharpen (AMD FidelityFX RCAS)") },
+          { value: "smart", label: tr("rp_picture_enhance_smart", undefined, "Smart upscale to the screen, up to 4K") },
           { value: "fsr", label: tr("rp_picture_enhance_fsr", undefined, "Upscale to the screen (AMD FSR 1)") },
         ]}
       />
@@ -55,20 +60,75 @@ export function EnhanceSetting() {
         {tr(
           "rp_picture_enhance_hint",
           undefined,
-          "Done on the graphics card, on any GPU. Sharpen makes the picture crisper. Upscale also brings it up to your screen's own resolution: best on a big or 4K screen. Off with Sharp pixels.",
+          "Done on the graphics card, on any GPU. Sharpen makes the picture crisper. Upscale also brings it up to your screen's own resolution, up to 4K. Smart does that with a small neural network: sharper lines, more work for the graphics card, and it steps down by itself on a slower device. Off with Sharp pixels.",
         )}
       </p>
     </div>
   );
 }
 
-/** Settings › Picture: sharpening and upscaling, colour, a 21:9 crop and sharp pixels
- *  (lib/rpPicture.ts). They apply at once; with all of them off the picture is drawn exactly as
- *  the console sends it. */
-function PictureToolsSetting() {
+/** The two choices for the picture, above its detailed settings (and in TV mode's Play settings). */
+export function LookSetting() {
   const tr = useTr();
   const pic = useRemotePlayStore((s) => s.prefs.picture);
   const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  const now = lookOf(pic);
+  const choice = (look: Look, name: string, text: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={now === look}
+      onClick={() => {
+        forgetWork();
+        setPrefs({ picture: withLook(pic, look) });
+      }}
+      data-testid={`rp-look-${look}`}
+      className={`flex flex-col gap-1 rounded-[var(--radius-card)] border p-3 text-start transition-colors ${
+        now === look
+          ? "border-[var(--color-accent)] bg-[var(--color-surface-3)]"
+          : "border-[var(--color-border)] hover:bg-[var(--color-surface-3)]"
+      }`}
+    >
+      <span className="text-sm font-semibold">{name}</span>
+      <span className="text-xs text-[var(--color-muted)]">{text}</span>
+    </button>
+  );
+  return (
+    <div className="space-y-2">
+      <div role="radiogroup" aria-label={tr("rp_picture_tools", undefined, "Picture tools")} className="grid gap-2">
+        {choice(
+          "sharpest",
+          tr("rp_look_sharpest", undefined, "Sharpest (recommended)"),
+          tr(
+            "rp_look_sharpest_hint",
+            undefined,
+            "Brings the picture up to your screen's own size, up to 4K, as well as this device can do it without falling behind.",
+          ),
+        )}
+        {choice(
+          "plain",
+          tr("rp_look_plain", undefined, "As it comes"),
+          tr("rp_look_plain_hint", undefined, "The picture as the PS4 sends it. The least work for this device."),
+        )}
+      </div>
+      {now === null && (
+        <p className="text-xs text-[var(--color-muted)]" data-testid="rp-look-own">
+          {tr("rp_look_own", undefined, "Neither is on: your own settings below are used.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Settings › Picture: the two choices, and under them sharpening and upscaling, colour, a 21:9 crop and sharp pixels
+ *  (lib/rpPicture.ts). They apply at once; with all of them off the picture is drawn exactly as
+ *  the console sends it. */
+function PictureToolsSetting({ running }: { running: boolean }) {
+  const tr = useTr();
+  const pic = useRemotePlayStore((s) => s.prefs.picture);
+  const setPrefs = useRemotePlayStore((s) => s.setPrefs);
+  const compare = useRemotePlayStore((s) => s.compare);
+  const setCompare = useRemotePlayStore((s) => s.setCompare);
   const set = (p: Partial<PictureTools>) => setPrefs({ picture: { ...pic, ...p } });
   const slider = (which: "sharpen" | "brightness" | "contrast" | "saturation", label: string, min: number) => (
     <label className="flex items-center gap-3 text-sm">
@@ -89,27 +149,56 @@ function PictureToolsSetting() {
   return (
     <fieldset className="space-y-2" data-testid="rp-picture">
       <legend className="mb-1 text-sm font-semibold">{tr("rp_picture_tools", undefined, "Picture tools")}</legend>
-      <EnhanceSetting />
-      {pic.enhance !== "off" && slider("sharpen", tr("rp_picture_sharpen", undefined, "Sharpen"), 0)}
-      {slider("brightness", tr("rp_picture_brightness", undefined, "Brightness"), -50)}
-      {slider("contrast", tr("rp_picture_contrast", undefined, "Contrast"), -50)}
-      {slider("saturation", tr("rp_picture_saturation", undefined, "Colour"), -50)}
-      <Toggle
-        checked={pic.crop219}
-        onChange={(v) => set({ crop219: v })}
-        label={tr("rp_picture_crop", undefined, "Crop to 21:9")}
-        hint={tr(
-          "rp_picture_crop_hint",
-          undefined,
-          "Cuts the top and bottom off the picture to make it 21:9. Only for a game made for ultrawide screens, which has black bars there: any other game loses part of its picture.",
-        )}
-      />
-      <Toggle
-        checked={pic.pixelated}
-        onChange={(v) => set({ pixelated: v })}
-        label={tr("rp_picture_pixelated", undefined, "Sharp pixels")}
-        hint={tr("rp_picture_pixelated_hint", undefined, "Scales with hard edges instead of smoothing: for retro games.")}
-      />
+      <LookSetting />
+      <details data-testid="rp-picture-more">
+        <summary className="cursor-pointer text-sm">{tr("rp_picture_more", undefined, "Set it up yourself")}</summary>
+        <div className="mt-2 space-y-2">
+          <EnhanceSetting />
+          {pic.enhance !== "off" && slider("sharpen", tr("rp_picture_sharpen", undefined, "Sharpen"), 0)}
+          {slider("brightness", tr("rp_picture_brightness", undefined, "Brightness"), -50)}
+          {slider("contrast", tr("rp_picture_contrast", undefined, "Contrast"), -50)}
+          {slider("saturation", tr("rp_picture_saturation", undefined, "Colour"), -50)}
+          <Toggle
+            checked={pic.deband}
+            onChange={(v) => set({ deband: v })}
+            label={tr("rp_picture_deband", undefined, "Smooth dark backgrounds")}
+            hint={tr(
+              "rp_picture_deband_hint",
+              undefined,
+              "Takes the visible steps out of dark, soft areas such as a night sky. Film grain and text stay as they are. Very faint texture can go too.",
+            )}
+          />
+          <Toggle
+            checked={pic.crop219}
+            onChange={(v) => set({ crop219: v })}
+            label={tr("rp_picture_crop", undefined, "Crop to 21:9")}
+            hint={tr(
+              "rp_picture_crop_hint",
+              undefined,
+              "Cuts the top and bottom off the picture to make it 21:9. Only for a game made for ultrawide screens, which has black bars there: any other game loses part of its picture.",
+            )}
+          />
+          <Toggle
+            checked={pic.pixelated}
+            onChange={(v) => set({ pixelated: v })}
+            label={tr("rp_picture_pixelated", undefined, "Sharp pixels")}
+            hint={tr("rp_picture_pixelated_hint", undefined, "Scales with hard edges instead of smoothing: for retro games.")}
+          />
+        </div>
+      </details>
+      {running && (
+        <Toggle
+          checked={compare !== null}
+          onChange={(v) => setCompare(v ? 0.5 : null)}
+          testId="rp-compare"
+          label={tr("rp_compare", undefined, "Compare")}
+          hint={tr(
+            "rp_compare_hint",
+            undefined,
+            "Draws a line on the picture you can move: left of it as the PS4 sent it, right of it with these tools.",
+          )}
+        />
+      )}
       <button
         type="button"
         onClick={() => setPrefs({ picture: DEFAULT_PICTURE })}
@@ -178,6 +267,7 @@ function mbpsLabel(mbps: number): string {
 function BitrateNote({ chosenKbps }: { chosenKbps: number }) {
   const tr = useTr();
   const ps4Mbps = useRemotePlayStore((s) => (s.stream ? (s.stats?.ps4Mbps ?? null) : null));
+  const now = useRemotePlayStore((s) => s.stats?.mbps ?? 0);
   return (
     <>
       {chosenKbps > AUTO_MAX_KBPS && (
@@ -191,7 +281,7 @@ function BitrateNote({ chosenKbps }: { chosenKbps: number }) {
       )}
       {ps4Mbps != null && ps4Mbps > 0 && (
         <p className="text-xs text-[var(--color-muted)]" data-testid="rp-bitrate-now">
-          {tr("rp_bitrate_now", { mbps: mbpsLabel(ps4Mbps) }, "The PS4 is sending ~{mbps} Mbps.")}
+          {tr("rp_bitrate_now", { mbps: mbpsLabel(ps4Mbps), now: mbpsLabel(now) }, "The PS4 aims for up to {mbps} Mbps. {now} Mbps arrive right now.")}
         </p>
       )}
     </>
@@ -339,6 +429,7 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
   if (tab === "picture") {
     return (
       <div className="space-y-6">
+        <PictureToolsSetting running={running} />
         <CaptureSetting running={running} />
         <Section>
           <ResFpsSetting running={running} />
@@ -385,7 +476,6 @@ export function SettingsBody({ tab, running }: { tab: SettingsTab; running: bool
           />
           <RpNetworkSettings />
         </Section>
-        <PictureToolsSetting />
       </div>
     );
   }

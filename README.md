@@ -440,6 +440,11 @@ PS4Upload builds on these open-source projects (their licence texts are in [LICE
 * [chiaki-ng](https://github.com/streetpea/chiaki-ng) (Streetpea and the Chiaki authors,
   AGPL-3.0-only) — Remote Play streaming: session, control, Takion, crypto, FEC, video and audio,
   ported to Rust in `engine/crates/ps4upload-rp`
+* [AMD FidelityFX Super Resolution 1](https://github.com/GPUOpen-Effects/FidelityFX-FSR) (MIT) —
+  Remote Play upscaling and sharpening, ported to WebGL 2 in `client/src/lib/rpPicture.ts`
+* [ArtCNN](https://github.com/Artoriuz/ArtCNN) (Joao Chrisostomo, Kacper Michajłow, MIT) and, for
+  slower devices, [Anime4K](https://github.com/bloc97/Anime4K) (bloc97, MIT) — the small networks of
+  Remote Play's Smart upscaling, in `client/src/lib/nets` and `client/src/lib/shaders`
 * [FFmpeg](https://ffmpeg.org) (GPL builds: [BtbN's FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)
   for Windows and Linux, [Martin Riedl's](https://ffmpeg.martin-riedl.de) for macOS) — Go live's
   sound conversion and the picture of a stream with no app page showing it; **fetched at runtime**:
