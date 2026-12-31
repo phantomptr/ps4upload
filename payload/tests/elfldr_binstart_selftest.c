@@ -98,13 +98,16 @@ static unsigned char *whole(const char *path, size_t *len) {
 }
 
 /* The start code, `behind` and its length as one piece of memory that may run: the layout of the
- * ELF loader's own elfldr.bin, and what the engine sends. */
+ * ELF loader's own elfldr.bin, and what the engine sends. (LEAD bytes in front of it: clang's check
+ * of a call looks there.) */
+#define LEAD 64
 static void *raw_form(const unsigned char *start, size_t start_len, const unsigned char *behind, size_t len) {
-  unsigned char *m = mmap(NULL, start_len + len + 4, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  unsigned char *m = mmap(NULL, LEAD + start_len + len + 4, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (m == MAP_FAILED) {
     perror("mmap");
     exit(2);
   }
+  m += LEAD;
   uint32_t n = (uint32_t)len;
   memcpy(m, start, start_len);
   memcpy(m + start_len, behind, len);
@@ -174,6 +177,8 @@ int main(int argc, char **argv) {
   CHECK(seen.munmaps == 1 && !seen.wrong_unmap, "the memory was not given back as it was taken (%d times)", seen.munmaps);
   CHECK(seen.other == 0, "it made a system call this test does not know");
 
+  free(start);
+  free(prog);
   if (fails) {
     return 1;
   }
