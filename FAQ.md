@@ -467,6 +467,19 @@ pairing form asks you for it.
 
 Pairing with one press is tested on a PS4 Pro with firmware 9.00.
 
+## Play's picture: Sharpest, or As it comes?
+
+Both are at the top of **Play › Settings › Picture**:
+
+- **Sharpest (recommended)**: your graphics card brings the picture up to your screen's own size, up to 4K, with a small neural network. The first time, while the PS4 starts the stream, PS4Upload times how long your graphics card needs, and picks the best way that is quick enough: one of two networks (ArtCNN, Anime4K), or the lighter AMD FSR 1. If a picture takes too long later, it goes one step down and stays there. A late picture is dropped, never shown late. What was found is kept for this device; press **Sharpest** again to have it timed anew. When the picture is shown no larger than it comes, there is nothing to do.
+- **As it comes**: the picture as the PS4 sends it.
+
+A new install on a computer starts with Sharpest where the graphics card is quick enough; a phone starts with As it comes. What you had set before stays as it was. While you play, turn on **Compare** there: left of the line is what the PS4 sent.
+
+**Set it up yourself** has the rest: how the picture is enlarged and sharpened, Brightness, Contrast, Colour, Smooth dark backgrounds, Crop to 21:9 and Sharp pixels, applied at once. **Smooth dark backgrounds** takes the visible steps out of a night sky or fog; very faint texture can go with them, so it is off until you turn it on.
+
+A PS4 Pro sends at most 1080p, every other PS4 720p. The app for Linux has no upscaling while its safe graphics are on. Not tested on a PS4 yet.
+
 ## Can I use my PS4 away from home?
 
 Yes, with Tailscale, which joins your own devices into one private network. No Tailscale app is

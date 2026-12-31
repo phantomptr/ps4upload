@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A sharper picture in Play, up to 4K.** **Play › Settings › Picture** starts with two choices now. **Sharpest**
+  brings the picture up to your screen's own size with a small neural network on your graphics card; **As it comes**
+  leaves it alone. PS4Upload times your graphics card first, takes the best way it has time for, and drops a late
+  picture instead of showing it late. New installs on a computer start with Sharpest where the card is quick enough;
+  what you had set stays, under **Set it up yourself**. Not tested on a PS4 yet.
+- **Compare what the picture tools do.** Turn on **Compare** in **Play › Settings › Picture** while you play: left of
+  the line is what the PS4 sent, right of it is your picture. Move the line where you like. Not tested on a PS4 yet.
+- **Smooth dark backgrounds.** A new switch in the picture tools takes the visible steps out of a night sky or fog.
+  Text and film grain stay; very faint texture can go with it, so it is off until you turn it on. Not tested on a PS4
+  yet.
+- **Play's stats show what arrives beside what the PS4 aims for,** and, with upscaling on, the size the picture is
+  drawn at and how long your graphics card takes for it. Not tested on a PS4 yet.
 - **Add your NAS, computer or phone without knowing its protocol.** Under **Shared Folders › Add a place**, pick what
   you have and type its address: PS4Upload finds out how to connect, or says what to turn on there. A wrong password
   is tried only once, so your NAS doesn't lock you out. Not tested with real devices yet.
