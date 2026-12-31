@@ -805,6 +805,26 @@
         ],
         "type": "object"
       },
+      "CloudView": {
+        "description": "A cloud drive's sign-in as the app shows it.",
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sign_in": {
+            "description": "`none`, `ok`, or `again` when it expired or was withdrawn.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sign_in",
+          "account"
+        ],
+        "type": "object"
+      },
       "CommsBody": {
         "properties": {
           "addr": {
@@ -930,6 +950,13 @@
       },
       "ConnectionBody": {
         "properties": {
+          "client_secret": {
+            "description": "Cloud drives: the secret of the person's own app there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "description": "Editing a saved connection: a form without a new secret borrows the saved one.",
             "type": [
@@ -978,6 +1005,7 @@
             "type": "boolean"
           },
           "host": {
+            "description": "The server's address. A cloud drive has none; every other protocol needs it.",
             "type": "string"
           },
           "insecure_tls": {
@@ -1009,8 +1037,7 @@
         },
         "required": [
           "name",
-          "protocol",
-          "host"
+          "protocol"
         ],
         "type": "object"
       },
@@ -1018,6 +1045,17 @@
         "allOf": [
           {
             "properties": {
+              "cloud": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CloudView"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Cloud drives only."
+              },
               "has_secret": {
                 "type": "boolean"
               }
@@ -3495,6 +3533,10 @@
           },
           "path": {
             "type": "string"
+          },
+          "refresh": {
+            "description": "Asks a cloud drive anew where a listing is kept for some minutes.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4531,6 +4573,17 @@
         ],
         "type": "object"
       },
+      "PastedBody": {
+        "properties": {
+          "pasted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pasted"
+        ],
+        "type": "object"
+      },
       "Patch": {
         "description": "What the settings screen sends; what is left out stays.",
         "properties": {
@@ -4820,7 +4873,11 @@
           "sftp",
           "webdav",
           "webdavs",
-          "nfs"
+          "nfs",
+          "gdrive",
+          "onedrive",
+          "baidu",
+          "dropbox"
         ],
         "type": "string"
       },
@@ -6456,6 +6513,19 @@
             "x-aliases": [
               "timeout_secs"
             ]
+          }
+        },
+        "type": "object"
+      },
+      "SignInBody": {
+        "properties": {
+          "done_text": {
+            "description": "What the browser's tab says at the end, in the person's language.",
+            "type": "string"
+          },
+          "failed_text": {
+            "description": "What it says when the sign-in was not completed: refused there, or not taken.",
+            "type": "string"
           }
         },
         "type": "object"
@@ -11075,7 +11145,7 @@
     },
     "/api/collection/rename": {
       "get": {
-        "description": "`GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,\ncanonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused\n(409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,\n`not_allowed` (renaming is off for its server), `offline`.",
+        "description": "`GET /api/collection/rename?path=<copy>` → `{path, name, stem, extension, folder, files,\ncanonical?, server?, max_chars}`: a copy's name now and the name Organize gives it. Refused\n(409, with `code`): `changed` (not in the collection now: scan again), `holds_others`,\n`not_allowed` (renaming is off for its server), `read_only` (a cloud drive), `offline`.",
         "parameters": [
           {
             "in": "query",
@@ -40369,7 +40439,7 @@
     },
     "/api/sources": {
       "get": {
-        "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret}]}`. Never a password.",
+        "description": "`GET /api/sources` → `{sources:[{id, name, protocol, host, port, share, user, start_path,\nfrom_root, host_key, insecure_tls, has_secret, cloud?:{sign_in, account}}]}`. Never a password.",
         "responses": {
           "200": {
             "content": {
@@ -40403,7 +40473,7 @@
         }
       },
       "post": {
-        "description": "`POST /api/sources {source:{name, protocol, host, port?, share?, user?, start_path?,\nfrom_root?, insecure_tls?}, password?, key_pem?, key_passphrase?}` → the saved source.",
+        "description": "`POST /api/sources {source:{name, protocol, host, port?, share?, user?, start_path?,\nfrom_root?, insecure_tls?}, password?, key_pem?, key_passphrase?, client_secret?}` → the saved\nsource. A cloud drive has no `host`: `user` is the client ID, `share` Baidu's app name.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -40442,7 +40512,7 @@
             "description": "Any other failure, in the same shape."
           }
         },
-        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS); its password is stored encrypted",
+        "summary": "Save a network source (SMB, FTP, FTPS, SFTP, WebDAV, NFS, or a cloud drive); its password is stored encrypted",
         "tags": [
           "sources"
         ],
@@ -40454,7 +40524,7 @@
     },
     "/api/sources/browse": {
       "post": {
-        "description": "`POST /api/sources/browse {path: \"remote://<id>/<folder>\", cursor?}` → `{entries:[{name,\nis_dir, size, mtime}], next_cursor}`.",
+        "description": "`POST /api/sources/browse {path: \"remote://<id>/<folder>\", cursor?, refresh?}` → `{entries:[{name,\nis_dir, size, mtime}], next_cursor}`.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -40490,6 +40560,42 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/cloud": {
+      "get": {
+        "description": "`GET /api/sources/cloud` → `{services:[{id, name, available, key, sign_in, app_folder}]}`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "services": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The cloud drives this version offers, and what each needs",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
         }
       }
     },
@@ -41004,6 +41110,242 @@
         "x-ps4upload": {
           "access": "loopback",
           "response_schema": "literal"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-in": {
+      "delete": {
+        "description": "`DELETE /api/sources/{id}/sign-in`: stops the one under way.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Stop a cloud drive's sign-in under way",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      },
+      "get": {
+        "description": "`GET /api/sources/{id}/sign-in` → `{status:\"none\"}`, the waiting sign-in, `{status:\"done\",\naccount}` or `{status:\"denied\"|\"expired\"|\"failed\", error, reason, hint?}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "How a cloud drive's sign-in is going",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      },
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-in {done_text?, failed_text?}`: starts a cloud drive's sign-in, in\nthe place of one under way → `{status:\"waiting\", kind, url, user_code, qr, paste, expires_in}`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Start signing in to a cloud drive",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-in/finish": {
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-in/finish {pasted}`: the address the browser stopped at.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PastedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Finish a cloud drive's sign-in with the address the browser stopped at",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
+        }
+      }
+    },
+    "/api/sources/{id}/sign-out": {
+      "post": {
+        "description": "`POST /api/sources/{id}/sign-out` → the source without its sign-in.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success: JSON the engine does not describe field by field, often what the console sent."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error",
+            "description": "Bad request"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "500": {
+            "$ref": "#/components/responses/Error",
+            "description": "Engine error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Sign out of a cloud drive; its app's keys stay saved",
+        "tags": [
+          "sources"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "json-unknown"
         }
       }
     },
@@ -43577,7 +43919,7 @@
       "name": "shared-folders"
     },
     {
-      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
+      "description": "Network sources (NAS and servers over SMB, FTP, SFTP, WebDAV, NFS; cloud drives, read only): saved, browsed, read from for installs and uploads, and package files renamed where allowed.",
       "name": "sources"
     },
     {

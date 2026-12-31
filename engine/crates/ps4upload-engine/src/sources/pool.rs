@@ -45,10 +45,10 @@ pub fn global() -> Result<Arc<Remote>, RemoteError> {
             "no home folder to keep saved sources in; set PS4UPLOAD_DATA_DIR".to_string(),
         )
     })?;
-    let store = Store::open(&dir).map_err(|e| RemoteError::Io(e.to_string()))?;
+    let store = Arc::new(Store::open(&dir).map_err(|e| RemoteError::Io(e.to_string()))?);
     let r = Arc::new(Remote {
-        store: Arc::new(store),
-        pool: Arc::new(Pool::new(Box::new(RealConnector))),
+        store: Arc::clone(&store),
+        pool: Arc::new(Pool::new(Box::new(EngineConnector { store }))),
     });
     Ok(Arc::clone(GLOBAL.get_or_init(|| r)))
 }
@@ -88,7 +88,33 @@ impl Connector for RealConnector {
                 super::webdav_fs::WebdavFs::connect(conn, secret).await?,
             )),
             Protocol::Nfs => Ok(Arc::new(super::nfs_fs::NfsFs::connect(conn).await?)),
+            Protocol::Gdrive | Protocol::Onedrive | Protocol::Baidu | Protocol::Dropbox => {
+                Err(RemoteError::Cloud {
+                    code: "not_signed_in",
+                    text: "Save the cloud drive and sign in first.".to_string(),
+                })
+            }
         }
+    }
+}
+
+/// [`RealConnector`], and the cloud drives: a sign-in there is renewed as it is used, and the
+/// renewed one has to go back into the store.
+pub struct EngineConnector {
+    pub store: Arc<Store>,
+}
+
+#[async_trait::async_trait]
+impl Connector for EngineConnector {
+    async fn connect(
+        &self,
+        conn: &Connection,
+        secret: &Secret,
+    ) -> Result<Arc<dyn RemoteFs>, RemoteError> {
+        if conn.protocol.cloud().is_some() {
+            return Ok(Arc::new(super::cloud::CloudFs::connect(&self.store, conn)?));
+        }
+        RealConnector.connect(conn, secret).await
     }
 }
 
@@ -163,7 +189,10 @@ impl Pool {
             Ok(fs) => fs,
             Err(e) => {
                 let e = scrub(e, &secret);
-                ps4upload_core::clog!(Warn, "sources", "source {id}: no sign-in: {e}");
+                // A cloud drive tells the log itself, without its name.
+                if conn.protocol.cloud().is_none() {
+                    ps4upload_core::clog!(Warn, "sources", "source {id}: no sign-in: {e}");
+                }
                 // Not for a connection that was edited meanwhile: the next one tries the new one.
                 *failed = (self.generation.load(Ordering::SeqCst) == started)
                     .then(|| (Instant::now(), e.clone()));
@@ -218,15 +247,19 @@ impl Pool {
             entries.remove(id)
         };
         if let Some((fs, _)) = broken {
-            let why = match store.get(id) {
-                Some((_, secret)) => scrub(why.clone(), &secret),
-                None => why.clone(),
+            let (cloud, why) = match store.get(id) {
+                Some((c, secret)) => (c.protocol.cloud(), scrub(why.clone(), &secret)),
+                None => (None, why.clone()),
             };
-            ps4upload_core::clog!(
-                Info,
-                "sources",
-                "source {id}: the connection was lost ({why}), signing in again"
-            );
+            // A cloud drive has no connection to lose, and told the log what failed itself: these
+            // words can name its files.
+            if cloud.is_none() {
+                ps4upload_core::clog!(
+                    Info,
+                    "sources",
+                    "source {id}: the connection was lost ({why}), signing in again"
+                );
+            }
             fs.let_go().await;
         }
     }
@@ -431,7 +464,7 @@ pub(crate) fn redact(m: &str, secret: &str) -> String {
     }
 }
 
-fn url_encode(s: &str) -> String {
+pub(crate) fn url_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
@@ -488,6 +521,10 @@ pub fn scrub(e: RemoteError, secret: &Secret) -> RemoteError {
         RemoteError::Io(m) => RemoteError::Io(clean(m)),
         RemoteError::Unsupported(m) => RemoteError::Unsupported(clean(m)),
         RemoteError::Exists(m) => RemoteError::Exists(clean(m)),
+        RemoteError::Cloud { code, text } => RemoteError::Cloud {
+            code,
+            text: clean(text),
+        },
         e @ RemoteError::HostKey { .. } => e,
     }
 }

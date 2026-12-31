@@ -25,6 +25,13 @@ pub fn hint_for(error: &RemoteError) -> Option<&'static str> {
         return Some("Access denied. Check the share's permissions and the folder's security permissions for this user.");
     }
     match error {
+        // Its own refusals say what to do themselves.
+        RemoteError::Cloud { .. } => None,
+        // The hints below are about a server of one's own: its share, its certificate, its network.
+        RemoteError::Unreachable(m) if of_a_cloud_drive(m) => Some(CHECK_INTERNET),
+        RemoteError::Io(m) if of_a_cloud_drive(m) => {
+            has(&["took too long", "connection broke"]).then_some(CHECK_INTERNET)
+        }
         RemoteError::Auth(_) if has(&["requires signing", "signing required", "signing is required"]) => {
             Some("The server requires SMB signing, which a guest cannot use. Sign in with a user and password.")
         }
@@ -52,9 +59,52 @@ pub fn hint_for(error: &RemoteError) -> Option<&'static str> {
     }
 }
 
+const CHECK_INTERNET: &str = "Check this computer's internet connection.";
+
+/// Whether these are a cloud drive's words (cloud/): they begin with its name, or are only that. A
+/// server that is merely called like one has its port or a path after the name.
+pub(crate) fn of_a_cloud_drive(said: &str) -> bool {
+    super::cloud::Service::ALL.iter().any(|service| {
+        said.strip_prefix(service.name()).is_some_and(|rest| {
+            rest.is_empty() || [" ", ": ", "'s "].iter().any(|s| rest.starts_with(s))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The words of the cloud drives, which name the service first.
+    #[test]
+    fn a_cloud_drive_gets_no_advice_about_a_server_of_ones_own() {
+        for said in [
+            "OneDrive has a problem right now (HTTP 522)",
+            "Google Drive: reading tls-timeout.pkg failed (HTTP 500)",
+            "Google Drive: the secure connection failed",
+        ] {
+            assert_eq!(io(said), None, "{said}");
+        }
+        let refused = RemoteError::Cloud {
+            code: "refused",
+            text: "Baidu Pan: the request was refused (error 2)".into(),
+        };
+        assert_eq!(hint_for(&refused), None);
+        for said in [
+            unreachable("Google Drive"),
+            io("OneDrive took too long to answer"),
+            io("Baidu Pan: the connection broke"),
+        ] {
+            assert_eq!(said, Some(CHECK_INTERNET));
+        }
+        // A server of one's own that is named like one keeps the advice for servers.
+        for said in ["Dropbox:445: timed out", "onedrive.local:21: refused"] {
+            assert!(
+                unreachable(said).unwrap().contains("same network"),
+                "{said}"
+            );
+        }
+    }
 
     fn io(m: &str) -> Option<&'static str> {
         hint_for(&RemoteError::Io(m.into()))

@@ -1,5 +1,5 @@
-//! Network sources: the user's own servers (SMB, FTP, FTPS, SFTP, WebDAV) as places to browse
-//! for packages, read through one interface.
+//! Network sources: the user's own servers (SMB, FTP, FTPS, SFTP, WebDAV) and cloud drives
+//! ([`cloud`], read only) as places to browse for packages, read through one interface.
 //!
 //! A file on a saved server travels as a `remote://<source-id>/<path>` string (see [`path`]).
 //! The engine resolves it against the saved sources ([`store`]) and reads it through
@@ -9,6 +9,7 @@
 //! on a source whose owner turned on "allow renaming", and never onto a name already taken.
 
 pub mod api;
+pub mod cloud;
 #[cfg(test)]
 pub(crate) mod contract;
 pub mod fetch;
@@ -138,9 +139,31 @@ pub enum RemoteError {
     /// A rename would replace something already there.
     #[error("{0}")]
     Exists(String),
+    /// A cloud drive's own refusals, by the code the app translates. Never worth another try right
+    /// away: it would only use up the service's limits.
+    #[error("{text}")]
+    Cloud { code: &'static str, text: String },
     /// The server's identity (SFTP host key, FTPS certificate) is not the one the user accepted.
     #[error("Sign-in failed: {}", if *changed { "the server's key has changed since you last connected" } else { "unknown server key — accept it to connect" })]
     HostKey { fingerprint: String, changed: bool },
+}
+
+impl RemoteError {
+    /// One word for what it is, with none of its text: that can name a file or a folder.
+    pub fn code(&self) -> &'static str {
+        match self {
+            RemoteError::BadPath(_) => "bad_path",
+            RemoteError::UnknownConnection(_) => "unknown_connection",
+            RemoteError::Auth(_) => "auth_failed",
+            RemoteError::Unreachable(_) => "not_reachable",
+            RemoteError::NotFound(_) => "not_found",
+            RemoteError::Io(_) => "io",
+            RemoteError::Exists(_) => "exists",
+            RemoteError::Unsupported(_) => "unsupported",
+            RemoteError::Cloud { code, .. } => code,
+            RemoteError::HostKey { .. } => "host_key",
+        }
+    }
 }
 
 #[allow(clippy::double_must_use)] // async_trait expands to a must_use future
@@ -160,6 +183,9 @@ pub trait RemoteFs: Send + Sync {
         None
     }
     async fn list(&self, path: &str, cursor: Option<String>) -> Result<Page, RemoteError>;
+    /// The person asked for the folder `path` anew: a listing kept to save requests is not used
+    /// for it.
+    async fn forget_listing(&self, _path: &str) {}
     /// Whether the connection can really be used from `start` (the Test button).
     async fn check(&self, start: &str) -> Result<(), RemoteError> {
         self.list(start, None).await.map(|_| ())

@@ -970,7 +970,14 @@ async fn install(
         Ok(v) if !arr(&v["sources"]).is_empty() => {
             for src in arr(&v["sources"]) {
                 let id = s(&src, "id");
-                let where_ = format!("{}://{}", s(&src, "protocol"), s(&src, "host"));
+                // A cloud drive has no address: its service's name says where it is.
+                let cloud = crate::sources::cloud::Service::ALL
+                    .into_iter()
+                    .find(|c| c.id() == s(&src, "protocol"));
+                let where_ = match cloud {
+                    Some(service) => service.name().to_string(),
+                    None => format!("{}://{}", s(&src, "protocol"), s(&src, "host")),
+                };
                 b.push_str(&format!(
                     "<div class=\"row\"><div class=\"grow\"><div class=\"name\">{}</div><div class=\"muted\">{}</div></div>{}</div>",
                     esc(&s(&src, "name")),

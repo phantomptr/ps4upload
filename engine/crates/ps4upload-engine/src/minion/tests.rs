@@ -56,7 +56,8 @@ fn answer(method: &Method, path: &str) -> Response {
             j(json!({ "consoles": [ { "addr": PS4, "name": "Living room PS4" } ] }))
         }
         ("GET", "/api/sources") => j(json!({ "sources": [
-            { "id": "nas1", "name": "My NAS", "protocol": "smb", "host": "nas.local", "has_secret": true } ] })),
+            { "id": "nas1", "name": "My NAS", "protocol": "smb", "host": "nas.local", "has_secret": true },
+            { "id": "drive1", "name": "My drive", "protocol": "gdrive", "host": "", "has_secret": true } ] })),
         ("GET", "/api/fpkg/builds") => j(json!({ "builds": [
             { "state": "done", "output": "/made/Made.pkg", "title": "Made Game" },
             { "state": "running", "output": "/made/Busy.pkg", "title": "Busy" } ] })),
@@ -624,6 +625,8 @@ async fn install_lists_sources_library_folders_made_packages_and_a_link_form() {
     let r = get(&t, "/minion/install").await;
     for want in [
         "My NAS",
+        "My drive",
+        ">Google Drive<",
         "smb://nas.local",
         "/minion/install/browse?path=remote%3A%2F%2Fnas1%2F",
         "/minion/install/library?dir=%2Flib",
