@@ -36,8 +36,10 @@ What's new in PS4Upload, written for humans.
 - **A .rar with a part missing says which part**, now also for sets named `.r00`, `.r01` and so on. A complete set
   that is damaged is no longer blamed on a part that never existed.
 - **Quieter around rest mode.** The helper keeps its log lines, and when it last saw which device, in memory while the
-  PS4 falls asleep and for half a minute after it wakes, instead of writing to the drive then. A precaution: a report about our PS5 app links such
-  writes to a console that sometimes didn't wake up. Not tested on a PS4 yet.
+  PS4 falls asleep and for half a minute after it wakes, instead of writing to the drive then. A precaution: a report
+  about our PS5 app links such writes to a console that sometimes didn't wake up. Not tested on a PS4 yet.
+- **Updates on Windows wait for the app to close.** "Install and restart" could stop with "Failed to kill PS4Upload"
+  and leave the app closed. The setup now waits until the app is gone, also when an older version starts it.
 
 ## 14.0.21
 
