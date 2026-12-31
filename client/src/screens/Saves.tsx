@@ -15,6 +15,7 @@ import {
   backupSavesProgress,
   EngineError,
   gameIconUrl,
+  getRunningApp,
   listGames,
   listSaveBackups,
   listSaves,
@@ -33,6 +34,7 @@ import { BrowseEngine } from "../components/BrowseEngine";
 import { Button } from "../components/Button";
 import { Callout, EmptyState, ErrorCard, RateFigures } from "../components";
 import { Card, PageHeader } from "../components/Card";
+import { useConfirm } from "../components/ConfirmDialog";
 import { CutOffNotice } from "../components/CutOffNotice";
 import { Dialog } from "../components/Dialog";
 import { NotActivatedNote } from "../components/NotActivatedNote";
@@ -343,12 +345,28 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
     return done;
   };
 
+  const { confirm, dialog: question } = useConfirm();
   const run = async (titleIds: string[]) => {
     setRunning(true);
     setSummary("");
     setPickError(null);
     try {
-      const done = await backUp(titleIds);
+      // The game that is open may be writing its save this moment: it goes last, after a question.
+      // When the PS4 doesn't say what runs, the backup is made as asked.
+      const open = await getRunningApp(addr, { quiet: true }).then(
+        (r) => (r.running && r.titleId && titleIds.includes(r.titleId) ? r.titleId : null),
+        () => null,
+      );
+      let done = await backUp(titleIds.filter((id) => id !== open));
+      if (open) {
+        const name = games.get(open)?.name ?? open;
+        const anyway = await confirm({
+          title: tr("saves_running_title", { game: name }),
+          body: tr("saves_running_body", { name }),
+          confirmLabel: tr("saves_running_now"),
+        });
+        if (anyway) done += await backUp([open]);
+      }
       loadBackups();
       if (titleIds.length > 1)
         setSummary(tr("saves_all_done", { done, total: titleIds.length }));
@@ -485,6 +503,7 @@ export function SavesView({ addr, name: ps4Name, only }: { addr: string; name?: 
 
   return (
     <>
+    {question}
     <CutOffNotice
       items={only ? cutOff.filter((c) => c.titleId === only) : cutOff}
       nameOf={(id) => games.get(id)?.name ?? id}

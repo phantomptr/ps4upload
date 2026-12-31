@@ -25,6 +25,10 @@ What's new in PS4Upload, written for humans.
 - **Clean Up for one game.** A game's page can look for that game's leftover package files, unfinished uploads and
   empty folders, and delete the ones you pick. Clean Up can also list everything by game, and the question before
   deleting now names every file. Not tested on a PS4 yet.
+- **Back up asks when the game is open.** It may be saving at that moment, so closing it first is safer. "Back up
+  all" does the other games first and then asks. Not tested on a PS4 yet.
+- **A web page that did not arrive says that.** When the network changed while the page was loading, it said your
+  browser is too old. Now it loads itself once more, and otherwise says what to check.
 - **"This computer blocked the connection to the PS4."** When a VPN or a firewall on your computer is the reason, the
   app says so, instead of telling you to look at the PS4.
 - **Rooms and codes for friends wait for a network.** One started while the computer was offline gave up for good;

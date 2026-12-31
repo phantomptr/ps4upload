@@ -57,6 +57,38 @@ test("Back up copies one game's saves and says where they went", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("the open game's save is backed up only after a question, the others at once", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  await seedConsole(page);
+  const sent: unknown[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/saves") return SAVES;
+    if (path === "/api/ps4/games") return GAMES;
+    if (path === "/api/ps4/apps/running") return { body: { running: true, app_id: 7, title_id: "CUSA07211" } };
+    if (path === "/api/ps4/saves/backup") {
+      const id = bodyOf(req).title_id;
+      sent.push(id);
+      return { body: { title_id: id, folder: `/backups/${String(id)}/20261209`, files: 2, bytes: 4096 } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/saves", "Save Data");
+  await page.getByRole("button", { name: "Back up", exact: true }).first().click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Game One is running");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  await page.getByRole("button", { name: "Back up all" }).click();
+  await expect(ask).toContainText("Game One is running");
+  expect(sent).toEqual(["CUSA00002"]);
+  await ask.getByRole("button", { name: "Back up now anyway" }).click();
+  await expect(page.getByText("Saved to /backups/CUSA07211/20261209")).toBeVisible();
+  expect(sent).toEqual(["CUSA00002", "CUSA07211"]);
+  expect(errors).toEqual([]);
+});
+
 test("a backup is in the list Restore… opens: no folder is asked for, and the row stays backed up", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

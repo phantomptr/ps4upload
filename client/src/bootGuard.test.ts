@@ -126,6 +126,39 @@ describe("boot guard", () => {
     expect(started.notice()).toBeUndefined();
   });
 
+  it("loads a page from a server once more, then says that it did not arrive", () => {
+    const words = (n?: Node_): string => (n ? n.text + n.children.map(words).join(" ") : "");
+    const kept = new Map<string, string>();
+    let reloads = 0;
+    const at = (protocol: string, hostname: string, storage: unknown) =>
+      harness({ location: { protocol, hostname, reload: () => reloads++ }, sessionStorage: storage });
+    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    const gone = { target: { tagName: "SCRIPT" } };
+    const first = at("http:", "192.168.1.20", storage);
+    first.listeners.error[0](gone);
+    expect(reloads).toBe(1);
+    expect(first.notice()).toBeUndefined();
+    // Again right after: it is told, and the person decides.
+    const second = at("http:", "192.168.1.20", storage);
+    second.listeners.error[0](gone);
+    expect(reloads).toBe(1);
+    expect(words(second.notice())).toContain("could not be loaded");
+    expect(words(second.notice())).not.toContain("too old");
+    (second.notice()!.children.find((c) => c.tagName === "BUTTON") as unknown as { onclick: () => void }).onclick();
+    expect(reloads).toBe(2);
+    // Where nothing can be remembered it is told at once.
+    const strict = at("https:", "nas.example", { getItem: () => { throw new Error("no storage"); } });
+    strict.listeners.error[0](gone);
+    expect(reloads).toBe(2);
+    expect(words(strict.notice())).toContain("could not be loaded");
+    // The app has its files with it: nothing about a connection there.
+    for (const app of [at("tauri:", "localhost", storage), at("http:", "tauri.localhost", storage)]) {
+      app.listeners.error[0](gone);
+      expect(words(app.notice())).toContain("too old");
+    }
+    expect(reloads).toBe(2);
+  });
+
   it("shows the notice when a script fails to load", () => {
     const h = harness();
     h.listeners.error[0]({ target: { tagName: "SCRIPT" } });
