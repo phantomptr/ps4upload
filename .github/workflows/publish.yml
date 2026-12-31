@@ -665,6 +665,19 @@ jobs:
           esac
           ls -la "$out"
 
+      # The build machines have Microsoft's C++ runtime, a fresh Windows does not: up to 14.0.21 the
+      # engine did not start there (.cargo/config.toml).
+      - name: The Windows programs start on a fresh Windows
+        if: matrix.platform == 'windows'
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          node scripts/release/windows-runtime.mjs \
+            "client/src-tauri/target/$RUST_TARGET/release/ps4upload-desktop.exe" \
+            "engine/target/$RUST_TARGET/release/ps4upload-engine.exe" \
+            "engine/target/$RUST_TARGET/release/ps4upload-unrar.exe"
+
       # Tauri signs only what its own updater installs. The app also installs the Mac .dmg and
       # the no-install zips (Windows, Linux), so those are signed here, on their final bytes and
       # for this version (the app refuses a signature of another one). create-release puts every

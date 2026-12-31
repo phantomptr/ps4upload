@@ -40,6 +40,8 @@ What's new in PS4Upload, written for humans.
   about our PS5 app links such writes to a console that sometimes didn't wake up. Not tested on a PS4 yet.
 - **Updates on Windows wait for the app to close.** "Install and restart" could stop with "Failed to kill PS4Upload"
   and leave the app closed. The setup now waits until the app is gone, also when an older version starts it.
+- **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
+  VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app.
 
 ## 14.0.21
 
