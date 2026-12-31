@@ -390,6 +390,7 @@ const hu: Translations = {
   err_falling_asleep: "A PS4 éppen pihenő módba lép vagy kikapcsol. Próbáld újra, amikor be van kapcsolva.",
   err_not_found: "Már nincs ott. Frissíts, és próbáld újra.",
   err_console_unreachable: "A PS4 nem válaszol. Ellenőrizd, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e.",
+  err_connection_blocked_here: "Ez a számítógép letiltotta a kapcsolatot a PS4-gyel. Többnyire VPN vagy tűzfal az oka: kapcsold ki a VPN-t, vagy engedélyezd benne a helyi hálózati forgalmat, majd próbáld újra.",
   err_details: "Részletek: {details}",
   err_wrong_console: "Ezen a címen most egy másik PS4 válaszol. Ellenőrizd a címet a Kapcsolat képernyőn.",
   console_new_key_hint: "A PS4 segédjének új kulcsa van. Ez akkor történik, ha a PS4-et visszaállították, törölték a PS4Upload mappáját, vagy másik PS4 kapta meg ezt a címet. Ha a tiéd, a PS4Upload újra csatlakozhat hozzá.",

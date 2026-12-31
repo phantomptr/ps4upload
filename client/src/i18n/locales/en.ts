@@ -392,6 +392,7 @@ const en: Translations = {
   err_falling_asleep: "The PS4 is going into rest mode or turning off. Try again when it is on.",
   err_not_found: "It isn't there anymore. Refresh and try again.",
   err_console_unreachable: "The PS4 isn't answering. Check that it is on and on the same network.",
+  err_connection_blocked_here: "This computer blocked the connection to the PS4. Most often a VPN or a firewall does that: turn the VPN off, or allow local network traffic in it, then try again.",
   err_details: "Details: {details}",
   err_wrong_console: "A different PS4 answers at this address now. Check the address on the Connection screen.",
   console_new_key_hint: "This PS4's helper has a new key. That happens after the PS4 was reset or its PS4Upload folder was deleted, or when another PS4 took this address. If the PS4 is yours, PS4Upload can connect to it again.",

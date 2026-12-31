@@ -390,6 +390,7 @@ const vi: Translations = {
   err_falling_asleep: "PS4 đang chuyển sang chế độ nghỉ hoặc đang tắt. Hãy thử lại khi máy đã bật.",
   err_not_found: "Mục này không còn ở đó nữa. Hãy làm mới rồi thử lại.",
   err_console_unreachable: "PS4 không phản hồi. Hãy kiểm tra máy đã bật và ở cùng mạng.",
+  err_connection_blocked_here: "Máy tính này đã chặn kết nối tới PS4. Thường là do VPN hoặc tường lửa: hãy tắt VPN hoặc cho phép lưu lượng mạng cục bộ trong VPN, rồi thử lại.",
   err_details: "Chi tiết: {details}",
   err_wrong_console: "Hiện có một PS4 khác trả lời ở địa chỉ này. Hãy kiểm tra địa chỉ ở màn hình Kết nối.",
   console_new_key_hint: "Trình hỗ trợ trên PS4 này có khóa mới. Điều đó xảy ra khi PS4 được đặt lại, thư mục PS4Upload bị xóa, hoặc một PS4 khác dùng địa chỉ này. Nếu là PS4 của bạn, PS4Upload có thể kết nối lại.",

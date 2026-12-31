@@ -390,6 +390,7 @@ const de: Translations = {
   err_falling_asleep: "Die PS4 geht gerade in den Ruhemodus oder schaltet sich aus. Versuche es noch einmal, wenn sie an ist.",
   err_not_found: "Das ist nicht mehr da. Aktualisiere und versuche es erneut.",
   err_console_unreachable: "Die PS4 antwortet nicht. Prüfe, ob sie eingeschaltet und im selben Netzwerk ist.",
+  err_connection_blocked_here: "Dieser Computer hat die Verbindung zur PS4 blockiert. Meist ist das ein VPN oder eine Firewall: Schalte das VPN aus oder erlaube darin den Datenverkehr im lokalen Netzwerk und versuche es erneut.",
   err_details: "Details: {details}",
   err_wrong_console: "Unter dieser Adresse antwortet jetzt eine andere PS4. Prüfe die Adresse im Bildschirm Verbindung.",
   console_new_key_hint: "Der Helfer dieser PS4 hat einen neuen Schlüssel. Das passiert, wenn die PS4 zurückgesetzt oder ihr PS4Upload-Ordner gelöscht wurde, oder wenn eine andere PS4 diese Adresse bekommen hat. Ist es deine PS4, kann PS4Upload sich wieder verbinden.",

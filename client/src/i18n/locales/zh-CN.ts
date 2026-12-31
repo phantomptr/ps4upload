@@ -390,6 +390,7 @@ const zhCN: Translations = {
   err_falling_asleep: "PS4 正在进入休息模式或关机。请在它开机后再试。",
   err_not_found: "它已经不存在了。请刷新后重试。",
   err_console_unreachable: "PS4 没有响应。请确认它已开机并在同一网络中。",
+  err_connection_blocked_here: "这台电脑阻止了与 PS4 的连接。多半是 VPN 或防火墙造成的：请关闭 VPN，或在其中允许本地网络流量，然后重试。",
   err_details: "详细信息：{details}",
   err_wrong_console: "现在这个地址上应答的是另一台 PS4。请在连接页面检查地址。",
   console_new_key_hint: "这台 PS4 上的助手有了新的密钥。PS4 被重置、它的 PS4Upload 文件夹被删除，或者另一台 PS4 用了这个地址时，就会这样。如果这是你的 PS4，PS4Upload 可以重新连接它。",

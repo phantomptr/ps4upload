@@ -390,6 +390,7 @@ const id: Translations = {
   err_falling_asleep: "PS4 sedang masuk ke mode istirahat atau dimatikan. Coba lagi saat PS4 menyala.",
   err_not_found: "Sudah tidak ada. Muat ulang lalu coba lagi.",
   err_console_unreachable: "PS4 tidak menjawab. Pastikan PS4 menyala dan berada di jaringan yang sama.",
+  err_connection_blocked_here: "Komputer ini memblokir koneksi ke PS4. Paling sering penyebabnya VPN atau firewall: matikan VPN atau izinkan lalu lintas jaringan lokal di dalamnya, lalu coba lagi.",
   err_details: "Detail: {details}",
   err_wrong_console: "Sekarang PS4 lain yang menjawab di alamat ini. Periksa alamatnya di layar Koneksi.",
   console_new_key_hint: "Helper di PS4 ini punya kunci baru. Itu terjadi setelah PS4 direset, folder PS4Upload-nya dihapus, atau PS4 lain memakai alamat ini. Jika PS4 ini milik Anda, PS4Upload bisa terhubung lagi.",

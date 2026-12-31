@@ -933,6 +933,13 @@ pub(crate) static NET_ASKED: std::sync::atomic::AtomicBool =
 /// another one until the engine starts again.
 static NET_PORT_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The last start of the driver found no address: this computer has no network.
+static NO_NETWORK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn no_network() -> bool {
+    NO_NETWORK.load(Ordering::Relaxed)
+}
+
 pub(crate) fn port_taken() -> bool {
     NET_PORT_TAKEN.load(Ordering::Relaxed)
 }
@@ -1295,12 +1302,16 @@ async fn start() -> Option<Arc<Net>> {
     if wanted == 0 {
         crate::join::keep_picked_port(first);
     }
+    // Said once, not at every look for a network.
+    let was_none = NO_NETWORK.swap(socks.is_empty(), Ordering::Relaxed);
     if socks.is_empty() {
-        crate::log_at!(
-            Info,
-            "together",
-            "join: no address for internet guests (no network)"
-        );
+        if !was_none {
+            crate::log_at!(
+                Info,
+                "together",
+                "join: no address for internet guests (no network)"
+            );
+        }
         return None;
     }
     // Info, not Debug: whether this computer has IPv6 is the first question when a friend behind

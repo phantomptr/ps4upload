@@ -390,6 +390,7 @@ const ja: Translations = {
   err_falling_asleep: "PS4 はレストモードに入るか、電源が切れるところです。電源が入ってからもう一度お試しください。",
   err_not_found: "もう存在しません。更新してもう一度お試しください。",
   err_console_unreachable: "PS4 が応答しません。電源が入っていて同じネットワークにあるか確認してください。",
+  err_connection_blocked_here: "このコンピューターが PS4 への接続をブロックしました。多くの場合、原因は VPN かファイアウォールです。VPN をオフにするか、VPN でローカルネットワークの通信を許可してから、もう一度お試しください。",
   err_details: "詳細: {details}",
   err_wrong_console: "このアドレスでは今、別の PS4 が応答しています。「接続」画面でアドレスを確認してください。",
   console_new_key_hint: "この PS4 のヘルパーは新しい鍵を持っています。PS4 を初期化したとき、PS4Upload のフォルダーを削除したとき、または別の PS4 がこのアドレスを使うときに起こります。自分の PS4 であれば、PS4Upload はもう一度接続できます。",

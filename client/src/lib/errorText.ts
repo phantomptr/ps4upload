@@ -6,6 +6,7 @@
  */
 import { EngineError } from "../api/engine";
 import { PACKAGE_REASON_KEYS } from "./packageBuild";
+import { isMobile } from "./platform";
 
 export type Params = Record<string, string | number>;
 
@@ -366,12 +367,21 @@ export function partName(message: string): string {
 }
 
 /** A failure the engine reported by its reason token and text (a call's body, a transfer). */
+const CONNECTION_REASONS: ReadonlySet<string> = new Set(["unreachable", "helper_not_running", "loader_closed"]);
+const BLOCKED_HERE = /\(os error (?:1|13|10013)\)/;
+
 export function explainReason(
   reason: string | undefined,
   message = "",
   code?: string,
 ): PlainError {
   const details = joinDetails(reason, code, message);
+  // The system here refused to open the connection: nothing left this computer, so nothing about
+  // the PS4 is the reason. Windows' number is 10013; on macOS and Linux it is 1 or 13, which are a
+  // file's errors too, so it counts only where a connection failed. In the phone apps the same
+  // number is a missing permission.
+  if (reason && CONNECTION_REASONS.has(reason) && BLOCKED_HERE.test(message) && !isMobile())
+    return { key: "err_connection_blocked_here", details };
   // The app's own data folder (the engine's lib.rs): only its words name the folder and what to
   // do, and what they hold ("no space", an errno) is not about the PS4.
   if (reason === "data_folder" && message) return { key: "err_details", params: { details: message }, details: "" };

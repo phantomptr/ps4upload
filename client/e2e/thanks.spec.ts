@@ -14,6 +14,12 @@ test("everyone who supports is a star in the heart, and pointing at a name light
   const heart = page.getByTestId("thanks-heart");
   await expect(heart.locator(".star")).toHaveCount(LIST.names.length + LIST.anonymous);
   await expect(heart).toContainText(`${LIST.names.length} supporters`);
+  // Tailwind's own reset must not win over the page's styles in the finished build.
+  const off = await heart.evaluate((el) => {
+    const [a, b] = [el.getBoundingClientRect(), el.closest(".thanks-sky")!.getBoundingClientRect()];
+    return Math.abs(a.left + a.width / 2 - (b.left + b.width / 2));
+  });
+  expect(off).toBeLessThan(2);
   if (process.env.SHOTS) {
     await page.waitForTimeout(2200);
     await page.screenshot({ path: `${process.env.SHOTS}/thanks-dark.png` });

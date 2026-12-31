@@ -390,6 +390,7 @@ const ko: Translations = {
   err_falling_asleep: "PS4가 휴식 모드로 들어가거나 꺼지는 중입니다. 켜져 있을 때 다시 시도하세요.",
   err_not_found: "더 이상 존재하지 않습니다. 새로 고친 다음 다시 시도하세요.",
   err_console_unreachable: "PS4가 응답하지 않습니다. 전원이 켜져 있고 같은 네트워크에 있는지 확인하세요.",
+  err_connection_blocked_here: "이 컴퓨터가 PS4 연결을 차단했습니다. 대부분 VPN이나 방화벽 때문입니다. VPN을 끄거나 VPN에서 로컬 네트워크 트래픽을 허용한 뒤 다시 시도하세요.",
   err_details: "세부 정보: {details}",
   err_wrong_console: "지금 이 주소에서는 다른 PS4가 응답합니다. 연결 화면에서 주소를 확인하세요.",
   console_new_key_hint: "이 PS4의 헬퍼에 새 키가 있습니다. PS4를 초기화했거나 PS4Upload 폴더를 삭제했거나 다른 PS4가 이 주소를 쓰게 되면 이렇게 됩니다. 내 PS4라면 PS4Upload가 다시 연결할 수 있습니다.",

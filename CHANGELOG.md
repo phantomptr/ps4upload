@@ -20,6 +20,10 @@ What's new in PS4Upload, written for humans.
 - **Clean Up for one game.** A game's page can look for that game's leftover package files, unfinished uploads and
   empty folders, and delete the ones you pick. Clean Up can also list everything by game, and the question before
   deleting now names every file. Not tested on a PS4 yet.
+- **"This computer blocked the connection to the PS4."** When a VPN or a firewall on your computer is the reason, the
+  app says so, instead of telling you to look at the PS4.
+- **Rooms and codes for friends wait for a network.** One started while the computer was offline gave up for good;
+  now it goes on by itself once there is a network.
 - **A .rar with a part missing says which part**, now also for sets named `.r00`, `.r01` and so on. A complete set
   that is damaged is no longer blamed on a part that never existed.
 

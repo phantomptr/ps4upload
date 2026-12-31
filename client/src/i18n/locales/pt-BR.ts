@@ -390,6 +390,7 @@ const ptBR: Translations = {
   err_falling_asleep: "O PS4 está entrando no modo de repouso ou desligando. Tente de novo quando ele estiver ligado.",
   err_not_found: "Isso não está mais lá. Atualize e tente de novo.",
   err_console_unreachable: "O PS4 não está respondendo. Confira se ele está ligado e na mesma rede.",
+  err_connection_blocked_here: "Este computador bloqueou a conexão com o PS4. Quase sempre é uma VPN ou um firewall: desligue a VPN ou permita nela o tráfego da rede local e tente de novo.",
   err_details: "Detalhes: {details}",
   err_wrong_console: "Outro PS4 responde neste endereço agora. Confira o endereço na tela Conexão.",
   console_new_key_hint: "O assistente deste PS4 tem uma chave nova. Isso acontece quando o PS4 foi restaurado, a pasta do PS4Upload foi apagada ou outro PS4 pegou este endereço. Se o PS4 é seu, o PS4Upload pode se conectar de novo.",
