@@ -23898,7 +23898,7 @@
     },
     "/api/ps4/cheats/remove": {
       "post": {
-        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`. A patch goes only when named.",
+        "description": "`POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a\ngame's cheat files (each place they are in), or only `file`; the switches of its other files\nstay as they are. A patch goes only when named. 409 `cheats_on`, and nothing is deleted, while\none of their cheats is on in the running game: switch it off first, or close the game.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -23937,6 +23937,10 @@
           "404": {
             "$ref": "#/components/responses/Error",
             "description": "Not found"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error",
+            "description": "Conflict"
           },
           "502": {
             "$ref": "#/components/responses/Error",

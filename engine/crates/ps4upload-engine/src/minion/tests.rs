@@ -35,12 +35,12 @@ fn stub(log: Log) -> Router {
             log.lock()
                 .unwrap()
                 .push(format!("{method} {uri} {}", String::from_utf8_lossy(&body)));
-            answer(&method, &path)
+            answer(&method, &path, &String::from_utf8_lossy(&body))
         }
     })
 }
 
-fn answer(method: &Method, path: &str) -> Response {
+fn answer(method: &Method, path: &str, body: &str) -> Response {
     let j = |v: Value| axum::Json(v).into_response();
     match (method.as_str(), path) {
         ("GET", "/api/ps4/status") => j(json!({ "version": "0.0.2", "firmware": "9.00" })),
@@ -87,6 +87,12 @@ fn answer(method: &Method, path: &str) -> Response {
                 { "filename": "CUSA00001_01.01.shn", "repo_id": "r1", "matches": false,
                   "game_version": "01.01" } ] } ], "failed": [] })),
         ("POST", "/api/ps4/cheats/download") => j(json!({ "id": "1" })),
+        ("POST", "/api/ps4/cheats/remove") if body.contains("_2.json") => crate::api_err(
+            StatusCode::CONFLICT,
+            "cheats_on",
+            "Cheats of CUSA00001_01.00_2.json are on.",
+        ),
+        ("POST", "/api/ps4/cheats/remove") => j(json!({ "ok": true, "removed": [] })),
         ("GET", "/api/payloads/sources") => j(json!({ "sources": [
             { "id": "elfldr", "name": "elfldr", "owner": "o", "repo": "r", "host": "github.com",
               "current": { "tag": "v1", "path": "/p/elfldr.elf", "size": 2048 } } ] })),
@@ -982,6 +988,34 @@ async fn games_cheats_payloads_and_saves() {
         .text
         .contains("CUSA00001_01.01.shn is being copied to the PS4"));
     assert!(calls(&t, "POST /api/ps4/cheats/download")[0].contains("\"repo_id\":\"r1\""));
+    // One file of a game, after a question that names it; never all of them.
+    let one = "title_id=CUSA00001&file=CUSA00001_01.00.json";
+    assert!(c.text.contains(&format!(
+        "/minion/cheats/remove?{}",
+        one.replace('&', "&amp;")
+    )));
+    let ask = get(&t, &format!("/minion/cheats/remove?{one}")).await;
+    assert!(ask.text.contains("Remove CUSA00001_01.00.json?"));
+    let removes = || calls(&t, "POST /api/ps4/cheats/remove");
+    assert!(removes().is_empty());
+    for bad in [
+        "title_id=CUSA00001",
+        "title_id=CUSA00001&file=",
+        "title_id=CUSA00002&file=CUSA00001_01.00.json",
+        "title_id=CUSA00001&file=CUSA00001.xml",
+    ] {
+        let r = post(&t, "/minion/cheats/remove", bad).await;
+        assert!(r.text.contains("no such cheat file"), "{bad}");
+    }
+    assert!(removes().is_empty());
+    let r = post(&t, "/minion/cheats/remove", one).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    assert!(removes()[0].contains("\"file\":\"CUSA00001_01.00.json\""));
+    let on = "title_id=CUSA00001&file=CUSA00001_01.00_2.json";
+    let r = post(&t, "/minion/cheats/remove", on).await;
+    assert!(r
+        .text
+        .contains("Cheats of CUSA00001_01.00_2.json are on. Switch them off first"));
 
     let p = get(&t, "/minion/payloads").await;
     assert!(p.text.contains("Before you send"));

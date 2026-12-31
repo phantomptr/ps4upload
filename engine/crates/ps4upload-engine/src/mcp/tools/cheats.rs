@@ -74,7 +74,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
             name: "cheats_remove",
             title: "Remove a game's cheats",
             description: "Deletes a game's cheat files from a PS4, or only the one named. A patch \
-                          (.xml) goes only when named. Confirm with the user first.",
+                          (.xml) goes only when named. Refused while one of their cheats is on in \
+                          the running game. Confirm with the user first.",
             kind: Kind::Destructive { idempotent: true },
             schema: object(
                 json!({

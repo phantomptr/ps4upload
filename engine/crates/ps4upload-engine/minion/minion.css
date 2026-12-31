@@ -48,3 +48,18 @@ ul.list{margin:6px 0;padding:0 0 0 28px}
 [dir=rtl] ul.list{padding:0 28px 0 0}
 [dir=rtl] .nav a{margin:0 0 8px 8px}
 [dir=rtl] .btn,[dir=rtl] button{margin:4px 0 4px 8px}
+/* A phone: less around things, nothing wider than the screen, and a file's name whole beside its
+   button or above it. */
+@media (max-width:640px){
+.top{padding:8px 12px 4px 12px}
+.nav a{padding:6px 12px;margin:0 6px 6px 0;font-size:18px}
+.main{padding:8px 12px 30px 12px}
+.main p,.main .muted{font-size:17px}
+.main .card{padding:10px 12px}
+.main .grow{min-width:0;-webkit-flex:1 1 180px;flex:1 1 180px;padding:0 8px;font-size:18px}
+.main .name{font-size:20px}
+.main .icon{width:56px;height:56px}
+.main .btn,.main button{min-width:0;min-height:44px;padding:5px 14px;font-size:18px}
+.foot{padding:10px 12px 30px 12px;font-size:16px}
+[dir=rtl] .nav a{margin:0 0 6px 6px}
+}

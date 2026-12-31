@@ -6,6 +6,8 @@
  *   /cheats/game       one game: its cheat files on the PS4, and the files the public cheat
  *                      repositories have for it (the engine's two, cheat_repos.rs), the installed
  *                      version's first, each with Add
+ *   /cheats/remove     asks before one file of a game goes (GET), and deletes it from each place it
+ *                      is in (POST); not while its game runs: its cheats may be on
  *   /cheats/add (POST) one file from its repository to where GoldHEN reads it:
  *                      /data/GoldHEN/cheats/<json|shn|mc4>/<file>, and /data/nexHEN/cheats/<file> too
  *                      when the PS4 has a /data/nexHEN folder (the engine's cheats.rs queue does the
@@ -31,6 +33,7 @@
 
 #include "minion_server.h"
 #include "net_fetch.h"
+#include "proc_list.h"
 
 #define GAMES_MAX 300
 #define ON_PS4_MAX 2048    /* cheat file names read from the PS4's folders */
@@ -474,13 +477,19 @@ static void cheats_game(mpg_t *pg) {
         mp_t(&b, pg, "minion_cheats_none_added", "None added yet.");
         mb_put(&b, "</p>");
     } else {
-        mb_put(&b, "<ul class=\"list\">");
+        mb_t href;
+        mb_init(&href);
         for (i = 0; i < n_have; i++) {
-            mb_put(&b, "<li>");
+            mb_put(&b, "<div class=\"row\"><div class=\"grow\" dir=\"ltr\">");
             mb_esc(&b, have[i].name);
-            mb_put(&b, "</li>");
+            mb_put(&b, "</div>");
+            href.len = 0;
+            mb_put(&href, "/cheats/remove?file=");
+            mb_enc(&href, have[i].name);
+            mp_link_button(&b, mb_str(&href), mp_tr(pg, "remove", "Remove"), "alt");
+            mb_put(&b, "</div>");
         }
-        mb_put(&b, "</ul>");
+        mb_free(&href);
     }
     mb_put(&b, "<p><b>");
     mp_t(&b, pg, "minion_cheats_available", "In your repositories");
@@ -590,9 +599,74 @@ static void cheats_add(mpg_t *pg) {
     }
 }
 
+/* The one file a page or form names (its name says whose it is), and the way back to its game: 1, or
+ * 0 when a page said it is not one. */
+static int remove_field(mpg_t *pg, int form, char file[104], char tid[10], char back[64]) {
+    char ver[8], fmt[5];
+    if ((form ? mp_form(pg, "file", file, 104) : mp_query(pg, "file", file, 104)) != 1 ||
+        !mcheat_name_ok(file, tid, ver, fmt)) {
+        bad_request(pg, "no such cheat file", "/cheats");
+        return 0;
+    }
+    snprintf(back, 64, "/cheats/game?title_id=%s", tid);
+    return 1;
+}
+
+static void cheats_remove_ask(mpg_t *pg) {
+    char file[104], tid[10], back[64];
+    const char *fields[] = { "file", file, NULL }, *vars[] = { "name", file, NULL };
+    mb_t b, t;
+    if (!remove_field(pg, 0, file, tid, back)) return;
+    mb_init(&b);
+    mb_init(&t);
+    mp_tf(&t, pg, "cheats_file_remove_title", "Remove {name}?", vars);
+    mb_put(&t, "<br>");
+    mp_t(&t, pg, "cheats_file_remove_body",
+         "This deletes the cheat file from the PS4. The cheats from your other files stay as they are.");
+    mp_note(&b, "warn", mb_str(&t));
+    mp_post_button(&b, pg, "/cheats/remove", fields, mp_tr(pg, "remove", "Remove"), "bad");
+    mp_link_button(&b, back, mp_tr(pg, "minion_no", "No, go back"), "alt");
+    mp_page(pg, NAV_CHEATS, mp_tr(pg, "minion_nav_cheats", "Cheats"), &b, NULL);
+    mb_free(&t);
+    mb_free(&b);
+}
+
+static void cheats_remove(mpg_t *pg) {
+    char file[104], tid[10], back[64], path[256];
+    int i, gone = 0;
+    if (!mp_check(pg) || !remove_field(pg, 1, file, tid, back)) return;
+    /* The helper does not know which cheats are on: the app keeps that, and GoldHEN's menu its own.
+     * When the PS4 does not say what runs, it may be this game. */
+    if (proc_title_running(tid) != 0) {
+        mb_t t;
+        mb_init(&t);
+        mp_t(&t, pg, "minion_cheats_close_game", "Close the game first: its cheat files can't be removed while it runs.");
+        mp_result(pg, NAV_CHEATS, "warn", mb_str(&t), back);
+        mb_free(&t);
+        return;
+    }
+    /* In whichever folder it lies (GoldHEN's three, nexHEN's): the list shows it once. */
+    for (i = 0; i < 4; i++) {
+        if (i < 3) snprintf(path, sizeof path, MCHEAT_GOLDHEN_ROOT "/cheats/%s/%s", FORMATS[i], file);
+        else snprintf(path, sizeof path, MCHEAT_NEXHEN_DIR "/%s", file);
+        if (unlink(path) == 0) gone++;
+        else if (errno != ENOENT && errno != ENOTDIR) {
+            mp_fail(pg, NAV_CHEATS, "the file could not be deleted", back);
+            return;
+        }
+    }
+    if (!gone) {
+        bad_request(pg, "no such cheat file", back);
+        return;
+    }
+    mp_redirect(pg, back);
+}
+
 const mroute_t minion_routes_cheats[] = {
     { MR_GET, "/cheats", cheats },
     { MR_GET, "/cheats/game", cheats_game },
     { MR_POST, "/cheats/add", cheats_add },
+    { MR_GET, "/cheats/remove", cheats_remove_ask },
+    { MR_POST, "/cheats/remove", cheats_remove },
     { 0, "", NULL },
 };

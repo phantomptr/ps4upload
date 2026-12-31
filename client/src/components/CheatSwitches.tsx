@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { cheatsStatus, gameCheats, setCheatsEnabled, switchCheat, type Cheat, type CheatsStatus } from "../api/cheatsLive";
-import { EngineError } from "../api/engine";
+import { EngineError, removeCheats } from "../api/engine";
+import { logAction } from "../lib/appLog";
+import { groupCheats, type CheatGroup } from "../lib/cheatFiles";
 import { errorText } from "../lib/errorText";
 import { useTr, type Translator } from "../state/lang";
+import { Button } from "./Button";
+import { useConfirm } from "./ConfirmDialog";
 import { Spinner } from "./Spinner";
 import { Toggle } from "./Toggle";
 
@@ -66,7 +71,8 @@ function Applied({ cheat, dark }: { cheat: Cheat; dark?: boolean }) {
 
 /**
  * A game's cheats, each with a switch that works while the game runs on the PS4. `dark`: over
- * Play's picture. `empty`: what to say when the game has none.
+ * Play's picture. `empty`: what to say when the game has none. `files`: its cheat files, to show
+ * the cheats under theirs, each with its own Remove; `onRemoved` reads them again.
  */
 export function CheatSwitches({
   addr,
@@ -74,17 +80,23 @@ export function CheatSwitches({
   name,
   dark,
   empty,
+  files,
+  onRemoved,
 }: {
   addr: string;
   titleId: string;
   name: string;
   dark?: boolean;
   empty?: string;
+  files?: string[];
+  onRemoved?: () => Promise<void>;
 }) {
   const tr = useTr();
   const [status, setStatus] = useState<CheatsStatus | null>(null);
   const [cheats, setCheats] = useState<Cheat[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   // A read that began before the last switch, or for another game, is dropped.
@@ -141,8 +153,47 @@ export function CheatSwitches({
     };
   }, [readCheats, readStatus, titleId]);
 
+  // A file came or went: what is in them now.
+  const names = files?.join("\n");
+  const readFor = useRef(names);
+  useEffect(() => {
+    if (readFor.current === names) return;
+    readFor.current = names;
+    void readCheats();
+  }, [names, readCheats]);
+
+  /** One file, after a question. The engine refuses while its cheats are on in the running game. */
+  const remove = async ({ file, cheats: its }: CheatGroup) => {
+    if (file === null || removing !== null || busy !== null) return;
+    const areOn = tr("cheats_err_file_on", { name: file });
+    setError("");
+    if (status?.titleId === titleId && its.some((c) => c.cheat.on)) {
+      setError(areOn);
+      return;
+    }
+    const ok = await confirm({
+      title: tr("cheats_file_remove_title", { name: file }),
+      body: tr("cheats_file_remove_body"),
+      danger: true,
+      confirmLabel: tr("remove"),
+    });
+    if (!ok) return;
+    setRemoving(file);
+    try {
+      await removeCheats(addr, titleId, file, { quiet: true });
+      logAction(`cheats: removed ${file}`);
+      setCheats((l) => l && l.filter((c) => c.file !== file));
+      await onRemoved?.();
+    } catch (e) {
+      setError(e instanceof EngineError && e.reason === "cheats_on" ? areOn : errorText(tr, e));
+      await readCheats();
+    } finally {
+      setRemoving(null);
+    }
+  };
+
   const flip = async (c: Cheat) => {
-    if (busy !== null) return;
+    if (busy !== null || removing !== null) return;
     setBusy(c.id);
     setError("");
     try {
@@ -174,7 +225,7 @@ export function CheatSwitches({
         <Spinner size={16} />
       </div>
     );
-  if (cheats.length === 0)
+  if (cheats.length === 0 && !files?.length)
     return empty ? (
       <p className={`py-2 text-xs ${muted}`} data-testid="cheats-none">
         {empty}
@@ -212,38 +263,61 @@ export function CheatSwitches({
           {error}
         </p>
       )}
-      <ul className="grid gap-1">
-        {cheats.map((c, i) => (
-          <li
-            key={c.id}
-            className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
-              c.on ? (dark ? "bg-white/10" : "bg-[var(--color-accent-soft)]") : ""
-            }`}
-          >
-            <div className="min-w-0 flex-1">
-              <Toggle
-                checked={c.on}
-                disabled={busy !== null || !running || !status.supported || ((c.otherVersion || c.broken) && !c.on)}
-                onChange={() => void flip(c)}
-                label={c.name || tr("cheats_unnamed_mod", { index: i + 1 })}
-                hint={c.desc || undefined}
-                testId={`cheat-${i}`}
-              />
-              {running && !status.held && <Applied cheat={c} dark={dark} />}
+      {groupCheats(cheats, files).map((g) => (
+        <div key={g.file ?? ""} data-cheat-file={g.file ?? undefined}>
+          {g.file !== null && (
+            <div className="mb-1 flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] pb-1">
+              <span className="min-w-0 flex-1 basis-40 font-mono text-xs text-[var(--color-muted)] [overflow-wrap:anywhere]">
+                <bdi>{g.file}</bdi>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<Trash2 size={13} aria-hidden />}
+                loading={removing === g.file}
+                disabled={removing !== null || busy !== null}
+                onClick={() => void remove(g)}
+                aria-label={`${tr("remove")}: ${g.file}`}
+              >
+                {tr("remove")}
+              </Button>
             </div>
-            {c.otherVersion && (
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-                  dark ? "bg-white/10 text-white/70" : "bg-[var(--color-surface-3)] text-[var(--color-muted)]"
+          )}
+          <ul className="grid gap-1">
+            {g.cheats.map(({ cheat: c, at: i }) => (
+              <li
+                key={c.id}
+                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
+                  c.on ? (dark ? "bg-white/10" : "bg-[var(--color-accent-soft)]") : ""
                 }`}
               >
-                {tr("cheats_other_version")}
-              </span>
-            )}
-            {busy === c.id && <Spinner size={14} />}
-          </li>
-        ))}
-      </ul>
+                <div className="min-w-0 flex-1">
+                  <Toggle
+                    checked={c.on}
+                    disabled={busy !== null || removing !== null || !running || !status.supported || ((c.otherVersion || c.broken) && !c.on)}
+                    onChange={() => void flip(c)}
+                    label={c.name || tr("cheats_unnamed_mod", { index: i + 1 })}
+                    hint={c.desc || undefined}
+                    testId={`cheat-${i}`}
+                  />
+                  {running && !status.held && <Applied cheat={c} dark={dark} />}
+                </div>
+                {c.otherVersion && (
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                      dark ? "bg-white/10 text-white/70" : "bg-[var(--color-surface-3)] text-[var(--color-muted)]"
+                    }`}
+                  >
+                    {tr("cheats_other_version")}
+                  </span>
+                )}
+                {busy === c.id && <Spinner size={14} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {dialog}
     </div>
   );
 }

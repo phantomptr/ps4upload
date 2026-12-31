@@ -51,6 +51,11 @@ What's new in PS4Upload, written for humans.
 - **Rooms: somebody you block on this computer is listed once,** not twice.
 - **An answer without its list no longer takes the window down.** Share, Go live, Tailscale and alerts now show an
   empty list or an error when an older engine, or something in between, answers with something else.
+- **Remove one cheat file and keep the others.** Cheats now stand under the file they came from, each file with its own
+  **Remove**. The switches of your other files stay as they are. If cheats of that file are on in the running game,
+  switch them off first. Minion has a Remove for each cheat file too; on the PS4 itself, close the game first. Send the
+  helper again after updating. Not tested on a PS4 yet.
+- **Minion's pages fit a phone.** On Cheats and other pages, names and buttons ran past the edge of a small screen.
 
 ## 14.0.21
 

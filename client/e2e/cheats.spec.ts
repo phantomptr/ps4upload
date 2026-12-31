@@ -2,7 +2,7 @@
 // or patch files, the filter and search, no GoldHEN folder, adding a file by its path (and a name
 // GoldHEN would not read), and a list that could not be read. No engine runs and no PS4 is
 // contacted.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { FAILED_500, INTERNAL, INTERNAL_TEXT, bodyOf, mockEngine, openScreen, seedConsole, watchErrors } from "./fixtures/engine";
 
 const CHEATS = {
@@ -217,4 +217,91 @@ test("a game's cheats are switched while it runs, and one that doesn't match say
   await expect(page.getByText("This cheat doesn't match your game, so nothing was changed.")).toBeVisible();
   await expect(page.getByTestId("cheat-1")).not.toBeChecked();
   expect(errors.filter((e) => !e.includes("409"))).toEqual([]);
+});
+
+const A = "CUSA07211_01.03.json";
+const B = "CUSA07211_01.03_2.shn";
+const LONG = "Infinite health, stamina and spell uses for the whole party, also in every downloadable chapter";
+
+/** A game with two cheat files: "More money" of the second is on. What was asked to be removed. */
+async function twoFiles(page: Page, opts: { refuse?: boolean } = {}) {
+  const removed: unknown[] = [];
+  let files = [A, B];
+  const mods = [
+    { file: A, id: `${A}#0`, name: "Full health", on: false },
+    { file: A, id: `${A}#1`, name: LONG, on: false },
+    { file: B, id: `${B}#0`, name: "More money", on: true, applied: "applied" },
+  ];
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/ps4/cheats") {
+      const cheats = files.map((file) => ({ file, format: "json", version: "01.03", matches: true }));
+      return { body: { goldhen: true, games: [{ ...CHEATS.body.games[0], cheats }] } };
+    }
+    if (path === "/api/ps4/cheats/status")
+      return { body: { supported: true, enabled: true, game_running: true, game_title_id: "CUSA07211", game_pid: 80, held: false } };
+    if (path === "/api/ps4/cheats/get")
+      return { body: { mods: mods.filter((m) => files.includes(m.file)).map((m) => ({ desc: "", type: "checkbox", other_version: false, ...m })) } };
+    if (path === "/api/ps4/cheats/remove") {
+      if (opts.refuse) return { status: 409, body: { error: "on", reason: "cheats_on" } };
+      const b = bodyOf(req);
+      removed.push(b);
+      files = files.filter((f) => f !== b.file);
+      return { body: { ok: true, removed: [] } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/cheats", "Cheats");
+  await page.getByTestId("cheats-switches").locator("summary").click();
+  await expect(page.locator("[data-cheat-file]")).toHaveCount(2);
+  return removed;
+}
+
+const fileGroup = (page: Page, name: string) => page.locator(`[data-cheat-file="${name}"]`);
+
+test("one cheat file goes after a question that names it, and the other file's switches stay", async ({ page }) => {
+  const { errors } = watchErrors(page);
+  const removed = await twoFiles(page);
+  await expect(fileGroup(page, A).getByRole("checkbox")).toHaveCount(2);
+  await fileGroup(page, A).getByRole("button", { name: `Remove: ${A}` }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByText(`Remove ${A}?`)).toBeVisible();
+  expect(removed).toEqual([]);
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(fileGroup(page, A)).toHaveCount(0);
+  await expect(fileGroup(page, B).getByRole("checkbox")).toBeChecked();
+  expect(removed).toEqual([{ addr: "192.0.2.10", title_id: "CUSA07211", file: A }]);
+  expect(errors).toEqual([]);
+});
+
+test("a cheat file whose cheats are on in the running game stays, and says what to do", async ({ page }) => {
+  const { errors, allow } = watchErrors(page);
+  allow(/status of 409/);
+  const removed = await twoFiles(page, { refuse: true });
+  await fileGroup(page, B).getByRole("button", { name: `Remove: ${B}` }).click();
+  await expect(page.getByText(`Cheats of ${B} are on. Switch them off first, or close the game.`)).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  // Switched on elsewhere meanwhile: the engine says so.
+  await fileGroup(page, A).getByRole("button", { name: `Remove: ${A}` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText(`Cheats of ${A} are on. Switch them off first, or close the game.`)).toBeVisible();
+  await expect(page.locator("[data-cheat-file]")).toHaveCount(2);
+  expect(removed).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("on a phone nothing of a game's cheats runs past the edge", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await twoFiles(page);
+  for (const width of [320, 360, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const m = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      out: [...document.querySelectorAll("main button, main summary, [data-cheat-file] span, [data-cheat-file] input")]
+        .filter((e) => e.getClientRects().length > 0)
+        .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)
+        .map((e) => e.textContent),
+    }));
+    expect.soft(m, `${width} px`).toEqual({ page: width, out: [] });
+  }
 });

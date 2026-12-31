@@ -239,7 +239,9 @@ pub struct RemoveBody {
 }
 
 /// `POST /api/ps4/cheats/remove {addr, title_id, file?}` → `{ok, removed:[paths]}`: deletes a
-/// game's cheat files (each place they are in), or only `file`. A patch goes only when named.
+/// game's cheat files (each place they are in), or only `file`; the switches of its other files
+/// stay as they are. A patch goes only when named. 409 `cheats_on`, and nothing is deleted, while
+/// one of their cheats is on in the running game: switch it off first, or close the game.
 pub async fn remove(State(st): State<AppState>, Json(b): Json<RemoveBody>) -> Response {
     let Some(addr) = need_addr(b.addr) else {
         return missing_addr();
@@ -267,6 +269,22 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<RemoveBody>) -> Re
     };
     if let Err(e) = c.fs_stat(&addr, "/data").await {
         return ava1_err(&e);
+    }
+    // Nothing is switched on from a file while it goes.
+    let _turn = st.cheats_live.my_turn().await;
+    match crate::cheats_live::on_in_game(&st, &c, &addr, &tid, only.as_deref()).await {
+        Ok(false) => {}
+        Ok(true) => {
+            return api_err(
+                StatusCode::CONFLICT,
+                "cheats_on",
+                format!(
+                    "Cheats of {} are on. Switch them off first, or close the game.",
+                    only.as_deref().unwrap_or(&tid)
+                ),
+            )
+        }
+        Err(r) => return *r,
     }
     let mut dirs: Vec<String> = FORMATS
         .iter()
@@ -302,6 +320,13 @@ pub async fn remove(State(st): State<AppState>, Json(b): Json<RemoveBody>) -> Re
             "not_found",
             "this game has no such cheat file on the PS4",
         );
+    }
+    let gone: Vec<&str> = removed
+        .iter()
+        .filter_map(|p| p.rsplit('/').next())
+        .collect();
+    if let Err(e) = st.cheats_live.forget(&addr, &tid, &gone) {
+        ps4upload_core::clog!(Warn, "cheats", "{tid}: the switches were not saved: {e}");
     }
     Json(json!({ "ok": true, "removed": removed })).into_response()
 }

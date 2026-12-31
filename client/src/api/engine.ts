@@ -2084,11 +2084,12 @@ export async function listCheats(
   return { goldhen: json.goldhen !== false || json.nexhen === true, games };
 }
 
-/** Deletes a game's cheat files from the PS4 (its patch stays). */
-export async function removeCheats(addr: string, titleId: string, opts?: RequestOptions): Promise<void> {
+/** Deletes a game's cheat files from the PS4 (its patch stays), or only `file`. Refused with the
+ *  reason `cheats_on` while one of their cheats is on in the running game. */
+export async function removeCheats(addr: string, titleId: string, file?: string, opts?: RequestOptions): Promise<void> {
   await request("/api/ps4/cheats/remove", {
     method: "POST",
-    json: { addr, title_id: titleId },
+    json: { addr, title_id: titleId, ...(file === undefined ? {} : { file }) },
     timeoutMs: 120000,
     ...opts,
   });
