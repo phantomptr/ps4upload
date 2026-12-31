@@ -29,7 +29,8 @@ const PATH = "/api/home-assistant";
 
 /** Every field there, whatever the engine left out: Settings is one screen, and a missing one here
  *  took all of it down. */
-function whole(b: Partial<HomeAssistantView>): HomeAssistantView {
+function whole(answer: Partial<HomeAssistantView> | null): HomeAssistantView {
+  const b = answer ?? {};
   return {
     enabled: b.enabled === true,
     host: b.host ?? "",

@@ -211,6 +211,25 @@ impl Live {
         })
     }
 
+    /// Nothing is switched or applied while this is held (a cheat file is being removed).
+    pub(crate) async fn my_turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.turn.lock().await
+    }
+
+    /// The files are gone from the PS4: so are their switches. Those of other files stay.
+    pub(crate) fn forget(&self, addr: &str, title: &str, files: &[&str]) -> std::io::Result<()> {
+        if !self.console(addr).on.contains_key(title) {
+            return Ok(());
+        }
+        self.change(addr, |c| {
+            let Some(l) = c.on.get_mut(title) else { return };
+            l.retain(|o| !files.contains(&o.file.as_str()));
+            if l.is_empty() {
+                c.held.retain(|t| t != title);
+            }
+        })
+    }
+
     /// What became of a cheat in the run of the game that has `pid`.
     fn note(&self, addr: &str, pid: i64, id: String, how: Option<How>) {
         let mut w = self.watched();
@@ -625,6 +644,36 @@ async fn game_files(
         }
     }
     Ok(out)
+}
+
+/// Whether a cheat of `file` (of any file, for None) is on in the game that runs now. Without its
+/// file it could not be taken out of the game any more.
+pub(crate) async fn on_in_game(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    title: &str,
+    file: Option<&str>,
+) -> Result<bool, Box<Response>> {
+    let mut on = st
+        .cheats_live
+        .console(addr)
+        .on
+        .remove(title)
+        .unwrap_or_default();
+    on.retain(|o| file.is_none_or(|f| f == o.file));
+    if on.is_empty() {
+        return Ok(false);
+    }
+    let game = game_of(c, addr).await.map_err(|e| Box::new(ava1_err(&e)))?;
+    if game.running.is_none_or(|(t, _)| t != title) {
+        return Ok(false);
+    }
+    // One that is not in its file any more shows no switch to turn off.
+    let files = game_files(st, c, addr, title).await?;
+    Ok(on
+        .iter()
+        .any(|o| find(&files, &o.file, o.index).is_some_and(|(_, ch)| ch.name == o.name)))
 }
 
 // ------------------------------------------------------------------ The routes

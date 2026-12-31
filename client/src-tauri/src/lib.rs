@@ -67,6 +67,9 @@ mod pip_place;
 mod pip_window;
 #[cfg(target_os = "linux")]
 mod quit_signals;
+// The Mac and Linux web views' 60 pictures a second limit, off (Remote Play).
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+mod screen_rate;
 // Play's screenshots and clips: files saved with no dialog, and the phone's photo library.
 mod save_files;
 mod save_photos;
@@ -323,6 +326,14 @@ pub fn run() {
             }
             #[cfg(mobile)]
             pip_window::build_main(_app.handle())?;
+            // Mac and Linux: the page may draw as often as the screen shows (screen_rate.rs).
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            {
+                use tauri::Manager;
+                if let Some(w) = _app.get_webview_window("main") {
+                    screen_rate::lift(&w);
+                }
+            }
             // Linux: a web process that dies reloads the page instead of leaving the window white.
             #[cfg(target_os = "linux")]
             {

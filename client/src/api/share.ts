@@ -116,25 +116,38 @@ const LONG_MS = 10 * 60 * 1000;
 
 const enc = encodeURIComponent;
 
-export function shareCreate(body: ShareCreate): Promise<ShareView> {
-  return request<ShareView>("/api/share", { method: "POST", json: body, timeoutMs: LONG_MS });
+const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
+
+// The screens go through these lists as they come: one an answer lacks (an older engine, a proxy's
+// page) took the whole window down.
+const wholeShare = (v: ShareView | null): ShareView =>
+  ({ ...v, requests: list(v?.requests).map((r) => ({ ...r, wants: list(r.wants), wants_names: list(r.wants_names) })) }) as ShareView;
+const wholeReceive = (v: ReceiveView | null): ReceiveView =>
+  ({ ...v, items: list(v?.items), accepted: list(v?.accepted), received: list(v?.received) }) as ReceiveView;
+
+export async function shareCreate(body: ShareCreate): Promise<ShareView> {
+  return wholeShare(await request<ShareView>("/api/share", { method: "POST", json: body, timeoutMs: LONG_MS }));
 }
 
 export async function shareList(): Promise<ShareList> {
-  const r = await request<Partial<ShareList>>("/api/share", { quiet: true });
-  return { shares: r.shares ?? [], receives: r.receives ?? [], history: r.history ?? [] };
+  const r = await request<Partial<ShareList> | null>("/api/share", { quiet: true });
+  return {
+    shares: list(r?.shares).map(wholeShare),
+    receives: list(r?.receives).map(wholeReceive),
+    history: list(r?.history).map((h) => ({ ...h, items: list(h.items) })),
+  };
 }
 
-export function shareGet(id: string): Promise<ShareView> {
-  return request<ShareView>(`/api/share/${enc(id)}`, { quiet: true });
+export async function shareGet(id: string): Promise<ShareView> {
+  return wholeShare(await request<ShareView>(`/api/share/${enc(id)}`, { quiet: true }));
 }
 
-export function shareDecide(id: string, ask: number, allow: boolean): Promise<ShareView> {
-  return request<ShareView>(`/api/share/${enc(id)}/decide`, { method: "POST", json: { request: ask, allow } });
+export async function shareDecide(id: string, ask: number, allow: boolean): Promise<ShareView> {
+  return wholeShare(await request<ShareView>(`/api/share/${enc(id)}/decide`, { method: "POST", json: { request: ask, allow } }));
 }
 
-export function shareCancel(id: string): Promise<ShareView> {
-  return request<ShareView>(`/api/share/${enc(id)}`, { method: "DELETE" });
+export async function shareCancel(id: string): Promise<ShareView> {
+  return wholeShare(await request<ShareView>(`/api/share/${enc(id)}`, { method: "DELETE" }));
 }
 
 /** Opens a Share link on this engine; nothing is received until `receiveAccept`. */
@@ -143,8 +156,8 @@ export async function receiveOpen(link: string, name: string): Promise<string> {
   return r.id;
 }
 
-export function receiveGet(id: string): Promise<ReceiveView> {
-  return request<ReceiveView>(`/api/share/receive/${enc(id)}`, { quiet: true });
+export async function receiveGet(id: string): Promise<ReceiveView> {
+  return wholeReceive(await request<ReceiveView>(`/api/share/receive/${enc(id)}`, { quiet: true }));
 }
 
 export async function receiveAccept(id: string, items: string[]): Promise<void> {
@@ -158,22 +171,22 @@ export async function receiveCancel(id: string): Promise<void> {
 /** A received save over a user's own save of that game (the PS4's saves are backed up first).
  *  The uploads that put it there. */
 export async function receiveUseSave(id: string, item: string, addr: string, user: string): Promise<string[]> {
-  const r = await request<{ transfers?: string[] }>(`/api/share/receive/${enc(id)}/use-save`, {
+  const r = await request<{ transfers?: string[] } | null>(`/api/share/receive/${enc(id)}/use-save`, {
     method: "POST",
     json: { addr, user, item },
     timeoutMs: LONG_MS,
   });
-  return r.transfers ?? [];
+  return list(r?.transfers);
 }
 
 /** Received cheat files to where the PS4 reads them. The uploads that put them there. */
 export async function receiveUseCheats(id: string, item: string, addr: string): Promise<string[]> {
-  const r = await request<{ transfers?: string[] }>(`/api/share/receive/${enc(id)}/use-cheats`, {
+  const r = await request<{ transfers?: string[] } | null>(`/api/share/receive/${enc(id)}/use-cheats`, {
     method: "POST",
     json: { addr, item },
     timeoutMs: 60_000,
   });
-  return r.transfers ?? [];
+  return list(r?.transfers);
 }
 
 /** A received note's words ("" when there are none). */

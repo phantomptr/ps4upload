@@ -128,7 +128,9 @@ export class TailnetUnsupportedError extends Error {
 
 async function call(path: string, json?: unknown): Promise<TailnetStatus> {
   try {
-    return await request<TailnetStatus>(path, { timeoutMs: 25_000, quiet: json === undefined, ...(json === undefined ? {} : { method: "POST", json }) });
+    const st = await request<TailnetStatus | null>(path, { timeoutMs: 25_000, quiet: json === undefined, ...(json === undefined ? {} : { method: "POST", json }) });
+    // The device lists go through `peers` as it comes: without one, the window went down with them.
+    return { ...st, peers: Array.isArray(st?.peers) ? st.peers : [] } as TailnetStatus;
   } catch (e) {
     if (e instanceof EngineError && (e.reason === "unsupported" || e.status === 501 || e.status === 404)) throw new TailnetUnsupportedError();
     throw e;
@@ -519,8 +521,8 @@ export interface FoundConsole {
 
 /** The PS4s on the Tailscale network (the engine keeps the last minute's look). */
 export async function tailnetConsoles(): Promise<FoundConsole[]> {
-  const r = await request<{ consoles?: FoundConsole[] }>("/api/tailnet/consoles", { timeoutMs: 30_000, quiet: true });
-  return Array.isArray(r.consoles) ? r.consoles : [];
+  const r = await request<{ consoles?: FoundConsole[] } | null>("/api/tailnet/consoles", { timeoutMs: 30_000, quiet: true });
+  return Array.isArray(r?.consoles) ? r.consoles : [];
 }
 
 /** The found PS4s to offer: ones that are a PS4, or may be one (a name is no proof: the app on a

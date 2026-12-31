@@ -61,6 +61,18 @@ What's new in PS4Upload, written for humans.
 - **A second way past "port 9021 stays closed" (#227).** On one PS4 with 14.02 the ELF loader crashes while the PS4
   loads a library the loader never uses. The app's second try now sends a loader without that step. Not tested on a
   PS4 yet.
+||||||| 13c05c93
+- **The picture can follow a 120 Hz screen in the Mac and Linux apps.** They drew at most 60 times a second, also on a
+  faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
+  screen yet.
+- **Rooms: somebody you block on this computer is listed once,** not twice.
+- **An answer without its list no longer takes the window down.** Share, Go live, Tailscale and alerts now show an
+  empty list or an error when an older engine, or something in between, answers with something else.
+- **Remove one cheat file and keep the others.** Cheats now stand under the file they came from, each file with its own
+  **Remove**. The switches of your other files stay as they are. If cheats of that file are on in the running game,
+  switch them off first. Minion has a Remove for each cheat file too; on the PS4 itself, close the game first. Send the
+  helper again after updating. Not tested on a PS4 yet.
+- **Minion's pages fit a phone.** On Cheats and other pages, names and buttons ran past the edge of a small screen.
 
 ## 14.0.21
 

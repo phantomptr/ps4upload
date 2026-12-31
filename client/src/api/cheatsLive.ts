@@ -17,6 +17,8 @@ export type CheatApplied = "applied" | "waiting" | "failed" | "changed";
 /** A cheat in one of a game's cheat files. */
 export interface Cheat {
   id: string;
+  /** The file it is from. */
+  file: string;
   name: string;
   desc: string;
   /** Pressed rather than switched. */
@@ -61,6 +63,7 @@ export async function gameCheats(addr: string, titleId: string, opts?: RequestOp
     if (!id) continue;
     out.push({
       id,
+      file: text(m.file),
       name: text(m.name),
       desc: text(m.desc),
       button: m.type === "button",

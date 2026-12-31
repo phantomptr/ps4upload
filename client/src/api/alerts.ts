@@ -56,8 +56,8 @@ const PATH = "/api/alerts";
 const one = (id: string) => `${PATH}/${encodeURIComponent(id)}`;
 
 export async function listAlerts(opts?: RequestOptions): Promise<AlertTarget[]> {
-  const r = await request<{ targets?: unknown }>(PATH, opts);
-  return Array.isArray(r.targets) ? (r.targets as AlertTarget[]) : [];
+  const r = await request<{ targets?: unknown } | null>(PATH, opts);
+  return Array.isArray(r?.targets) ? (r.targets as AlertTarget[]) : [];
 }
 export const addAlert = (a: AlertInput, opts?: RequestOptions) =>
   request<AlertTarget>(PATH, { method: "POST", json: a, ...opts });

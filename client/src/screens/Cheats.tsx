@@ -351,7 +351,7 @@ function CheatsView({ addr }: { addr: string }) {
             ) : (
               <ul className="flex flex-col divide-y divide-[var(--color-border)]">
                 {shown.map((g) => (
-                  <CheatRow key={g.titleId} addr={addr} game={g} playing={g.titleId === playing} onRemoved={() => void load()} />
+                  <CheatRow key={g.titleId} addr={addr} game={g} playing={g.titleId === playing} onRemoved={load} />
                 ))}
               </ul>
             )}
@@ -390,7 +390,7 @@ export function GameCheats({ addr, titleId }: { addr: string; titleId: string })
       {list.state === "ok" &&
         (game ? (
           <ul>
-            <CheatRow addr={addr} game={game} onRemoved={() => void load()} />
+            <CheatRow addr={addr} game={game} onRemoved={load} />
           </ul>
         ) : (
           <div className="flex flex-col items-start gap-3">
@@ -419,7 +419,7 @@ function Badge({ tone, children }: { tone: "good" | "muted" | "accent"; children
   );
 }
 
-function CheatRow({ addr, game, playing, onRemoved }: { addr: string; game: CheatGame; playing?: boolean; onRemoved: () => void }) {
+function CheatRow({ addr, game, playing, onRemoved }: { addr: string; game: CheatGame; playing?: boolean; onRemoved: () => Promise<void> }) {
   const tr = useTr();
   const badge = cheatBadge(game);
   const [sharing, setSharing] = useState(false);
@@ -441,9 +441,10 @@ function CheatRow({ addr, game, playing, onRemoved }: { addr: string; game: Chea
     try {
       await removeCheats(addr, game.titleId);
       logAction(`cheats: removed ${game.titleId}'s`);
-      onRemoved();
+      void onRemoved();
     } catch (e) {
-      setError(errorText(tr, e));
+      const areOn = e instanceof EngineError && e.reason === "cheats_on";
+      setError(areOn ? tr("cheats_err_file_on", { name: game.name }) : errorText(tr, e));
     } finally {
       setRemoving(false);
     }
@@ -498,7 +499,7 @@ function CheatRow({ addr, game, playing, onRemoved }: { addr: string; game: Chea
       {game.cheats.length > 0 && (
         <details className="ms-13 text-sm" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="cheats-switches">
           <summary className="cursor-pointer text-[var(--color-muted)]">{tr("nav_cheats")}</summary>
-          {open && <CheatSwitches addr={addr} titleId={game.titleId} name={game.name} />}
+          {open && <CheatSwitches addr={addr} titleId={game.titleId} name={game.name} files={game.cheats.map((c) => c.file)} onRemoved={onRemoved} />}
         </details>
       )}
       <details className="ms-13 text-sm">
