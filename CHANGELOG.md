@@ -48,6 +48,7 @@ What's new in PS4Upload, written for humans.
 - **The picture can follow a 120 Hz screen in the Mac and Linux apps.** They drew at most 60 times a second, also on a
   faster screen, so each Remote Play picture waited longer than it had to. Not tried on a Mac or on a faster Linux
   screen yet.
+- **Rooms: somebody you block on this computer is listed once,** not twice.
 
 ## 14.0.21
 
