@@ -74,6 +74,8 @@ What's new in PS4Upload, written for humans.
   version was removed and then the new one could not be fetched.
 - **A list the PS4 did not send is an error now**, not "nothing is missing" or "no captures". Health also says
   why a repair did not work.
+- **A damaged or tampered .7z file** is refused when it is opened. A crafted one could make the app run out of
+  memory, stop, or never finish.
 - **Remote Play on a PlayStation Portal, a phone or a TV:** "Ctrl+Alt to release" no longer sits on the picture
   where there is no mouse, and the white layer that lay over the whole app after pressing a direction button first
   is gone. Reported from a real PlayStation Portal; the fix was measured on an Android 13 emulator, not on a Portal.

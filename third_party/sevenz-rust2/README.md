@@ -1,6 +1,6 @@
-# sevenz-rust2 0.23.0 — vendored, with one fix and one addition
+# sevenz-rust2 0.23.0 — vendored, with one fix, one addition and limits for crafted headers
 
-The same copy as ps5upload's `third_party/sevenz-rust2`. PS4Upload needs the fix (its
+The same copy as ps5upload's `third_party/sevenz-rust2`, plus the limits below. PS4Upload needs the fix (its
 Android build has a 32-bit armv7 app too) and does not use the addition.
 
 Upstream: <https://github.com/hasenbanck/sevenz-rust2> (Apache-2.0).
@@ -57,3 +57,13 @@ is worked out from (`StreamMap::block_first_pack_stream_index`, `pack_stream_off
 last block backwards and cut the archive short behind each one
 (`ps5upload-core/src/archive_extract/free.rs`). It reads nothing and changes no behaviour; if
 this copy is dropped, that code needs another way to learn the offsets.
+
+## The limits (`src/reader.rs`)
+
+A small crafted `.7z` must not take the app down while it is only being listed:
+
+- a compressed header may unpack to 64 MiB, with 128 MiB of memory for its decoder,
+- a block has at most 16 coders and 64 streams between them (a longer chain overflows the stack),
+- a stream is bound once (bound twice, the coders can form a ring that is walked forever).
+
+Tested in `engine/crates/ps4upload-ava1/src/archive/sevenz.rs`.
