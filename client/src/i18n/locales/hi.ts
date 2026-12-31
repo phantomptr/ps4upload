@@ -6177,6 +6177,7 @@ const hi: Translations = {
   game_refresh_console: "{name} फिर से जाँचें",
   game_search_files: "इस गेम की फ़ाइलें खोजें",
   game_show_in_files: "फ़ाइलें में दिखाएँ",
+  game_location_unknown: "ऐप यह पता नहीं लगा सका कि इंस्टॉल किया गया गेम कहाँ रखा है।",
   game_state_installed: "इंस्टॉल",
   game_state_installed_v: "इंस्टॉल · v{v}",
   game_state_not_installed: "इंस्टॉल नहीं",

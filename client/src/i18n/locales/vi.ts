@@ -6177,6 +6177,7 @@ const vi: Translations = {
   game_refresh_console: "Kiểm tra lại {name}",
   game_search_files: "Tìm trong tệp của game này",
   game_show_in_files: "Hiện trong Tệp",
+  game_location_unknown: "Ứng dụng không tìm được nơi lưu trò chơi đã cài đặt.",
   game_state_installed: "Đã cài",
   game_state_installed_v: "Đã cài · v{v}",
   game_state_not_installed: "Chưa cài",

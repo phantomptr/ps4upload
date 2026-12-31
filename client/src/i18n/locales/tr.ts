@@ -6177,6 +6177,7 @@ const tr: Translations = {
   game_refresh_console: "{name} konsolunu yeniden kontrol et",
   game_search_files: "Bu oyunun dosyalarında ara",
   game_show_in_files: "Dosyalar'da göster",
+  game_location_unknown: "Uygulama, yüklü oyunun nerede saklandığını bulamadı.",
   game_state_installed: "Yüklü",
   game_state_installed_v: "Yüklü · v{v}",
   game_state_not_installed: "Yüklü değil",

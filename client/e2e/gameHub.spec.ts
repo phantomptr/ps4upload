@@ -421,3 +421,30 @@ test("an update that is in no watched folder: picked on the Updates tab, checked
   await before.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => JSON.stringify(listed)).toContain("/dl/one-u5.pkg");
 });
+
+test("the page says where the game is stored, and opens it in Files", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedConsole(page);
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+    if (path === "/api/ps4/fs/list") {
+      const at = new URL(req.url()).searchParams.get("path");
+      const name = at === "/user/app/CUSA07211" ? "app.pkg" : at === "/user/patch/CUSA07211" ? "patch.pkg" : null;
+      return { body: { path: at, entries: name ? [{ name, kind: "file", size: 5, mtime: 1 }] : [], more: false } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  const rows = page.getByTestId("game-locations").getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("Internal storage · Game");
+  await expect(rows.nth(0)).toContainText("/user/app/CUSA07211/app.pkg");
+  await expect(rows.nth(1)).toContainText("/user/patch/CUSA07211/patch.pkg");
+  // A long path pushes no button off a phone's screen.
+  for (const b of await rows.getByRole("button").all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+  }
+  await rows.nth(0).getByRole("button", { name: /^Show in Files/ }).click();
+  await expect(page).toHaveURL(/\/files\?path=%2Fuser%2Fapp%2FCUSA07211/);
+});

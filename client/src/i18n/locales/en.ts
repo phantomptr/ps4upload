@@ -6187,6 +6187,7 @@ const en: Translations = {
   game_refresh_console: "Check {name} again",
   game_search_files: "Search this game's files",
   game_show_in_files: "Show in Files",
+  game_location_unknown: "The app couldn't find out where the installed game is stored.",
   game_state_installed: "Installed",
   game_state_installed_v: "Installed · v{v}",
   game_state_not_installed: "Not installed",

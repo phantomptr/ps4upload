@@ -6177,6 +6177,7 @@ const zhTW: Translations = {
   game_refresh_console: "重新檢查 {name}",
   game_search_files: "搜尋此遊戲的檔案",
   game_show_in_files: "在檔案中顯示",
+  game_location_unknown: "應用程式無法確定已安裝的遊戲儲存在哪裡。",
   game_state_installed: "已安裝",
   game_state_installed_v: "已安裝 · v{v}",
   game_state_not_installed: "未安裝",

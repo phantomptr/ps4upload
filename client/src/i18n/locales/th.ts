@@ -6177,6 +6177,7 @@ const th: Translations = {
   game_refresh_console: "ตรวจ {name} อีกครั้ง",
   game_search_files: "ค้นหาไฟล์ของเกมนี้",
   game_show_in_files: "แสดงในไฟล์",
+  game_location_unknown: "แอปไม่สามารถระบุได้ว่าเกมที่ติดตั้งไว้ถูกเก็บอยู่ที่ใด",
   game_state_installed: "ติดตั้งแล้ว",
   game_state_installed_v: "ติดตั้งแล้ว · v{v}",
   game_state_not_installed: "ยังไม่ได้ติดตั้ง",

@@ -6177,6 +6177,7 @@ const ru: Translations = {
   game_refresh_console: "Проверить {name} снова",
   game_search_files: "Искать в файлах этой игры",
   game_show_in_files: "Показать в разделе «Файлы»",
+  game_location_unknown: "Приложению не удалось узнать, где хранится установленная игра.",
   game_state_installed: "Установлено",
   game_state_installed_v: "Установлено · v{v}",
   game_state_not_installed: "Не установлено",

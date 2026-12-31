@@ -6177,6 +6177,7 @@ const bn: Translations = {
   game_refresh_console: "{name} আবার যাচাই করুন",
   game_search_files: "এই গেমের ফাইল খুঁজুন",
   game_show_in_files: "ফাইলে দেখান",
+  game_location_unknown: "ইনস্টল করা গেমটি কোথায় সংরক্ষিত আছে, অ্যাপটি তা জানতে পারেনি।",
   game_state_installed: "ইনস্টল করা",
   game_state_installed_v: "ইনস্টল করা · v{v}",
   game_state_not_installed: "ইনস্টল করা নেই",

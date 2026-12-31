@@ -6177,6 +6177,7 @@ const hu: Translations = {
   game_refresh_console: "{name} újraellenőrzése",
   game_search_files: "Keresés a játék fájljai között",
   game_show_in_files: "Megjelenítés a Fájlokban",
+  game_location_unknown: "Az alkalmazás nem tudta megállapítani, hol van tárolva a telepített játék.",
   game_state_installed: "Telepítve",
   game_state_installed_v: "Telepítve · v{v}",
   game_state_not_installed: "Nincs telepítve",

@@ -6177,6 +6177,7 @@ const ja: Translations = {
   game_refresh_console: "{name} を再確認",
   game_search_files: "このゲームのファイルを検索",
   game_show_in_files: "ファイルで表示",
+  game_location_unknown: "インストール済みのゲームの保存場所を確認できませんでした。",
   game_state_installed: "インストール済み",
   game_state_installed_v: "インストール済み · v{v}",
   game_state_not_installed: "未インストール",

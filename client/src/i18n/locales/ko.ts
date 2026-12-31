@@ -6177,6 +6177,7 @@ const ko: Translations = {
   game_refresh_console: "{name} 다시 확인",
   game_search_files: "이 게임의 파일 검색",
   game_show_in_files: "파일에서 보기",
+  game_location_unknown: "설치된 게임이 어디에 저장되어 있는지 앱이 확인하지 못했습니다.",
   game_state_installed: "설치됨",
   game_state_installed_v: "설치됨 · v{v}",
   game_state_not_installed: "설치 안 됨",

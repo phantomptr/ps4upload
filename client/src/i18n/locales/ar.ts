@@ -6177,6 +6177,7 @@ const ar: Translations = {
   game_refresh_console: "افحص {name} مجددًا",
   game_search_files: "البحث في ملفات هذه اللعبة",
   game_show_in_files: "إظهار في الملفات",
+  game_location_unknown: "تعذّر على التطبيق معرفة مكان تخزين اللعبة المثبّتة.",
   game_state_installed: "مثبتة",
   game_state_installed_v: "مثبتة · v{v}",
   game_state_not_installed: "غير مثبتة",

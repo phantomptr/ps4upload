@@ -6177,6 +6177,7 @@ const fa: Translations = {
   game_refresh_console: "بررسی دوباره {name}",
   game_search_files: "جستجو در فایل‌های این بازی",
   game_show_in_files: "نمایش در فایل‌ها",
+  game_location_unknown: "برنامه نتوانست بفهمد بازی نصب‌شده کجا ذخیره شده است.",
   game_state_installed: "نصب شده",
   game_state_installed_v: "نصب شده · v{v}",
   game_state_not_installed: "نصب نشده",

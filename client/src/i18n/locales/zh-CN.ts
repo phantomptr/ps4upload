@@ -6177,6 +6177,7 @@ const zhCN: Translations = {
   game_refresh_console: "重新检查 {name}",
   game_search_files: "搜索此游戏的文件",
   game_show_in_files: "在文件中显示",
+  game_location_unknown: "应用无法确定已安装的游戏存储在哪里。",
   game_state_installed: "已安装",
   game_state_installed_v: "已安装 · v{v}",
   game_state_not_installed: "未安装",

@@ -6177,6 +6177,7 @@ const fr: Translations = {
   game_refresh_console: "Vérifier {name} à nouveau",
   game_search_files: "Rechercher dans les fichiers de ce jeu",
   game_show_in_files: "Afficher dans Fichiers",
+  game_location_unknown: "L'application n'a pas pu déterminer où le jeu installé est stocké.",
   game_state_installed: "Installé",
   game_state_installed_v: "Installé · v{v}",
   game_state_not_installed: "Non installé",

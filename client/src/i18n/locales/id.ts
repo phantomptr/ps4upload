@@ -6177,6 +6177,7 @@ const id: Translations = {
   game_refresh_console: "Periksa {name} lagi",
   game_search_files: "Cari file game ini",
   game_show_in_files: "Tampilkan di File",
+  game_location_unknown: "Aplikasi tidak dapat mengetahui di mana game yang terinstal disimpan.",
   game_state_installed: "Terpasang",
   game_state_installed_v: "Terpasang · v{v}",
   game_state_not_installed: "Tidak terpasang",
