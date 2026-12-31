@@ -144,6 +144,8 @@ function AddList({
         <Button
           size="sm"
           leftIcon={<FolderInput size={12} aria-hidden />}
+          // The page has another button of this name, for what is sent.
+          aria-label={`${tr("browser_pick_folder")}: ${tr("linklist_title")}`}
           onClick={() =>
             void picker.pickHere(tr("browser_pick_folder")).then((path) => {
               if (path) setFolder(path);

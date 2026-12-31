@@ -12,6 +12,8 @@ What's new in PS4Upload, written for humans.
 - **A new Thank you page.** Everyone who supports PhantomPtr's projects is a star, and together they make a heart.
   Their names light up in it one after the other, and all of them are listed below: point at a name to find its
   star. The same people are thanked on the website and in the README, because a gift supports every project.
+- **Save archive passwords.** PS4Upload tries them first when a .rar needs one, for uploads and for lists of
+  download links, and asks only when none fits. Add and remove them in Settings › Uploads. Not tested on a PS4 yet.
 - **Google Drive, OneDrive and Baidu Netdisk as sources.** Add your drive under **Shared Folders**, sign in on the
   service's own page, and install or upload from it as from a NAS. PS4Upload only reads there. You need a free key
   of your own from the service; the FAQ says how to get one. Tested with stand-ins only, not with real accounts yet.

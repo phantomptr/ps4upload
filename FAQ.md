@@ -346,6 +346,12 @@ archive. The computer needs room for the downloads and for what is unpacked. The
 everything installed, unless you choose to keep them. Links to devices in your own network are not opened there; use
 **Install from a link** for those. Not tested on a PS4 yet.
 
+## Can PS4Upload remember archive passwords?
+
+Yes, for .rar files. Tick **Remember this password** when it asks, or add one in **Settings › Uploads**. They are kept
+encrypted on the computer PS4Upload runs on and are never shown again. A .zip or .7z with a password can't be opened:
+extract it first.
+
 ## Can I use Google Drive, OneDrive or Baidu Netdisk as a source?
 
 Yes, to read from: add the drive under **Shared Folders** and install or upload from it as from a NAS. PS4Upload
