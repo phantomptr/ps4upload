@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.21
 
 - **The helper as one file, `ps4upload-helper.bin`.** It starts the ELF loader and the helper by itself: from a
   jailbreak page, any payload sender, or a USB stick. Get it in **Payloads > Send** or from the release. Not tested
