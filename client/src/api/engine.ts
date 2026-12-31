@@ -2451,6 +2451,8 @@ export interface CleanupItem {
   kind: CleanupKind;
   size: number;
   mtime: number;
+  /** The game it belongs to, only where that is certain. */
+  titleId?: string;
 }
 
 export interface CleanupScan extends ScanStatus {
@@ -2464,7 +2466,8 @@ export function parseCleanupItem(v: unknown): CleanupItem | null {
   const path = str(o, "path");
   const kind = o.kind;
   if (!path || (kind !== "package" && kind !== "partial" && kind !== "empty_folder")) return null;
-  return { path, kind, size: num(o.size), mtime: num(o.mtime) };
+  const titleId = str(o, "title_id");
+  return { path, kind, size: num(o.size), mtime: num(o.mtime), ...(titleId ? { titleId } : {}) };
 }
 
 function parseCleanupScan(v: unknown): CleanupScan {

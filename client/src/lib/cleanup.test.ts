@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCleanupItem, type CleanupItem } from "../api/engine";
-import { groupLeftovers, leafName, pickedTotal, withoutPaths } from "./cleanup";
+import { groupLeftovers, leafName, leftoversByGame, pickedTotal, withoutPaths } from "./cleanup";
 
 const item = (path: string, kind: CleanupItem["kind"], size: number): CleanupItem => ({ path, kind, size, mtime: 0 });
 
@@ -29,6 +29,27 @@ describe("cleanup", () => {
       ["empty_folder", 1, 0],
     ]);
     expect(groupLeftovers([])).toEqual([]);
+  });
+
+  it("groups by game, the most space first, and what is no game's for certain last", () => {
+    const of = (titleId: string | undefined, i: CleanupItem): CleanupItem => ({ ...i, titleId });
+    const groups = leftoversByGame([
+      of(undefined, item("/data/pkg/unknown.pkg", "package", 900)),
+      of("CUSA00001", item("/data/pkg/a.pkg", "package", 5)),
+      of("CUSA00002", item("/data/pkg/b.pkg", "package", 50)),
+      of("CUSA00001", item("/data/a.ava-part", "partial", 7)),
+    ]);
+    expect(groups.map((g) => [g.titleId, g.items.map((i) => i.path), g.bytes])).toEqual([
+      ["CUSA00002", ["/data/pkg/b.pkg"], 50],
+      ["CUSA00001", ["/data/pkg/a.pkg", "/data/a.ava-part"], 12],
+      [null, ["/data/pkg/unknown.pkg"], 900],
+    ]);
+    expect(leftoversByGame([])).toEqual([]);
+  });
+
+  it("reads the game the engine says, and none when it says none", () => {
+    expect(parseCleanupItem({ path: "/data/a.pkg", kind: "package", size: 3, mtime: 4, title_id: "CUSA00001" })?.titleId).toBe("CUSA00001");
+    expect(parseCleanupItem({ path: "/data/a.pkg", kind: "package", size: 3, mtime: 4 })).not.toHaveProperty("titleId");
   });
 
   it("adds up what is picked and drops what is gone", () => {

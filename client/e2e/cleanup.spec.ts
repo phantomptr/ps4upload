@@ -67,6 +67,35 @@ test("Cleanup deletes the picked leftovers after asking", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the leftovers can be listed by game, with those of no certain game last", async ({ page }) => {
+  await seedConsole(page);
+  await mockEngine(page, (path) => {
+    if (path === "/api/ps4/games")
+      return { body: { games: [{ title_id: "CUSA00001", name: "Game One", version: "01.00", size: 1, location: "internal", kind: "game" }] } };
+    if (path === "/api/ps4/cleanup/scan")
+      return {
+        body: {
+          id: "g1",
+          state: "done",
+          path: "/data",
+          items: [
+            { path: "/data/pkg/unknown.pkg", kind: "package", size: 9000, mtime: 1 },
+            { path: "/data/pkg/a.pkg", kind: "package", size: 10, mtime: 1, title_id: "CUSA00001" },
+          ],
+          total_bytes: 9010,
+        },
+      };
+    return undefined;
+  });
+  await openScreen(page, "/cleanup", "Clean Up");
+  await page.getByRole("button", { name: "Look for leftovers" }).click();
+  await page.getByRole("radio", { name: "By game" }).click();
+  await expect(page.getByRole("region", { name: "Game One" })).toContainText("/data/pkg/a.pkg");
+  const other = page.getByRole("region", { name: "Other: game not known for certain" });
+  await expect(other).toContainText("/data/pkg/unknown.pkg");
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
 test("Cancel in the delete question deletes nothing", async ({ page }) => {
   const { errors } = watchErrors(page);
   await seedConsole(page);

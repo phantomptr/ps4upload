@@ -511,6 +511,52 @@ async fn cleanup_finds_leftovers_and_deletes_only_what_the_rules_allow() {
 }
 
 /// The PS4 keeps only so many jobs: with more leftovers than that, each still gets its delete.
+/// A leftover says which game it belongs to when its package's header, or a content id in its name,
+/// does; a header goes before a name, and anything less certain says nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn cleanup_says_which_game_a_leftover_belongs_to() {
+    let node = TestNode::start().await;
+    let pkg = crate::library::fixture::bytes(&crate::library::fixture::Pkg::default());
+    node.put("/data/pkg/any name.pkg", pkg.clone());
+    node.put("/data/pkg/UP0000-CUSA00001_00-GAMEONE000000000.pkg", pkg);
+    let second_part = "/data/pkg/UP0000-CUSA00002_00-GAMETWO000000000_1.pkg";
+    node.put(second_part, data(4_000));
+    node.put("/data/pkg/CUSA00003.pkg", data(3_000));
+    let unfinished = "/data/UP0000-CUSA00004_00-GAMEFOUR00000000.pkg.ava-part";
+    node.put(unfinished, data(300));
+    let a = start(state(Some(node.client.clone()))).await;
+    let (code, v) = req(
+        a,
+        "POST",
+        "/api/ps4/cleanup/scan",
+        &body(json!({"addr": "127.0.0.1"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{v}");
+    let v = scan_done(a, "/api/ps4/cleanup/scan", v["id"].as_str().unwrap()).await;
+    let mut found: Vec<(&str, Option<&str>)> = v["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["path"].as_str().unwrap(), i["title_id"].as_str()))
+        .collect();
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            (unfinished, Some("CUSA00004")),
+            ("/data/pkg/CUSA00003.pkg", None),
+            (
+                "/data/pkg/UP0000-CUSA00001_00-GAMEONE000000000.pkg",
+                Some("CUSA33878")
+            ),
+            (second_part, Some("CUSA00002")),
+            ("/data/pkg/any name.pkg", Some("CUSA33878")),
+        ],
+        "{v}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn cleanup_deletes_more_than_the_ps4_has_room_for_jobs() {
     let node = TestNode::start().await;

@@ -448,3 +448,49 @@ test("the page says where the game is stored, and opens it in Files", async ({ p
   await rows.nth(0).getByRole("button", { name: /^Show in Files/ }).click();
   await expect(page).toHaveURL(/\/files\?path=%2Fuser%2Fapp%2FCUSA07211/);
 });
+
+test("Clean Up on a game's page shows and deletes only that game's leftovers, after asking", async ({ page }) => {
+  await seedConsole(page);
+  const MINE = "/data/pkg/one.pkg";
+  const sent: Record<string, unknown>[] = [];
+  await mockEngine(page, (path, req) => {
+    if (path === "/api/collection/games/CUSA07211") return { body: INSTALLED };
+    if (path === "/api/ps4/cleanup/scan")
+      return {
+        body: {
+          id: "1",
+          state: "done",
+          path: "/data",
+          items: [
+            { path: MINE, kind: "package", size: 4096, mtime: 1, title_id: "CUSA07211" },
+            { path: "/data/pkg/two.pkg", kind: "package", size: 4096, mtime: 1, title_id: "CUSA00002" },
+            { path: "/data/pkg/unknown.pkg", kind: "package", size: 1024, mtime: 1 },
+          ],
+          total_bytes: 9216,
+        },
+      };
+    if (path === "/api/ps4/jobs") return { body: { jobs: [{ id: "d1", kind: "delete", state: "done", done: 1, total: 1 }] } };
+    if (path === "/api/ps4/cleanup/delete") {
+      sent.push(bodyOf(req));
+      return { body: { jobs: [{ path: MINE, job: "d1" }], refused: [] } };
+    }
+    return undefined;
+  });
+  await page.goto("/#/games/CUSA07211");
+  const card = page.getByTestId("game-leftovers");
+  await card.getByRole("button", { name: "Look for leftovers" }).click();
+  const box = card.getByRole("checkbox");
+  await expect(box).toHaveCount(1);
+  await expect(box).not.toBeChecked();
+  await expect(card).toContainText("Leftovers whose game isn't known for certain: 1 (1.00 KiB).");
+  await expect(card).not.toContainText("two.pkg");
+  await box.check();
+  await card.getByRole("button", { name: /^Delete 1 \(/ }).click();
+  await expect(page.getByTestId("leftovers-asked")).toContainText(MINE);
+  await expect(page.getByTestId("leftovers-asked")).toContainText("4.00 KiB");
+  expect(sent).toEqual([]);
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(card.getByText(/^Deleted 1: /)).toBeVisible();
+  expect(sent).toEqual([{ addr: "192.0.2.10", paths: [MINE] }]);
+  await expect(card.getByRole("checkbox")).toHaveCount(0);
+});

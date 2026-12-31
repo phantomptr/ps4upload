@@ -83,8 +83,8 @@ pub(super) fn tools() -> Vec<ToolDef> {
             name: "cleanup_scan_status",
             title: "How a cleanup scan stands",
             description: "Progress of a cleanup scan and, once `state` is done, `items`: each \
-                          leftover's path, kind (package, partial, empty_folder), size and time, \
-                          and `total_bytes`. Call again while `state` is running.",
+                          leftover's path, kind (package, partial, empty_folder), size, time and, \
+                          where that is certain, its game's `title_id`; and `total_bytes`. Call again while `state` is running.",
             kind: Kind::Read,
             schema: object(json!({ "id": cleanup_id() }), &["id"]),
             run: route!(path: "/api/ps4/cleanup/scan/{id}", done: "The scan's status."),
