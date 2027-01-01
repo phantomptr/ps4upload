@@ -19,7 +19,7 @@ static int failures;
         }                                                                \
     } while (0)
 
-static char dir[] = "/tmp/fs_commit_selftest.XXXXXX";
+static char dir[128];
 
 static void at(char *buf, size_t cap, const char *name) { snprintf(buf, cap, "%s/%s", dir, name); }
 
@@ -51,6 +51,8 @@ static int gone(const char *p) {
 int main(void) {
     char tmp[256], path[256], other[256], sub[256], lnk[256];
     struct stat st;
+    const char *base = getenv("TMPDIR"); /* /tmp can be a small RAM disk */
+    snprintf(dir, sizeof dir, "%s/fs_commit_selftest.XXXXXX", base && *base && strlen(base) < 90 ? base : "/tmp");
     if (!mkdtemp(dir)) {
         perror("mkdtemp");
         return 2;

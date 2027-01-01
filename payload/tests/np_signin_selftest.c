@@ -153,7 +153,8 @@ static void pretend_signin(uint32_t uid) {
 int main(void) {
     char p[400], buf[416]; /* p + ".restored" fits */
     const uint32_t uid2 = 0x10000002u;
-    snprintf(root, sizeof root, "/tmp/ps4upload-np-selftest-%d", (int)getpid());
+    const char *tmp = getenv("TMPDIR"); /* /tmp can be a small RAM disk */
+    snprintf(root, sizeof root, "%s/ps4upload-np-selftest-%d", tmp && *tmp && strlen(tmp) < 64 ? tmp : "/tmp", (int)getpid());
     snprintf(sys_home, sizeof sys_home, "%s/sys", root);
     snprintf(user_home, sizeof user_home, "%s/user", root);
     snprintf(backup_dir, sizeof backup_dir, "%s/np-backup", root);

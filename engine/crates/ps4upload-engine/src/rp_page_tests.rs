@@ -291,6 +291,10 @@ fn the_end_is_said_with_its_reason() {
 fn errors_have_their_own_codes() {
     let code = |t: &str| error_status(&anyhow::anyhow!("{t}"))["code"].clone();
     assert_eq!(code("session init refused (HTTP 403): 80108b12"), "rp_off");
+    assert_eq!(
+        code("the PS4 took no Remote Play connection (connecting for session init: x (os error 10061))"),
+        "rp_off"
+    );
     assert_eq!(code("session init refused (HTTP 403): 80108bff"), "refused");
     assert_eq!(
         code("the console refused the control session (HTTP 403)"),
