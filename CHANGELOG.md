@@ -4,6 +4,29 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+### Links
+
+- **One archive's downloads are no longer deleted with another's.** With `Game.rar` and `Game.part1.rar` in one list,
+  installing the first also deleted the parts of the second, which then had to be downloaded again.
+- **A damaged unpacked package is unpacked again.** After a power cut it could come out empty, and **Retry** never
+  helped although the archive was fine.
+- A package that has the same name as one inside an archive of the same list is now installed too.
+
+### Shared Folders
+
+- **An SMB address is only tried as SMB.** `smb://pc/Games` could be tried as SFTP first, with your password.
+- **A cloud drive whose sign-in has ended offers Sign in right away.** Before, you had to press Refresh.
+- **Cancel really cancels.** A place that was just being saved was kept all the same.
+- A full disk no longer costs you the sign-in to Baidu, and a Google Drive folder with many shortcuts opens faster.
+
+### Play
+
+- The Cheats tab no longer shows the last game's cheats when the game changes while a cheat is being switched.
+
+---
+
 ## 14.0.23
 
 - **A deleted add-on is gone from the list at once.** Right after deleting one on a game's page, a refresh could still

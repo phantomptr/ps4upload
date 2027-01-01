@@ -185,7 +185,7 @@ export function GamePanel({
           </div>
         ) : tab === "cheats" ? (
           running && host ? (
-            <CheatSwitches addr={host} titleId={running} name={gameName(running)} dark empty={tr("rp_game_no_cheats")} />
+            <CheatSwitches key={`${host} ${running}`} addr={host} titleId={running} name={gameName(running)} dark empty={tr("rp_game_no_cheats")} />
           ) : (
             <NoGame seen={seen} name={gameName} />
           )
