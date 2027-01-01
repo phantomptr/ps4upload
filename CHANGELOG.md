@@ -4,7 +4,7 @@ What's new in PS4Upload, written for humans.
 
 ---
 
-## Unreleased
+## 14.0.23
 
 - **A deleted add-on is gone from the list at once.** Right after deleting one on a game's page, a refresh could still
   show it for a moment. Not tested on a PS4 yet.
