@@ -117,6 +117,9 @@ pub struct DiscardBody {
     pub job_id: Option<String>,
 }
 
+/// How long a discard waits for an upload that is still closing. The app waits 8 s for the answer.
+const LETS_GO: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// `POST /api/ps4/unfinished/discard {addr, job_id}` — `{ok:true}`. Not this engine's or gone:
 /// 404 `not_found`; being sent now: 409 `busy`.
 pub async fn discard(State(st): State<AppState>, Json(b): Json<DiscardBody>) -> Response {
@@ -136,15 +139,30 @@ pub async fn discard(State(st): State<AppState>, Json(b): Json<DiscardBody>) -> 
         Ok(b) => b,
         Err(e) => return api_err(StatusCode::INTERNAL_SERVER_ERROR, "internal", e.to_string()),
     };
-    match c
-        .call(
-            &addr,
-            gen::METHOD_JOB_DISCARD,
-            &body,
-            ps4upload_ava1::CALL_TIMEOUT,
-        )
-        .await
-    {
+    // One that was cancelled a moment ago still lets go of its files, longer on a slow drive: the
+    // PS4 says busy until then. Waited for a little, like one that really runs is not.
+    let until = tokio::time::Instant::now() + LETS_GO;
+    let answer = loop {
+        let r = c
+            .call(
+                &addr,
+                gen::METHOD_JOB_DISCARD,
+                &body,
+                ps4upload_ava1::CALL_TIMEOUT,
+            )
+            .await;
+        match &r {
+            Err(ava1::Ava1Error::Refused { code, message })
+                if *code == gen::ERR_BUSY
+                    && !message.contains("is running")
+                    && tokio::time::Instant::now() < until =>
+            {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+            _ => break r,
+        }
+    };
+    match answer {
         Ok(_) => {
             ps4upload_core::clog!(
                 Info,

@@ -171,6 +171,25 @@ async fn unfinished_uploads_are_listed_and_a_bad_id_is_refused() {
     assert_eq!((code, v["reason"].as_str()), (400, Some("bad_request")));
 }
 
+/// Right after a cancel the PS4 still closes the upload and says busy for a moment.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_discard_waits_for_an_upload_that_is_still_closing() {
+    let node = TestNode::start().await;
+    let a = start(state(Some(node.client.clone()))).await;
+    let id = "0".repeat(32);
+    let b = body(json!({ "addr": "127.0.0.1", "job_id": id }));
+    let way = "/api/ps4/unfinished/discard";
+    let (plain, first) = req(a, "POST", way, &b).await;
+    let busy = ava1::gen::ERR_BUSY;
+    node.refuse(ava1::gen::METHOD_JOB_DISCARD, 3, busy);
+    let (code, v) = req(a, "POST", way, &b).await;
+    assert_eq!((code, &v), (plain, &first), "as if it had never been busy");
+    // One that stays busy is said in the end.
+    node.refuse(ava1::gen::METHOD_JOB_DISCARD, 1000, busy);
+    let (code, v) = req(a, "POST", way, &b).await;
+    assert_eq!((code, v["reason"].as_str()), (409, Some("busy")), "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn the_diff_says_what_an_upload_would_change() {
     let node = TestNode::start().await;

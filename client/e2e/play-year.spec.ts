@@ -29,25 +29,40 @@ function history() {
   return { hours, titles: GAMES.map((g) => ({ title_id: g.id, name: g.name, secs: secs(g.id) })) };
 }
 
-/** Made-up art: a picture drawn by the browser, so a slide looks like one with a game's own. */
+/** Made-up art, painted by the browser, so a slide looks like one with a game's own. */
 async function paintings(browser: Browser): Promise<Map<string, Buffer>> {
   const page = await browser.newPage();
-  const out = new Map<string, Buffer>();
-  for (const g of GAMES) {
-    for (const [kind, w, h] of [["cover", 384, 384], ["back", 1600, 900]] as const) {
-      await page.setViewportSize({ width: w, height: h });
-      await page.setContent(
-        `<body style="margin:0;height:100vh;background:
-          radial-gradient(circle at 72% 30%, hsl(${g.hue + 40} 90% 78%) 0 7%, transparent 7.5%),
-          linear-gradient(165deg, transparent 58%, hsl(${g.hue} 45% 22%) 58.3%),
-          linear-gradient(195deg, transparent 50%, hsl(${g.hue + 15} 50% 34%) 50.3%),
-          linear-gradient(hsl(${g.hue + 30} 65% 55%), hsl(${g.hue} 70% 72%))"></body>`,
-      );
-      out.set(`${kind}-${g.id}`, await page.screenshot({ type: "jpeg", quality: 85 }));
+  const all = await page.evaluate((games) => {
+    const canvas = document.createElement("canvas");
+    const c = canvas.getContext("2d")!;
+    const out: [string, string][] = [];
+    for (const { id, hue } of games) {
+      for (const [kind, w, h] of [["cover", 384, 384], ["back", 1600, 900]] as const) {
+        [canvas.width, canvas.height] = [w, h];
+        const sky = c.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, `hsl(${hue + 30} 65% 55%)`);
+        sky.addColorStop(1, `hsl(${hue} 70% 72%)`);
+        const shape = (color: string, points: [number, number][]) => {
+          c.fillStyle = color;
+          c.beginPath();
+          for (const [x, y] of points) c.lineTo(x * w, y * h);
+          c.fill();
+        };
+        c.fillStyle = sky;
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = `hsl(${hue + 40} 90% 78%)`;
+        c.beginPath();
+        c.arc(w * 0.72, h * 0.3, h * 0.11, 0, 7);
+        c.fill();
+        shape(`hsl(${hue + 15} 50% 34%)`, [[0, 0.3], [1, 0.75], [1, 1], [0, 1]]);
+        shape(`hsl(${hue} 45% 22%)`, [[0, 0.85], [1, 0.45], [1, 1], [0, 1]]);
+        out.push([`${kind}-${id}`, canvas.toDataURL("image/jpeg", 0.85).split(",")[1]]);
+      }
     }
-  }
+    return out;
+  }, GAMES);
   await page.close();
-  return out;
+  return new Map(all.map(([key, data]) => [key, Buffer.from(data, "base64")]));
 }
 
 async function open(page: Page, art: Map<string, Buffer>, lang?: string) {
