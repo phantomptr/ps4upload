@@ -143,6 +143,45 @@ fn a_download_called_like_an_unpacked_file_is_installed_too() {
     assert_eq!(l.units.len(), 2);
 }
 
+/// From the sorting of its downloads to its last package, also while the next archive is unpacked.
+#[test]
+fn a_list_between_two_packages_is_installing() {
+    let links = ArchiveLinks::quick(None);
+    let list = |planned, install, of: [Status; 2]| List {
+        id: "l".into(),
+        console: "10.0.0.5".into(),
+        planned,
+        install,
+        units: of.map(|s| unit("u", s, true, &[])).into(),
+        ..List::default()
+    };
+    let says = |l: List, driven: bool| {
+        let mut book = links.book();
+        book.drivers.clear();
+        if driven {
+            book.drivers.insert(l.id.clone());
+        }
+        book.lists = vec![l];
+        drop(book);
+        !links.installing_on().is_empty()
+    };
+    use Status::{Done, Failed, Waiting};
+    assert!(says(list(true, true, [Done, Waiting]), true));
+    assert!(
+        !says(list(true, true, [Done, Waiting]), false),
+        "nobody drives it"
+    );
+    assert!(!says(list(true, true, [Done, Failed]), true));
+    assert!(
+        !says(list(true, false, [Done, Waiting]), true),
+        "only downloads"
+    );
+    assert!(
+        !says(list(false, true, [Done, Waiting]), true),
+        "still downloading"
+    );
+}
+
 /// A package of a test list: its tier, its title and how far it is.
 type Pkg = (u8, &'static str, Status);
 

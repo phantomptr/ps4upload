@@ -773,6 +773,17 @@ impl ArchiveLinks {
         out
     }
 
+    /// The PS4s a list is installing on: its downloads are there, and an archive or package of it is
+    /// at work or comes next. Between two of them no install runs, and one is about to.
+    pub(crate) fn installing_on(&self) -> Vec<String> {
+        let book = self.book();
+        let at_it = book.lists.iter().filter(|l| {
+            let next = |u: &Unit| matches!(u.status, Status::Running | Status::Waiting);
+            l.install && l.planned && book.drivers.contains(&l.id) && l.units.iter().any(next)
+        });
+        at_it.map(|l| l.console.clone()).collect()
+    }
+
     /// Whether a list of the PS4 at `addr` has something left to do or to retry.
     pub(crate) fn has_unfinished(&self, addr: &str) -> bool {
         let key = host(addr);

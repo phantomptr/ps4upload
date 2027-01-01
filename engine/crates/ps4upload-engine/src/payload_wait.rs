@@ -423,6 +423,7 @@ pub(crate) fn start(st: &AppState, b: &SendBody, p: &Checked, wait: Wait) -> Res
 fn busy_hosts(st: &AppState) -> BTreeSet<String> {
     let mut all = crate::install_runs::running_hosts();
     all.extend(st.queue.installs_ahead());
+    all.extend(st.archive_links.installing_on());
     all.iter().map(|h| plain(h)).collect()
 }
 
