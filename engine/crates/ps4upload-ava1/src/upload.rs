@@ -1175,31 +1175,34 @@ mod tests {
         assert_eq!(node.file("/evil.txt"), None);
     }
 
+    /// Small files and large ones are read in two ways: the reason has to come through both.
     #[tokio::test(flavor = "multi_thread")]
     async fn a_damaged_entry_fails_the_job_as_damaged() {
-        let node = TestNode::start().await;
-        let zip = node.scratch().join("pc/bad.zip");
-        std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
-        let body = b"hello hello hello hello".to_vec();
-        crate::archive::zip::write_zip(&zip, &[("a.txt", &body, false)]);
-        let mut bytes = std::fs::read(&zip).unwrap();
-        let at = bytes.windows(5).position(|w| w == b"hello").unwrap();
-        bytes[at] = b'j';
-        std::fs::write(&zip, &bytes).unwrap();
-        let e = upload_archive(
-            &node.client,
-            &node.console(),
-            ava1::keys::random_bytes().unwrap(),
-            &zip,
-            OpenOptions::default(),
-            "/data",
-            Arc::default(),
-            Arc::default(),
-            &Tuning::default(),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(e.reason, crate::archive::DAMAGED, "{e}");
+        for (name, size) in [("small", 24), ("large", 9_000_000)] {
+            let node = TestNode::start().await;
+            let zip = node.scratch().join("pc/bad.zip");
+            std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+            let body = data(size);
+            crate::archive::zip::write_zip(&zip, &[("a.bin", &body, false)]);
+            let mut bytes = std::fs::read(&zip).unwrap();
+            let at = bytes.windows(16).position(|w| w == &body[..16]).unwrap();
+            bytes[at] ^= 1;
+            std::fs::write(&zip, &bytes).unwrap();
+            let e = upload_archive(
+                &node.client,
+                &node.console(),
+                ava1::keys::random_bytes().unwrap(),
+                &zip,
+                OpenOptions::default(),
+                "/data",
+                Arc::default(),
+                Arc::default(),
+                &Tuning::default(),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(e.reason, crate::archive::DAMAGED, "{name}: {e}");
+        }
     }
 
     #[test]
