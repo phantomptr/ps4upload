@@ -2888,6 +2888,10 @@
         ],
         "type": "string"
       },
+      "Job": {
+        "description": "Written by hand in the engine: the source has no field list for this.",
+        "x-rust-type": "Job"
+      },
       "JoinReq": {
         "properties": {
           "addr": {
@@ -9082,6 +9086,13 @@
             "description": "Past the helper's cooldown and the check for work on the PS4 (`helper_send.rs`).",
             "type": "boolean"
           },
+          "only_if_running": {
+            "description": "With `wait_for_install`: send only when this title (`CUSA00001`) is the running game then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "path": {
             "type": [
               "string",
@@ -9098,6 +9109,18 @@
           "raw": {
             "description": "Send the ELF loader as raw code: for a loader that runs raw code only (the route says more).",
             "type": "boolean"
+          },
+          "wait_for_install": {
+            "description": "Wait until no install runs or waits its turn on that PS4, then send once (payload_wait.rs).",
+            "type": "boolean"
+          },
+          "wait_s": {
+            "description": "With `wait_for_install`: give up after this many seconds (1 to 43200, 3600 when left out).",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -30080,6 +30103,23 @@
             },
             "description": "Success."
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "job": {},
+                    "job_id": {},
+                    "sent": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
           "400": {
             "content": {
               "application/json": {
@@ -30679,7 +30719,7 @@
     },
     "/api/ps4/payloads/send": {
       "post": {
-        "description": "`POST /api/ps4/payloads/send {addr, path, port?, raw?}` → `{ok, bytes, port, helper, status}`.\nThe file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an\nELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.\nPort: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.\n\n`raw: true` sends the ELF loader as raw code: start code in front of it that loads and runs it,\nfor a loader that jumps into what it is sent and knows no ELF files (a GoldHEN whose BinLoader\non 9090 starts none). Only for an ELF loader the engine keeps (its own build from\n`POST /api/payloads/elf-loader`, or a release of the catalog's `elfldr` downloaded here), and\nnot to port 9021.",
+        "description": "`POST /api/ps4/payloads/send {addr, path, port?, raw?}` → `{ok, bytes, port, helper, status}`.\nThe file must be a .elf or .bin, at most 64 MiB; a .elf must be an ELF. A .bin that is not an\nELF is sent as it is, but not to the ELF loader's port (9021), which takes ELF files only.\nPort: 9021 by default, any 1-65535. 409 `busy` while another send to the console runs.\n\n`raw: true` sends the ELF loader as raw code: start code in front of it that loads and runs it,\nfor a loader that jumps into what it is sent and knows no ELF files (a GoldHEN whose BinLoader\non 9090 starts none). Only for an ELF loader the engine keeps (its own build from\n`POST /api/payloads/elf-loader`, or a release of the catalog's `elfldr` downloaded here), and\nnot to port 9021.\n\n`wait_for_install: true` (with `wait_s?`, `only_if_running?`) → `202 {job_id, sent: false, job}`:\nnothing is sent yet. The job sends the payload once, when no install runs or waits its turn on\nthat PS4 (payload_wait.rs; `GET /api/ps4/payloads/waiting`). Not for the helper.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30710,6 +30750,23 @@
             },
             "description": "Success."
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "job": {},
+                    "job_id": {},
+                    "sent": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
           "400": {
             "$ref": "#/components/responses/Error",
             "description": "Bad request"
@@ -30723,66 +30780,8 @@
             "description": "Not found"
           },
           "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "code": {},
-                        "downgrade": {},
-                        "error": {},
-                        "others": {},
-                        "reason": {},
-                        "running": {
-                          "items": {
-                            "type": "string"
-                          },
-                          "type": "array"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
+            "$ref": "#/components/responses/Error",
             "description": "Conflict"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/Error"
-                    },
-                    {
-                      "properties": {
-                        "code": {
-                          "type": "string"
-                        },
-                        "error": {
-                          "type": "string"
-                        },
-                        "reason": {
-                          "type": "string"
-                        },
-                        "retry_after_s": {
-                          "minimum": 0,
-                          "type": "integer"
-                        }
-                      },
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Too many requests"
           },
           "500": {
             "$ref": "#/components/responses/Error",
@@ -30810,8 +30809,158 @@
             ],
             "in": "body",
             "name": "addr",
-            "required": true
+            "required": false
           },
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/payloads/waiting": {
+      "get": {
+        "description": "`GET /api/ps4/payloads/waiting` → `{jobs: [{job_id, job}]}`: the payloads that wait for an\ninstall, and the ones that ended lately (kept until the engine stops), the oldest first.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "jobs": {
+                      "items": {
+                        "x-rust-type": "_"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "The payloads that wait for an install, and the ones that ended lately",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/payloads/waiting/{id}": {
+      "get": {
+        "description": "`GET /api/ps4/payloads/waiting/{id}` → `{job_id, job}`. `job.state`: `waiting` (with\n`waiting_for`: `install`, `another_send` or `loader`), `sending`, `sent`, `failed`, `cancelled`,\n`expired`, or `unknown` (the send broke midway: look at the PS4 before sending it again). Only\n`sent` means sent. `status` is the same as `running`, `done` or `failed`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    },
+                    "job_id": {}
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "One waiting payload: its state, what it waits for, why it ended",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
+          "response_schema": "literal"
+        }
+      }
+    },
+    "/api/ps4/payloads/waiting/{id}/cancel": {
+      "post": {
+        "description": "`POST /api/ps4/payloads/waiting/{id}/cancel` → `{ok, cancelled, job}`: ends a payload that still\nwaits. `cancelled` is false when it is being sent or is over.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "cancelled": {},
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error",
+            "description": "Refused by the engine's address, Origin or Host guards."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error",
+            "description": "Not found"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error",
+            "description": "Any other failure, in the same shape."
+          }
+        },
+        "summary": "Cancel a payload that still waits for an install",
+        "tags": [
+          "payloads"
+        ],
+        "x-ps4upload": {
+          "access": "loopback",
           "response_schema": "literal"
         }
       }

@@ -38,6 +38,7 @@ pub(crate) fn state(client: Option<Arc<Client>>) -> AppState {
         library: Arc::default(),
         rp: Arc::default(),
         sending: Arc::default(),
+        payload_waits: Arc::default(),
         // The update check goes nowhere unless a test points it at a stand-in.
         updates: Arc::new(update::Updates::new("http://127.0.0.1:9/releases")),
         scans: Arc::default(),
@@ -2900,6 +2901,7 @@ mod install_runs;
 mod link;
 mod ops;
 mod payload_catalog;
+mod payload_wait;
 mod rp_page;
 mod rp_pair;
 mod save_pairs;

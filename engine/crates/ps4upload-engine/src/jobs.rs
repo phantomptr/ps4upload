@@ -22,7 +22,7 @@ pub struct JobsQuery {
     pub addr: Option<String>,
 }
 
-fn keep(seq: u64, since: Option<u64>) -> bool {
+pub(crate) fn keep(seq: u64, since: Option<u64>) -> bool {
     since.is_none_or(|s| seq == 0 || seq > s)
 }
 
@@ -87,6 +87,7 @@ pub fn local_rows(st: &AppState, since: Option<u64>) -> Vec<Value> {
             "detail": op,
         }));
     }
+    rows.extend(st.payload_waits.rows(since));
     // What goes to or comes from a friend now (share/mod.rs).
     rows.extend(crate::share::job_rows());
     rows

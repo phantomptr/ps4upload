@@ -180,6 +180,13 @@ pub fn running_on(host: &str) -> bool {
         })
 }
 
+/// The PS4s an install the engine follows runs on.
+pub(crate) fn running_hosts() -> Vec<String> {
+    let all = recent().into_iter().filter(|r| r.state == "running");
+    all.map(|r| ps4upload_ava1::client::host_of(&r.addr).to_ascii_lowercase())
+        .collect()
+}
+
 /// What the installs the engine follows on `host` (lower case) install: each package's path or
 /// link.
 pub fn running_sources(host: &str) -> Vec<String> {
