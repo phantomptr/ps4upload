@@ -4,6 +4,15 @@ What's new in PS4Upload, written for humans.
 
 ---
 
+## Unreleased
+
+### Play
+
+- **The controller's own gyro works on devices without motion sensors.** On a PlayStation Portal, for example, empty
+  readings of the device could hold it still. Not tried on a Portal by us.
+
+---
+
 ## 14.0.25
 
 ### Activity & Logs
