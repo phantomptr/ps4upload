@@ -67,3 +67,6 @@ make elfldr        # from the repo root
 
 `elfldr-ps4.elf`, `elfldr-ps4-lean.elf`, `binstart-ps4.bin` and `elfldr-carrier.small` are checked in, so building the engine needs no SDK. After
 changing a source, build them again and refresh `ps4upload.patch`.
+
+The two `.elf` files were built with LLVM 21 (`LLVM_CONFIG=/usr/lib/llvm-21/bin/llvm-config`): with it they come out
+byte for byte the same. Another LLVM gives other code of the same source.

@@ -8,6 +8,7 @@ import { LogIn } from "lucide-react";
 import { wakeLogin, wakeLoginPasscode, type WakeLoginStep } from "../api/remotePlay";
 import { logAction } from "../lib/appLog";
 import { errorText } from "../lib/errorText";
+import { EngineError } from "../api/engine";
 import { recheckSoon } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { Button } from "./Button";
@@ -39,7 +40,9 @@ export function WakeSignIn({ addr, main = false }: { addr: string; /** What this
       );
     } catch (e) {
       setAsk(null);
-      setNote({ ok: false, text: tr("power_wake_login_failed", { error: errorText(tr, e) }) });
+      const off = e instanceof EngineError && e.reason === "rp_off";
+      const why = off ? `${tr("rp_err_rp_off")} ${tr("rps_rp_enabled_how")}` : errorText(tr, e);
+      setNote({ ok: false, text: tr("power_wake_login_failed", { error: why }) });
     } finally {
       setBusy(false);
     }

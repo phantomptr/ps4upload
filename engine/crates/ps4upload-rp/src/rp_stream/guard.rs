@@ -337,7 +337,7 @@ fn regist_key_hex(creds: &SessionCreds) -> String {
 }
 
 /// Sleeps `d`, looking at `stop` every so often. True when stopped.
-fn sleep_or_stop(d: Duration, stop: &mut dyn FnMut() -> bool) -> bool {
+pub(super) fn sleep_or_stop(d: Duration, stop: &mut dyn FnMut() -> bool) -> bool {
     let end = Instant::now() + d;
     loop {
         if stop() {

@@ -148,6 +148,15 @@ the phone apps from main and publishes nothing (about 25 minutes). Run it when t
 plugins, bundling): a tag cannot be moved, so a failed publish costs a version number (v0.0.1's
 publish failed on a Tauri package mismatch; `scripts/check-tauri-versions.mjs` now guards that).
 
+The Windows setup needs a look of its own: nothing else here starts it on a freshly installed Windows
+(up to 14.0.21 the engine did not start there, for want of a Microsoft file). With the dry run's
+Windows x64 setup and its `.sig`, in the Emutron repository (6 minutes, needs 12 GB of free memory;
+take its `emutron-windows` lock first):
+
+```bash
+make test-windows APPS=ps4upload SETUP=/path/to/PS4Upload-setup.exe
+```
+
 ## When something fails
 
 - **release-tag says ci did not pass:** fix it or re-run a flake (`gh run rerun <id> --failed`),

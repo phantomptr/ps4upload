@@ -718,7 +718,12 @@ pub(crate) fn error_status(e: &anyhow::Error) -> Value {
         }
         None if text.contains("refused the control session") => ("keys", None),
         // Session init answers 80108b12 while the console's own Remote Play switch is off.
-        None if text.contains("80108b12") => ("rp_off", None),
+        // Or nothing listens there at all.
+        None if text.contains("80108b12")
+            || text.contains(ps4upload_rp::rp_session::NOT_LISTENING) =>
+        {
+            ("rp_off", None)
+        }
         // The console no longer knows this app's pairing. The saved keys are kept; the user
         // pairs again.
         None if pairing_unknown(&text) => ("pairing_unknown", None),

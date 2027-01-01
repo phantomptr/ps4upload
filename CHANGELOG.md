@@ -6,6 +6,18 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+- **A deleted add-on is gone from the list at once.** Right after deleting one on a game's page, a refresh could still
+  show it for a moment. Not tested on a PS4 yet.
+- **Wake & sign in says when Remote Play is off.** It now tells you that, and where to turn it on, instead of a system
+  error such as "os error 10061". If the PS4's Remote Play is still starting after the wake, the app tries again for a few
+  seconds first, also when you start a stream. Not tested on a PS4 yet.
+- **Linux: a security fix in a library the desktop app uses.** A hang there could stop the app from answering other
+  programs (RUSTSEC-2026-0752).
+
+---
+
+## 14.0.22
+
 - **The app works on a freshly installed Windows.** It showed "Engine: Not answering", and Windows said that
   VCRUNTIME140.dll was not found. The files it needs from Microsoft are now part of the app. If you have this problem,
   **Install and restart** in Settings brings you the new version: press OK on Windows' message, then **Update anyway**.

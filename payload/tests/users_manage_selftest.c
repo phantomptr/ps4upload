@@ -118,7 +118,8 @@ static int exists(const char *p) {
 
 int main(void) {
     char root[200], prof[260], stage[260], p[400];
-    snprintf(root, sizeof root, "/tmp/ps4upload-um-selftest-%d", (int)getpid());
+    const char *tmp = getenv("TMPDIR"); /* /tmp can be a small RAM disk */
+    snprintf(root, sizeof root, "%s/ps4upload-um-selftest-%d", tmp && *tmp && strlen(tmp) < 64 ? tmp : "/tmp", (int)getpid());
     snprintf(prof, sizeof prof, "%s/profile", root);
     snprintf(stage, sizeof stage, "%s/stage", root);
     mkdir(root, 0700);

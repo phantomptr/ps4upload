@@ -279,6 +279,10 @@ impl std::error::Error for OtherVersion {}
 /// Reasons that go with a wrong `RP-Version`: the version itself, and "unknown" (session.c).
 const VERSION_REASONS: [&str; 2] = ["80108b11", "80108bff"];
 
+/// The PS4 is there and nothing listens on its Remote Play port: Remote Play is off, or is still
+/// starting after a wake. Such a try takes no slot.
+pub const NOT_LISTENING: &str = "the PS4 took no Remote Play connection";
+
 /// [`session_init`] against `addr` (the console's 9295, or a test's fake console). Asked as 8.0
 /// and later speak; an older PS4 refuses that and names its own, which is asked next. A refusal
 /// takes no slot. Twice at most, as session.c does: a PS4 may name one more.
@@ -319,6 +323,10 @@ fn session_init_as(
             "rp session init: {host}: connect failed after {} ms: {e}",
             t0.elapsed().as_millis()
         );
+        // By its kind: Windows says it in its own language, "(os error 10061)".
+        if e.kind() == std::io::ErrorKind::ConnectionRefused {
+            return anyhow!("{NOT_LISTENING} (connecting for session init: {e})");
+        }
         anyhow!("connecting for session init: {e}")
     })?;
     stream.set_write_timeout(Some(Duration::from_secs(10)))?;
@@ -458,6 +466,15 @@ fn read_http_head(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_closed_remote_play_port_is_named_as_such() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        drop(l);
+        let e = session_init_at("ps4.test", addr, &[1; KEY_SIZE]).unwrap_err();
+        assert!(format!("{e:#}").contains(NOT_LISTENING), "{e:#}");
+    }
 
     /// Upstream PS4_10 vectors: the AGPL source's test/rpcrypt.c `test_bright_ambassador`
     /// (`TARGET_PS4_10`) and the ISC source's modern-test.ts ("works for PS4",

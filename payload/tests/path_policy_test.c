@@ -151,7 +151,9 @@ int main(void) {
     CHECK(!path_may_write("/user/av_contents/photo/a.jpg"));
 
     { /* Links: a write is judged where it really leads (a temporary folder stands for /data). */
-        char tmpl[] = "/tmp/ps4upload-pp-XXXXXX", root[PATH_MAX], p[PATH_MAX + 64], cmd[PATH_MAX + 32];
+        char tmpl[128], root[PATH_MAX], p[PATH_MAX + 64], cmd[PATH_MAX + 32];
+        const char *tmp = getenv("TMPDIR"); /* /tmp can be a small RAM disk */
+        snprintf(tmpl, sizeof tmpl, "%s/ps4upload-pp-XXXXXX", tmp && *tmp && strlen(tmp) < 100 ? tmp : "/tmp");
         if (!mkdtemp(tmpl) || !realpath(tmpl, root)) {
             perror("mkdtemp");
             return 2;

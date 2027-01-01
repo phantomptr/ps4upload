@@ -1018,6 +1018,35 @@ impl StreamSink for SignInSink<'_> {
     }
 }
 
+/// Between two knocks on a Remote Play port nothing listens on yet.
+const NOT_LISTENING_PAUSE: Duration = Duration::from_secs(2);
+/// Knocks in all: about 8 s, for a PS4 whose Remote Play is still starting after a wake.
+const NOT_LISTENING_TRIES: usize = 5;
+
+/// `ask`, again while nothing listens on the PS4's Remote Play port: that takes no slot, unlike
+/// every other failure, which is handed back at once.
+fn once_listening<T>(
+    pause: Duration,
+    stop: &mut dyn FnMut() -> bool,
+    mut ask: impl FnMut() -> Result<T>,
+) -> Result<T> {
+    let mut tries = 1;
+    loop {
+        match ask() {
+            Err(e)
+                if tries < NOT_LISTENING_TRIES
+                    && format!("{e:#}").contains(crate::rp_session::NOT_LISTENING) =>
+            {
+                tries += 1;
+                if guard::sleep_or_stop(pause, stop) {
+                    return Err(e);
+                }
+            }
+            r => return r,
+        }
+    }
+}
+
 /// Wake & sign in without a stream: wake the PS4 when it rests (`wake`), open a Remote Play
 /// control session as the paired user (that is what signs the user in), hold it a moment so the
 /// sign-in sticks, and let it go. A login passcode is asked of `prompt`; with none (an automatic
@@ -1048,7 +1077,10 @@ pub fn sign_in(
             r?;
         }
     }
-    let nonce = match session_init(host, &creds.regist_key) {
+    let asked = once_listening(NOT_LISTENING_PAUSE, &mut || sink.stopped(), || {
+        session_init(host, &creds.regist_key)
+    });
+    let nonce = match asked {
         Ok(n) => n,
         Err(e) if format!("{e:#}").contains(guard::REASON_IN_USE) => {
             guard::hold_off(host, guard::IN_USE_BACKOFF);
@@ -1128,7 +1160,10 @@ pub fn run_stream(
     if sink.stopped() {
         return Ok(StreamReport::default());
     }
-    let nonce = match session_init(host, &creds.regist_key) {
+    let asked = once_listening(NOT_LISTENING_PAUSE, &mut || sink.stopped(), || {
+        session_init(host, &creds.regist_key)
+    });
+    let nonce = match asked {
         Ok(n) => n,
         Err(e) if format!("{e:#}").contains(guard::REASON_IN_USE) => {
             guard::hold_off(host, guard::IN_USE_BACKOFF);
@@ -1786,6 +1821,46 @@ pub fn start_stream<S: StreamSink + Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_port_nothing_listens_on_is_asked_again_and_other_failures_are_not() {
+        let off = || anyhow!("{} (x)", crate::rp_session::NOT_LISTENING);
+        // Starting after a wake: the third knock is answered.
+        let mut n = 0;
+        let r = once_listening(Duration::ZERO, &mut || false, || {
+            n += 1;
+            if n < 3 {
+                Err(off())
+            } else {
+                Ok(n)
+            }
+        });
+        assert_eq!(r.unwrap(), 3);
+        // Off: an end to it.
+        let mut n = 0;
+        let r: Result<()> = once_listening(Duration::ZERO, &mut || false, || {
+            n += 1;
+            Err(off())
+        });
+        assert!(r.is_err());
+        assert_eq!(n, NOT_LISTENING_TRIES);
+        // Anything else may have taken the slot: once.
+        let mut n = 0;
+        let r: Result<()> = once_listening(Duration::ZERO, &mut || false, || {
+            n += 1;
+            Err(anyhow!("session init: no reply"))
+        });
+        assert!(r.is_err());
+        assert_eq!(n, 1);
+        // Stopped meanwhile.
+        let mut n = 0;
+        let r: Result<()> = once_listening(Duration::from_secs(60), &mut || true, || {
+            n += 1;
+            Err(off())
+        });
+        assert!(r.is_err());
+        assert_eq!(n, 1);
+    }
 
     fn v10(bytes: [u8; 16]) -> Ambassador {
         Ambassador {

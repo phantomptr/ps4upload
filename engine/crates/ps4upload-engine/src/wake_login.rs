@@ -188,7 +188,10 @@ fn finished(r: anyhow::Result<SignIn>) -> Response {
         Err(e) => {
             let text = format!("{e:#}");
             ps4upload_core::clog!(Warn, LOG, "wake-login: {text}");
-            let reason = passcode_error_code(&text).unwrap_or("sign_in_failed");
+            let off = || (crate::rp_page::error_status(&e)["code"] == "rp_off").then_some("rp_off");
+            let reason = passcode_error_code(&text)
+                .or_else(off)
+                .unwrap_or("sign_in_failed");
             api_err(StatusCode::BAD_GATEWAY, reason, text)
         }
     }
@@ -414,6 +417,20 @@ mod tests {
         assert_eq!(v["signed_in"], false);
         assert_eq!(v["passcode_needed"], true);
         assert!(v.get("id").is_none());
+    }
+
+    #[tokio::test]
+    async fn remote_play_off_has_its_own_reason() {
+        for text in [
+            "the PS4 took no Remote Play connection (connecting for session init: refused)",
+            "session init refused (HTTP 403): 80108b12",
+        ] {
+            let (st, v) = body(run(Box::new(move |_| anyhow::bail!(text)), false).await).await;
+            assert_eq!(st, StatusCode::BAD_GATEWAY);
+            assert_eq!(v["reason"], "rp_off", "{text}");
+        }
+        let (_, v) = body(run(Box::new(|_| anyhow::bail!("timed out")), false).await).await;
+        assert_eq!(v["reason"], "sign_in_failed");
     }
 
     #[test]
