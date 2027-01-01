@@ -1619,6 +1619,11 @@ export function gameIconUrl(
   return `${baseUrl}/api/ps4/games/icon?addr=${q(addr)}&title_id=${q(titleId)}`;
 }
 
+/** The large picture behind a game on the PS4's home screen; not every game has one. */
+export function gameBackUrl(addr: string, titleId: string): string {
+  return `${gameIconUrl(addr, titleId)}&kind=back`;
+}
+
 export async function launchApp(
   addr: string,
   titleId: string,
@@ -4958,18 +4963,19 @@ export interface PlayHistory {
   canSet: boolean;
   /** When the first of it was counted (ms); null: nothing yet. */
   since: number | null;
-  /** The last 32 days hour by hour: when the hour began (ms), and seconds by game. */
+  /** The last 32 days (or all that was asked about) hour by hour: when the hour began (ms), and seconds by game. */
   hours: { at: number; secs: Record<string, number> }[];
 }
 
-/** The play time from `from` until `to` (ms); left out: all of it. The PS4 can be off. */
+/** The play time from `from` until `to` (ms); left out: all of it. `everyHour`: the hours of all
+ *  that time, not of the last 32 days. The PS4 can be off. */
 export async function playHistory(
   addr: string,
-  range: { from?: number; to?: number } = {},
+  range: { from?: number; to?: number; everyHour?: boolean } = {},
   opts?: RequestOptions,
 ): Promise<PlayHistory> {
   const secs = (name: string, ms?: number) => (ms === undefined ? "" : `&${name}=${Math.floor(ms / 1000)}`);
-  const path = `/api/ps4/play-history?addr=${q(addr)}${secs("from", range.from)}${secs("to", range.to)}`;
+  const path = `/api/ps4/play-history?addr=${q(addr)}${secs("from", range.from)}${secs("to", range.to)}${range.everyHour ? "&every_hour=true" : ""}`;
   const json = obj(await request(path, opts));
   const list = (v: unknown) => (Array.isArray(v) ? v.map(obj) : []);
   return {

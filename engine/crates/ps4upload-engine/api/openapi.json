@@ -11633,10 +11633,6 @@
             "$ref": "#/components/responses/Error",
             "description": "Engine error"
           },
-          "502": {
-            "$ref": "#/components/responses/Error",
-            "description": "The console or remote end failed"
-          },
           "default": {
             "$ref": "#/components/responses/Error",
             "description": "Any other failure, in the same shape."
@@ -26418,7 +26414,7 @@
     },
     "/api/ps4/games/icon": {
       "get": {
-        "description": "`GET /api/ps4/games/icon?addr=&title_id=CUSA12345` → the title's icon0.png. Kept on disk\nwhile its size and time on the PS4 are unchanged.",
+        "description": "`GET /api/ps4/games/icon?addr=&title_id=CUSA12345[&kind=back]` → the title's icon0.png, or with\n`back` the large picture behind it (404 for a title without one). Kept on disk while its size and\ntime on the PS4 are unchanged, and for when the PS4 is off or the title is gone from it.",
         "parameters": [
           {
             "in": "query",
@@ -26438,6 +26434,18 @@
           {
             "in": "query",
             "name": "title_id",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "`back`: the large picture behind the game; left out: its icon.",
+            "in": "query",
+            "name": "kind",
             "required": false,
             "schema": {
               "type": [
@@ -30864,7 +30872,7 @@
     },
     "/api/ps4/play-history": {
       "get": {
-        "description": "`GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs, total_secs,\nchosen}], kept, since, hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on\nthat PS4 while PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left\nout: all of it). `total_secs` is the game's whole time whatever was asked about: as counted, or\nas `POST /api/ps4/play-history/total` set it (`chosen`) with what was counted since; a game that\nwas only set has `secs` 0. `kept`: this PS4 is known, so a time can be set.\n`since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days\nhour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not\ngames are left out. Kept on this computer: the PS4 is not asked, and can be off.",
+        "description": "`GET /api/ps4/play-history?addr=[&from=&to=][&every_hour=true]` → `{titles:[{title_id, name, secs, total_secs,\nchosen}], kept, since, hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on\nthat PS4 while PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left\nout: all of it). `total_secs` is the game's whole time whatever was asked about: as counted, or\nas `POST /api/ps4/play-history/total` set it (`chosen`) with what was counted since; a game that\nwas only set has `secs` 0. `kept`: this PS4 is known, so a time can be set.\n`since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days\nhour by hour, whatever was asked about; with `every_hour=true` those of the time asked about. `name` is null when it is not known. Apps that are not\ngames are left out. Kept on this computer: the PS4 is not asked, and can be off.",
         "parameters": [
           {
             "in": "query",
@@ -30905,6 +30913,15 @@
                 "integer",
                 "null"
               ]
+            }
+          },
+          {
+            "description": "The hours of all the time asked about, not of the last 32 days.",
+            "in": "query",
+            "name": "every_hour",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

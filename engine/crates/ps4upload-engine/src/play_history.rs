@@ -347,16 +347,19 @@ pub struct HistoryQuery {
     from: Option<u64>,
     /// Its end; left out: until now.
     to: Option<u64>,
+    /// The hours of all the time asked about, not of the last 32 days.
+    #[serde(default)]
+    every_hour: bool,
 }
 
-/// `GET /api/ps4/play-history?addr=[&from=&to=]` → `{titles:[{title_id, name, secs, total_secs,
+/// `GET /api/ps4/play-history?addr=[&from=&to=][&every_hour=true]` → `{titles:[{title_id, name, secs, total_secs,
 /// chosen}], kept, since, hours:[{at, secs:{<title id>: secs}}]}`: how long each game was played on
 /// that PS4 while PS4Upload was looking, in the time asked about (Unix seconds, whole hours; left
 /// out: all of it). `total_secs` is the game's whole time whatever was asked about: as counted, or
 /// as `POST /api/ps4/play-history/total` set it (`chosen`) with what was counted since; a game that
 /// was only set has `secs` 0. `kept`: this PS4 is known, so a time can be set.
 /// `since` is the first hour anything was counted (null: nothing yet), `hours` the last 32 days
-/// hour by hour, whatever was asked about. `name` is null when it is not known. Apps that are not
+/// hour by hour, whatever was asked about; with `every_hour=true` those of the time asked about. `name` is null when it is not known. Apps that are not
 /// games are left out. Kept on this computer: the PS4 is not asked, and can be off.
 pub async fn get(State(st): State<AppState>, Query(q): Query<HistoryQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {
@@ -390,9 +393,16 @@ pub async fn get(State(st): State<AppState>, Query(q): Query<HistoryQuery>) -> R
         })
         .collect();
     let now = u32::try_from(crate::logs::now_ms() / 1000 / HOUR).unwrap_or(u32::MAX);
+    let hour = |s: u64| u32::try_from(s / HOUR).unwrap_or(u32::MAX);
+    let asked = if q.every_hour {
+        q.from.map_or(0, hour)..q.to.map_or(u32::MAX, hour)
+    } else {
+        now.saturating_sub(HOURS_SHOWN)..now.saturating_add(1)
+    };
     let hours: Vec<_> = c
         .hours
-        .range(now.saturating_sub(HOURS_SHOWN)..=now)
+        .iter()
+        .filter(|(h, _)| asked.contains(*h))
         .map(|(h, played)| {
             let secs: BTreeMap<&String, u64> = played
                 .iter()
@@ -740,10 +750,17 @@ mod tests {
             addr: Some("10.0.0.2".into()),
             from: None,
             to: None,
+            every_hour: false,
         };
-        let r = get(State(st), Query(q)).await;
-        let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
-        let v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        let answer = |q| {
+            let st = st.clone();
+            async move {
+                let r = get(State(st), Query(q)).await;
+                let b = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
+                serde_json::from_slice::<serde_json::Value>(&b).unwrap()
+            }
+        };
+        let v = answer(q).await;
         assert_eq!(
             v["titles"],
             json!([
@@ -753,5 +770,27 @@ mod tests {
         );
         let secs = json!({"CUSA00001": 120, "CUSA00003": 120});
         assert_eq!(v["hours"][0]["secs"], secs);
+        // A year has every hour of it, and none of the one after.
+        let old = (date / HOUR) as u32 - 100 * 24;
+        {
+            let mut inner = st.play.lock();
+            let c = inner.kept.consoles.get_mut("ps4").unwrap();
+            let hour = Played::from([("CUSA00001".into(), 60_000), ("CUSA00002".into(), 60_000)]);
+            c.hours.insert(old, hour);
+        }
+        let ask = |to, every_hour| HistoryQuery {
+            addr: Some("10.0.0.2".into()),
+            from: Some(u64::from(old) * HOUR),
+            to,
+            every_hour,
+        };
+        let count = |v: &serde_json::Value| v["hours"].as_array().unwrap().len();
+        let recent = count(&answer(ask(None, false)).await);
+        assert_eq!(count(&answer(ask(None, true)).await), recent + 1);
+        let v = answer(ask(Some(date - 24 * HOUR), true)).await;
+        assert_eq!(
+            v["hours"],
+            json!([{ "at": u64::from(old) * HOUR, "secs": { "CUSA00001": 60 } }])
+        );
     }
 }

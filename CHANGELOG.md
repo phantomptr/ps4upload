@@ -6,6 +6,14 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+### Activity & Logs
+
+- **Play my year.** A new button under your year in **Activity & Logs › Stats** opens full-screen slides: your five most
+  played games with their own art, your biggest month and day, most days in a row and the time you usually play. **Save
+  as HTML** keeps it all in one file that opens in any browser. It shows what PS4Upload counted, so time played while
+  the app was closed is missing. Not tested on a PS4 yet.
+- Game pictures now stay when the PS4 is off or a game was deleted.
+
 ### Links
 
 - **One archive's downloads are no longer deleted with another's.** With `Game.rar` and `Game.part1.rar` in one list,

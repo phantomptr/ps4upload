@@ -3,8 +3,8 @@
  * share, and the last 30 days one by one. It is what the engine counted while the app looked
  * (engine play_history.rs), and says so: nothing here is the PS4's own play time.
  */
-import { useEffect, useState } from "react";
-import { Image as ImageIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Image as ImageIcon, Play } from "lucide-react";
 import { gameIconUrl, listGames, playHistory, type PlayHistory } from "../api/engine";
 import { logAction } from "../lib/appLog";
 import { errorText, withDetails } from "../lib/errorText";
@@ -16,12 +16,15 @@ import { appSavesToPhotos, saveCapture } from "../lib/rpCapture";
 import { useConsolesStore } from "../state/consoles";
 import { useLangStore, useTr } from "../state/lang";
 import { RTL_CODES } from "../i18n";
+import { yearOf, type YearData } from "../yearReview/model";
 import { Button } from "./Button";
 import { Card } from "./Card";
 import { CollectionCover } from "./CollectionParts";
 import { ErrorCard } from "./ErrorCard";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
+
+const YearReview = lazy(() => import("../yearReview/YearReview").then((m) => ({ default: m.YearReview })));
 
 /** The engine adds to it about once a minute. */
 const AGAIN_MS = 60_000;
@@ -42,6 +45,17 @@ function Shown({ addr }: { addr: string }) {
   const [error, setError] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [saving, setSaving] = useState(false);
+  /** "Play my year", while it is open. */
+  const [year, setYear] = useState<YearData | null>(null);
+  const [opening, setOpening] = useState(false);
+  const here = useRef(true);
+  const yearButton = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -113,6 +127,25 @@ function Shown({ addr }: { addr: string }) {
     }
   };
 
+  const playYear = async (of: number) => {
+    setOpening(true);
+    setNote(null);
+    try {
+      const all = await playHistory(addr, { ...periodRange(of), everyHour: true });
+      if (here.current) setYear(yearOf(all, of, addr, names));
+    } catch (e) {
+      if (here.current) setNote({ ok: false, text: errorText(tr, e) });
+    } finally {
+      if (here.current) setOpening(false);
+    }
+  };
+
+  const closeYear = () => {
+    setYear(null);
+    // It was busy, so without the focus, when the slides opened over it.
+    requestAnimationFrame(() => yearButton.current?.focus({ preventScroll: true }));
+  };
+
   return (
     <Card
       title={tr("play_card_title")}
@@ -134,6 +167,26 @@ function Shown({ addr }: { addr: string }) {
         {!history && !error && <Spinner size={16} />}
         {history && !card && <p className="text-sm text-[var(--color-muted)]">{tr("play_card_none")}</p>}
         {card && <Picture card={card} head={head} sub={sub} addr={addr} />}
+        {card && period !== "all" && (
+          <Button
+            variant="primary"
+            className="self-start"
+            onClick={(e) => {
+              yearButton.current = e.currentTarget;
+              void playYear(period);
+            }}
+            loading={opening}
+            leftIcon={<Play className="h-4 w-4" aria-hidden />}
+            data-testid="play-year"
+          >
+            {tr("year_play")}
+          </Button>
+        )}
+        {year && (
+          <Suspense fallback={null}>
+            <YearReview data={year} onClose={closeYear} />
+          </Suspense>
+        )}
         {note && (
           <p role="status" className={note.ok ? "text-sm text-[var(--color-good)]" : "text-sm text-[var(--color-bad)]"}>
             {note.text}
