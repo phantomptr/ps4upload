@@ -51,6 +51,14 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
             ..Job::default()
         });
     }
+    for (id, label) in st.payload_waits.working() {
+        out.push(Job {
+            id,
+            kind: "job",
+            label,
+            ..Job::default()
+        });
+    }
     for (id, label, done, total) in st.archive_links.working() {
         out.push(Job {
             id: format!("links:{id}"),
@@ -80,8 +88,8 @@ fn job_of_row(row: &Value) -> Option<Job> {
     if row["state"] != "running" {
         return None;
     }
-    // One that waits for an install does nothing; the install counts itself.
-    if row["source"] == "payload" && row["detail"]["state"] != "sending" {
+    // Below: most of the time one only waits.
+    if row["source"] == "payload" {
         return None;
     }
     let transfer = row["source"] == "transfer";

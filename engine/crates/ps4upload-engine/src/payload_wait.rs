@@ -202,10 +202,19 @@ impl PayloadWaits {
         self.jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Whether one is being sent now: work that keeps the computer awake. One that waits is not:
-    /// the install it waits for counts itself, and may be for a PS4 that is off.
-    pub fn any_sending(&self) -> bool {
-        self.lock().values().any(|j| j.state == State::Sending)
+    /// What keeps this computer or phone awake now (id, name): one that is being sent, and one whose
+    /// PS4 installs at this moment, as a device that slept would miss the time to send. Not one that
+    /// waits for a PS4 that is off.
+    pub fn working(&self) -> Vec<(String, String)> {
+        let installs = crate::install_runs::running_hosts();
+        let at_it = |j: &Job| {
+            j.state == State::Sending
+                || (j.state == State::Waiting
+                    && installs.iter().any(|h| plain(h) == plain(&j.console)))
+        };
+        let jobs = self.lock();
+        let all = jobs.iter().filter(|(_, j)| at_it(j));
+        all.map(|(id, j)| (key(id), j.payload.clone())).collect()
     }
 
     /// The rows of `GET /api/jobs`.

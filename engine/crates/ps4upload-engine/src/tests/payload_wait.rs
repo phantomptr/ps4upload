@@ -115,8 +115,11 @@ async fn it_goes_once_when_the_install_is_over_however_it_ended() {
         );
         assert_eq!(j["payload"], "menu.elf");
         assert_eq!(h.sent().len(), before);
-        // The install keeps the computer awake, not what waits for it.
-        assert!(!h.st.payload_waits.any_sending());
+        // The computer stays awake for it, as long as the install runs.
+        assert!(crate::keep_awake::busy(&h.st));
+        assert!(crate::background::jobs(&h.st)
+            .iter()
+            .any(|j| j.label == "menu.elf"));
         if failed {
             install.fail("install_failed", "no", None);
         } else {
@@ -131,7 +134,7 @@ async fn it_goes_once_when_the_install_is_over_however_it_ended() {
         assert_eq!(h.sent().len(), before + 1);
         assert_eq!(h.sent()[before], ELF);
     }
-    assert!(!h.st.payload_waits.any_sending());
+    assert!(h.st.payload_waits.working().is_empty());
     // Nothing to wait for: it goes at once, as a job all the same.
     let id = h.wait(json!({})).await;
     h.until(&id, "state", "sent").await;
@@ -362,6 +365,10 @@ async fn a_request_that_changes_the_ps4_is_waited_for() {
     h.until(&id, "waiting_for", "loader").await;
     a_while().await;
     assert!(h.sent().is_empty());
+    assert!(
+        h.st.payload_waits.working().is_empty(),
+        "no install runs: nothing stays awake for it"
+    );
     drop(request);
     h.until(&id, "state", "sent").await;
 }
