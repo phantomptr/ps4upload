@@ -76,6 +76,7 @@ pub fn busy(st: &AppState) -> bool {
         || crate::sources::fetch::any_running()
         || st.fpkg.any_running()
         || !st.archive_links.working().is_empty()
+        || !st.payload_waits.working().is_empty()
         // Someone plays through this computer from another device: nobody is at this one.
         || crate::join::self_play::playing().is_some()
 }

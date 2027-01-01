@@ -129,6 +129,7 @@ mod own_loader;
 mod pad_link;
 pub mod path_policy;
 pub mod payload_catalog;
+mod payload_wait;
 pub mod payloads;
 pub mod pkg_host;
 pub mod pkg_rename;
@@ -253,6 +254,7 @@ pub struct AppState {
     pub rp: Arc<rp::RpState>,
     /// The consoles a payload is being sent to now (one send at a time per console).
     pub sending: Arc<payloads::Sending>,
+    pub payload_waits: Arc<payload_wait::PayloadWaits>,
     /// The update check (GitHub's releases list, and its last answer).
     pub updates: Arc<update::Updates>,
     /// Background walks of a PS4 folder (disk usage, the cleanup scan).
@@ -347,6 +349,7 @@ impl AppState {
             library: Arc::default(),
             rp: Arc::default(),
             sending: Arc::default(),
+            payload_waits: Arc::default(),
             updates: Arc::default(),
             scans: Arc::default(),
             fpkg: Arc::default(),
@@ -972,6 +975,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/fpkg/unchecked/finish", post(fpkg::finish_unchecked))
         .route("/api/fpkg/unchecked/delete", post(fpkg::delete_unchecked))
         .route("/api/ps4/payloads/send", post(payloads::send))
+        .route("/api/ps4/payloads/waiting", get(payload_wait::list))
+        .route("/api/ps4/payloads/waiting/{id}", get(payload_wait::get))
+        .route(
+            "/api/ps4/payloads/waiting/{id}/cancel",
+            post(payload_wait::cancel),
+        )
         .route("/api/ps4/search", post(search::start))
         .route("/api/ps4/search/{id}", get(search::status))
         .route("/api/ps4/search/{id}/cancel", post(search::cancel))

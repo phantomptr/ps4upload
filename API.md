@@ -211,6 +211,41 @@ answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
 |---|---|
 | `POST /api/mgmt/call` `{"addr","method":400\|"pkg.install","body"?: {...}\|"text","body_b64"?,"timeout_ms"?: 30000}` | `{"ok":true,"method":400,"name":"pkg.install","json"?,"text"?,"b64"}`: one helper method called as it is (for diagnosis, and for what the API has no route for yet). `json` is the answer when it is JSON, `text` when it is other text, `b64` always. The helper's own checks still apply; its errors come back as for any route (`unsupported` for a method it does not have). Names: the methods in `protocol/ps4upload-ava1/MGMT_METHODS.md` |
 
+### A payload that waits for an install
+
+`POST /api/ps4/payloads/send` with `"wait_for_install":true` sends nothing yet and answers `202
+{"job_id","sent":false,"job"}`. The job sends the payload once, when this engine has no install running
+or waiting its turn on that PS4, whether those worked or not (a paused one doesn't count).
+
+| Field | Meaning |
+|---|---|
+| `wait_s` | How long it may wait: 1 to 43200 seconds, 3600 when left out. It holds by the clock too, so nothing goes late after the computer slept |
+| `only_if_running` | A title ID. When the time to send comes and that is not the running game, the job ends as `cancelled` |
+
+Both need `wait_for_install` (400 otherwise), and all three go into the JSON body, not into the address.
+
+| Route | Answers |
+|---|---|
+| `GET /api/ps4/payloads/waiting` | `{"jobs":[{"job_id","job"}]}`: the ones that wait, and the ones that ended lately |
+| `GET /api/ps4/payloads/waiting/{id}` | `{"job_id","job"}` |
+| `POST /api/ps4/payloads/waiting/{id}/cancel` | `{"ok":true,"cancelled","job"}`; `cancelled` is false when it is being sent or is over |
+
+`job.state` says more than `job.status` (`running`, `done`, `failed`). Only `sent` means sent:
+
+- `waiting`: `waiting_for` is `install`, `another_send` (an earlier waiting payload) or `loader` (closed for the
+  moment, in use, or another request changes something on that PS4);
+- `sending`: it can't be cancelled any more;
+- `sent`: the loader's connection took all of it. Whether the program started is for you to check;
+- `failed`, `cancelled`, `expired`: nothing was sent. `error_reason` says why: `loader_unreachable`,
+  `install_lost` (the PS4 stopped answering about its install, which may still go on),
+  `console_resting`, `payload_changed` (another file is in its place), `payload_unreadable`, `game_not_running`,
+  `running_game_unknown`, …;
+- `unknown`: the connection broke during the send. It is not sent again: look at the PS4 first.
+
+An install another device started is not seen. At most 8 wait at once (409 `too_many_waiting`), and a restart of
+the engine drops them. PS4Upload's own helper can't wait (409 `helper_never_waits`). `GET /api/jobs` lists them
+too, with `"source":"payload"`.
+
 ### Payload catalog, sources, updates and rollback
 
 | Route | Answer |
@@ -1813,7 +1848,7 @@ assistant connected to it can do whatever you can on your PS4.
 | Saves and cheats | `saves_list`, `saves_backup`, `saves_restore`, `saves_backups_list`, `saves_auto_backup`, `saves_auto_backup_set`, `saves_auto_backup_run`, `saves_server_list`, `saves_server_fetch`, `cheats_list`, `cheats_get`, `cheats_toggle`, `cheats_add`, `cheats_remove` |
 | Sharing with a friend | `share_status`, `share_create`, `share_decide`, `share_cancel` |
 | Storage | `disk_usage_start`, `disk_usage_status`, `disk_usage_cancel`, `cleanup_scan`, `cleanup_scan_status`, `cleanup_cancel`, `cleanup_apply`, `folder_sizes`, `folder_sizes_measure`, `health_scan`, `health_fix`, `health_junk` |
-| Payloads | `payloads_send`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
+| Payloads | `payloads_send`, `payloads_waiting`, `payloads_waiting_cancel`, `payloads_send_helper`, `payloads_stop_helper`, `payloads_catalog`, `payloads_sources`, `payloads_source_download`, `payloads_updates`, `payloads_updates_check`, `payloads_rollback` |
 | Network sources | `sources_list`, `sources_test`, `sources_browse`, `sources_fetch` |
 | Mesh Drive | `drive_list`, `drive_sync`, `drive_pause` |
 | Temperatures and power | `hw_temps`, `power_control` |

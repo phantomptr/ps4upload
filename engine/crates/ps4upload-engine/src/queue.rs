@@ -781,6 +781,18 @@ impl Queue {
         })
     }
 
+    /// The PS4s an install of a line runs on or is going to by itself. (A paused, failed or stopped
+    /// one is not.)
+    pub(crate) fn installs_ahead(&self) -> Vec<String> {
+        let book = self.book();
+        let ahead = book.items.iter().filter(|i| {
+            i.kind == Kind::Install && matches!(i.status, Status::Queued | Status::Running)
+        });
+        ahead
+            .map(|i| ps4upload_ava1::client::host_of(&i.addr))
+            .collect()
+    }
+
     /// Whether an item waits in this PS4's line, and whether one runs.
     pub(crate) fn line_on(&self, addr: &str) -> (bool, bool) {
         let key = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();

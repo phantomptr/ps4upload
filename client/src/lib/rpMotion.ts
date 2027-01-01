@@ -10,6 +10,7 @@
 // orientation and puts it in the PS4's state packet (ps4upload-rp rp_stream/orientation.rs).
 // Not tried on a PS4 yet.
 
+import { hasReading } from "./motion";
 export interface MotionReading {
   /** mrad/s, in the controller's axes (x right, y up out of its face, z toward the player). */
   gyro: [number, number, number];
@@ -260,6 +261,7 @@ export function setPhoneMotion(on: boolean): void {
   if (phoneStop || typeof window === "undefined") return;
   const ios = isIOS();
   const handler = (e: DeviceMotionEvent) => {
+    if (!hasReading(e)) return;
     const angle = typeof screen !== "undefined" && screen.orientation ? screen.orientation.angle : 0;
     latest = phoneToController(e.rotationRate, e.accelerationIncludingGravity, angle, e.timeStamp, ios);
     latestAt = performance.now();

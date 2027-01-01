@@ -39,7 +39,7 @@ fn host(addr: &str) -> String {
 }
 
 /// Whether the PS4 at `to` is the one met at `from`; none when that is not known.
-async fn same_ps4(st: &AppState, from: &str, to: &str) -> Option<bool> {
+pub(crate) async fn same_ps4(st: &AppState, from: &str, to: &str) -> Option<bool> {
     let c = st.client.as_ref()?;
     let was = c.pinned_key(from)?;
     let now = match c.session(to).await {

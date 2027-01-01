@@ -761,8 +761,11 @@ async fn run_test(st: AppState, t: Arc<Test>, addr: String, mib: u64, local: Pat
             &tuning,
         );
         tokio::pin!(fut);
+        // From its first byte, without the time it takes to begin. Looked for often: on a fast
+        // network all of a small test is sent in a tenth of a second.
+        let began = Instant::now();
         let mut first_byte: Option<Instant> = None;
-        let mut tick = tokio::time::interval(Duration::from_millis(50));
+        let mut tick = tokio::time::interval(Duration::from_millis(2));
         let up = loop {
             tokio::select! {
                 r = &mut fut => break r,
@@ -775,7 +778,7 @@ async fn run_test(st: AppState, t: Arc<Test>, addr: String, mib: u64, local: Pat
                 }
             }
         };
-        let up_secs = first_byte.map_or(0.0, |s| s.elapsed().as_secs_f64());
+        let up_secs = first_byte.unwrap_or(began).elapsed().as_secs_f64();
         if let Err(e) = up {
             return Err((e.message, e.reason));
         }

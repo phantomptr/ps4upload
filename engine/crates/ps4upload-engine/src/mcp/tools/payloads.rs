@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use super::route::{flag, route, text};
+use super::route::{flag, route, text, Route};
 use super::{console, object, Args, Kind, ToolCtx, ToolDef, ToolOutput, ToolResult};
 
 fn port_argument() -> Value {
@@ -97,7 +97,13 @@ pub(super) fn tools() -> Vec<ToolDef> {
             description: "Sends a payload (.elf or .bin, at most 64 MiB) from the engine's \
                           computer to the PS4's loader, which runs it at once. A payload can do \
                           anything on the PS4: only send what the user asked for, and confirm \
-                          first.",
+                          first. With `wait_for_install` nothing is sent yet: it answers with a \
+                          `job_id`, and the payload goes once when no install runs or waits its \
+                          turn on that PS4, whether those worked or not. payloads_waiting follows \
+                          it, payloads_waiting_cancel stops it until the send begins. Only the \
+                          state `sent` means sent; `unknown` means the send broke midway: look at \
+                          the PS4 before sending it again. Waiting payloads are gone when the \
+                          engine restarts. The PS4Upload helper can't wait.",
             kind: Kind::Destructive { idempotent: false },
             schema: object(
                 json!({
@@ -110,10 +116,64 @@ pub(super) fn tools() -> Vec<ToolDef> {
                          only). Only for the ELF loader's file: the engine's own, or one \
                          downloaded in Payloads. Not for port 9021.",
                     ),
+                    "wait_for_install": flag(
+                        "Wait until no install runs or waits its turn on that PS4, then send once.",
+                    ),
+                    "wait_s": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": crate::payload_wait::MAX_WAIT_S,
+                        "description": "With `wait_for_install`: give up after this many seconds. \
+                                        Default 3600.",
+                    },
+                    "only_if_running": text(
+                        "With `wait_for_install`: a title ID, like CUSA00001. When the time to \
+                         send comes and that is not the running game, the job ends as cancelled.",
+                    ),
                 }),
                 &["console", "path"],
             ),
-            run: route!(method: "POST", path: "/api/ps4/payloads/send", done: "Payload sent."),
+            run: |ctx, args| {
+                const NOW: Route = Route {
+                    method: "POST",
+                    path: "/api/ps4/payloads/send",
+                    done: "Payload sent.",
+                    ..Route::DEFAULT
+                };
+                const LATER: Route = Route {
+                    done: "Nothing is sent yet: it goes when that PS4 has no install any more.",
+                    ..NOW
+                };
+                let waits = args.flag("wait_for_install") == Some(true);
+                Box::pin(super::route::run(ctx, args, if waits { &LATER } else { &NOW }))
+            },
+        },
+        ToolDef {
+            name: "payloads_waiting",
+            title: "Payloads that wait for an install",
+            description: "The payloads sent with `wait_for_install`: the ones that wait, and the \
+                          ones that ended lately, each with its state, what it waits for and why \
+                          it ended. Asks no PS4.",
+            kind: Kind::Read,
+            schema: object(json!({}), &[]),
+            run: route!(path: "/api/ps4/payloads/waiting", done: "The waiting payloads."),
+        },
+        ToolDef {
+            name: "payloads_waiting_cancel",
+            title: "Cancel a waiting payload",
+            description: "Ends a payload that still waits for an install; nothing is sent then. \
+                          `cancelled: false` means it is being sent or is over.",
+            kind: Kind::Write { idempotent: true },
+            schema: object(
+                json!({ "id": text("The `job_id` payloads_send answered with.") }),
+                &["id"],
+            ),
+            run: route!(
+                method: "POST",
+                path: "/api/ps4/payloads/waiting/{id}/cancel",
+                in_query: true,
+                done: "Asked it to stop."
+            ),
         },
         ToolDef {
             name: "payloads_send_helper",

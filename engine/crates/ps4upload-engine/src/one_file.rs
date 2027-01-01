@@ -33,6 +33,11 @@ const MARKER: &[u8; 16] = b"PS4UPLOAD-CARRY1";
 /// Its numbers: the room, how long the helper is packed and unpacked, its CRC-32.
 const NUMBERS: usize = 16;
 
+/// Whether `image` is the loader with a helper in it.
+pub(crate) fn has_room_for_a_helper(image: &[u8]) -> bool {
+    image.windows(MARKER.len()).any(|w| w == MARKER)
+}
+
 pub const BIN_NAME: &str = "ps4upload-helper.bin";
 /// Where GoldHEN's LaunchPad looks for payloads.
 const FOLDER: &str = "/data/payloads";

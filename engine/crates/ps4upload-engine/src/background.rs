@@ -51,6 +51,14 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
             ..Job::default()
         });
     }
+    for (id, label) in st.payload_waits.working() {
+        out.push(Job {
+            id,
+            kind: "job",
+            label,
+            ..Job::default()
+        });
+    }
     for (id, label, done, total) in st.archive_links.working() {
         out.push(Job {
             id: format!("links:{id}"),
@@ -78,6 +86,10 @@ pub fn jobs(st: &AppState) -> Vec<Job> {
 /// A row of `GET /api/jobs` that runs now.
 fn job_of_row(row: &Value) -> Option<Job> {
     if row["state"] != "running" {
+        return None;
+    }
+    // Below: most of the time one only waits.
+    if row["source"] == "payload" {
         return None;
     }
     let transfer = row["source"] == "transfer";

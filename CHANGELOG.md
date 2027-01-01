@@ -6,6 +6,26 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+### API and AI agents
+
+- **A payload can wait for an install to finish.** With `wait_for_install`, the API and the `payloads_send` tool send it
+  once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
+  game. Without the option nothing changes. Not tested on a PS4 yet.
+
+### Speed test
+
+- **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test
+  was over in a moment.
+
+### Play
+
+- **The controller's own gyro works on devices without motion sensors.** On a PlayStation Portal, for example, empty
+  readings of the device could hold it still. Not tried on a Portal by us.
+
+---
+
+## 14.0.25
+
 ### Activity & Logs
 
 - **Play my year.** A new button under your year in **Activity & Logs › Stats** opens full-screen slides: your five most

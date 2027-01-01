@@ -369,13 +369,12 @@ pub async fn signin(State(st): State<AppState>, Json(b): Json<SigninBody>) -> Re
     );
     let send = crate::payloads::send(
         State(st.clone()),
+        axum::extract::RawQuery(None),
         Json(crate::payloads::SendBody {
             addr: Some(addr.clone()),
             path: Some(path),
             port: b.port,
-            force: false,
-            confirm: false,
-            raw: false,
+            ..Default::default()
         }),
     )
     .await;
