@@ -19,6 +19,7 @@ import { errorWords, useActivity } from "../state/activity";
 import { useConsoleRuntime } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { formatNumber } from "../lib/formatDate";
+import { acceptFiles } from "../lib/platform";
 
 /** Users › Sign in to PlayStation Network (offline): the user using the PS4 now, with the
  * PS4 keeping a backup of everything the sign-in changes first, and an undo. */
@@ -315,7 +316,7 @@ function SigninDialog({
             {pickInBrowser && (
               <div className="flex flex-col gap-2">
                 <p className="text-[var(--color-muted)]">{tr("np_web_pick")}</p>
-                <BrowserPick accept=".elf,.ELF" onStaged={(paths) => void (paths[0] && checkPicked(paths[0]))} />
+                <BrowserPick accept={acceptFiles(".elf,.ELF")} onStaged={(paths) => void (paths[0] && checkPicked(paths[0]))} />
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">

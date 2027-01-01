@@ -40,6 +40,11 @@ What's new in PS4Upload, written for humans.
 - **Cancel really cancels.** A place that was just being saved was kept all the same.
 - A full disk no longer costs you the sign-in to Baidu, and a Google Drive folder with many shortcuts opens faster.
 
+### iPhone and iPad
+
+- **You can pick payload files in Safari.** In the web UI, files such as .elf and .bin were greyed out on an iPhone or
+  iPad. Not tried on one yet.
+
 ### Play
 
 - The Cheats tab no longer shows the last game's cheats when the game changes while a cheat is being switched.
