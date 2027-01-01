@@ -227,7 +227,10 @@ impl EntrySink for Writer<'_> {
                 "a file in the archive is shorter than the archive says",
             ));
         }
-        out.flush().map_err(|e| self.failed(&to, e))?;
+        // On the disk before the list says it is unpacked: a power cut must not leave a short package.
+        out.flush()
+            .and_then(|()| out.get_ref().sync_all())
+            .map_err(|e| self.failed(&to, e))?;
         self.whole += 1;
         Ok(())
     }

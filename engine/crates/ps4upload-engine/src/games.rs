@@ -439,10 +439,20 @@ pub struct IconQuery {
     #[serde(alias = "host", alias = "console")]
     addr: Option<String>,
     title_id: Option<String>,
+    /// `back`: the large picture behind the game; left out: its icon.
+    kind: Option<String>,
 }
 
-/// `GET /api/ps4/games/icon?addr=&title_id=CUSA12345` → the title's icon0.png. Kept on disk
-/// while its size and time on the PS4 are unchanged.
+/// A title's pictures on the PS4.
+#[derive(Clone, Copy, PartialEq)]
+enum Picture {
+    Icon,
+    Back,
+}
+
+/// `GET /api/ps4/games/icon?addr=&title_id=CUSA12345[&kind=back]` → the title's icon0.png, or with
+/// `back` the large picture behind it (404 for a title without one). Kept on disk while its size and
+/// time on the PS4 are unchanged, and for when the PS4 is off or the title is gone from it.
 pub async fn icon(State(st): State<AppState>, Query(q): Query<IconQuery>) -> Response {
     let Some(addr) = need_addr(q.addr) else {
         return missing_addr();
@@ -458,7 +468,11 @@ pub async fn icon(State(st): State<AppState>, Query(q): Query<IconQuery>) -> Res
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    let bytes = match icon_png(&st, &c, &addr, &id).await {
+    let which = match q.kind.as_deref() {
+        Some("back") => Picture::Back,
+        _ => Picture::Icon,
+    };
+    let bytes = match picture(&st, &c, &addr, &id, which).await {
         Ok(b) => b,
         Err(r) => return *r,
     };
@@ -480,25 +494,54 @@ pub(crate) async fn icon_png(
     addr: &str,
     id: &str,
 ) -> Result<Vec<u8>, Box<Response>> {
+    picture(st, c, addr, id, Picture::Icon).await
+}
+
+async fn picture(
+    st: &AppState,
+    c: &Client,
+    addr: &str,
+    id: &str,
+    which: Picture,
+) -> Result<Vec<u8>, Box<Response>> {
+    let (file, kept_as) = match which {
+        Picture::Icon => ("icon0.png", format!("{id}-")),
+        Picture::Back => ("pic1.png", format!("{id}_back-")),
+    };
+    let dir = work_dir(st, addr).join("icons");
+    let kept = || -> Vec<PathBuf> {
+        let all = std::fs::read_dir(&dir).into_iter().flatten().flatten();
+        all.filter(|e| e.file_name().to_string_lossy().starts_with(&kept_as))
+            .map(|e| e.path())
+            .collect()
+    };
     let mut found = None;
     for p in [
-        format!("/user/appmeta/{id}/icon0.png"),
-        format!("/user/appmeta/external/{id}/icon0.png"),
+        format!("/user/appmeta/{id}/{file}"),
+        format!("/user/appmeta/external/{id}/{file}"),
     ] {
-        if let Ok(s) = stamp_of(c, addr, &p).await {
-            found = Some((p, s));
-            break;
+        match stamp_of(c, addr, &p).await {
+            Ok(s) => {
+                found = Some((p, s));
+                break;
+            }
+            Err(ava1::Ava1Error::Refused { .. }) => {}
+            // The PS4 does not answer: not waited for a second time.
+            Err(_) => break,
         }
     }
     let Some((path, (size, mtime))) = found else {
+        // The PS4 is off, or the title is gone from it: as it was last seen.
+        if let Some(b) = kept().iter().find_map(|p| std::fs::read(p).ok()) {
+            return Ok(b);
+        }
         return Err(Box::new(api_err(
             StatusCode::NOT_FOUND,
             "not_found",
             "this title has no icon on the PS4",
         )));
     };
-    let dir = work_dir(st, addr).join("icons");
-    let cached = dir.join(format!("{id}-{size}-{mtime}.png"));
+    let cached = dir.join(format!("{kept_as}{size}-{mtime}.png"));
     let bytes = match std::fs::read(&cached) {
         Ok(b) => b,
         Err(_) => {
@@ -508,14 +551,8 @@ pub(crate) async fn icon_png(
             };
             if std::fs::create_dir_all(&dir).is_ok() {
                 // An older picture of the same title goes: one file per title.
-                if let Ok(rd) = std::fs::read_dir(&dir) {
-                    for e in rd.flatten() {
-                        let n = e.file_name();
-                        let n = n.to_string_lossy();
-                        if n.starts_with(&format!("{id}-")) {
-                            let _ = std::fs::remove_file(e.path());
-                        }
-                    }
+                for old in kept() {
+                    let _ = std::fs::remove_file(old);
                 }
                 let _ = std::fs::write(&cached, &b);
             }

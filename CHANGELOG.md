@@ -6,6 +6,53 @@ What's new in PS4Upload, written for humans.
 
 ## Unreleased
 
+### Activity & Logs
+
+- **Play my year.** A new button under your year in **Activity & Logs › Stats** opens full-screen slides: your five most
+  played games with their own art, your biggest month and day, most days in a row and the time you usually play. **Save
+  as HTML** keeps it all in one file that opens in any browser. It shows what PS4Upload counted, so time played while
+  the app was closed is missing. Not tested on a PS4 yet.
+- Game pictures now stay when the PS4 is off or a game was deleted.
+
+### Transfers
+
+- **Safer after interruptions.** A new version of our transfer code (AVA1 1.0.37) fixes many rare cases found by breaking
+  transfers thousands of times: connections that drop, drives that are pulled out or get full, power cuts. Some of them
+  could leave an old or a mixed file and call it done. Send the new helper to your PS4 as well for the full effect;
+  unfinished transfers go on. Not tested on a real PS4 yet.
+- **Small files are faster.** Downloading folders with many small files is two to seven times as fast, depending on your
+  drive, and a single small file no longer waits at the end.
+- **Moving on the PS4 never deletes too much.** A move now only removes what is surely in the new place.
+- **Cancel cleans up.** After you cancel a copy or move on the PS4, its unfinished files are gone.
+
+### Links
+
+- **One archive's downloads are no longer deleted with another's.** With `Game.rar` and `Game.part1.rar` in one list,
+  installing the first also deleted the parts of the second, which then had to be downloaded again.
+- **A damaged unpacked package is unpacked again.** After a power cut it could come out empty, and **Retry** never
+  helped although the archive was fine.
+- A package that has the same name as one inside an archive of the same list is now installed too.
+
+### Shared Folders
+
+- **An SMB address is only tried as SMB.** `smb://pc/Games` could be tried as SFTP first, with your password.
+- **A cloud drive whose sign-in has ended offers Sign in right away.** Before, you had to press Refresh.
+- **Cancel really cancels.** A place that was just being saved was kept all the same.
+- A full disk no longer costs you the sign-in to Baidu, and a Google Drive folder with many shortcuts opens faster.
+
+### iPhone and iPad
+
+- **You can pick payload files in Safari.** In the web UI, files such as .elf and .bin were greyed out on an iPhone or
+  iPad. Not tried on one yet.
+
+### Play
+
+- The Cheats tab no longer shows the last game's cheats when the game changes while a cheat is being switched.
+
+---
+
+## 14.0.23
+
 - **A deleted add-on is gone from the list at once.** Right after deleting one on a game's page, a refresh could still
   show it for a moment. Not tested on a PS4 yet.
 - **Wake & sign in says when Remote Play is off.** It now tells you that, and where to turn it on, instead of a system

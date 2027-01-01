@@ -23,7 +23,7 @@ fn parts_and_first_volumes_are_told_by_name() {
     for no in ["a.pkg", "a.7z.001", "a.txt", "a.run", "a.r1"] {
         assert!(!is_archive_part(no), "{no}");
     }
-    assert_eq!(rar_part("My.Game.part03.rar").unwrap().0, "my.game");
+    assert_eq!(rar_part("My.Game.part03.rar").unwrap().0, "my.game.part");
     assert_eq!(rar_part("My.Game.r07").unwrap().0, "my.game");
 }
 
@@ -103,6 +103,44 @@ fn downloads_are_sorted_into_archives_and_packages() {
     };
     none.plan();
     assert_eq!(none.code.as_deref(), Some("nothing_to_install"));
+}
+
+/// What is installed of one is deleted: never the parts of the other, which only share a name.
+#[test]
+fn a_rar_and_a_set_of_parts_with_the_same_name_are_two() {
+    let names = ["Game.rar", "Game.part1.rar", "Game.part2.rar", "Game.r00"];
+    let mut l = List {
+        links: names.map(done).into(),
+        ..List::default()
+    };
+    l.plan();
+    let of = |at: usize| l.units[at].downloads(&l.links).collect::<Vec<_>>();
+    assert_eq!(of(0), ["Game.rar", "Game.r00"]);
+    assert_eq!(of(1), ["Game.part1.rar", "Game.part2.rar"]);
+    // The one does not stand in for the other's first part.
+    let mut l = List {
+        links: ["Game.rar", "Game.part2.rar"].map(done).into(),
+        ..List::default()
+    };
+    l.plan();
+    assert_eq!(l.code.as_deref(), Some("no_first_part"));
+}
+
+#[test]
+fn a_download_called_like_an_unpacked_file_is_installed_too() {
+    let mut l = List {
+        links: vec![done("g.zip")],
+        ..List::default()
+    };
+    l.plan();
+    l.units[0].files = vec!["a.pkg".to_string()];
+    l.links.push(done("a.pkg"));
+    l.plan();
+    assert_eq!(l.units.len(), 2);
+    assert_eq!(l.units[1].files, ["a.pkg"]);
+    // And only once.
+    l.plan();
+    assert_eq!(l.units.len(), 2);
 }
 
 /// A package of a test list: its tier, its title and how far it is.

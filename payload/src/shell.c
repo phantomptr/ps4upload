@@ -25,6 +25,7 @@
 #include "notify.h"
 #include "path_policy.h"
 #include "proc_list.h"
+#include "settle.h"
 #include "sys_log.h"
 
 #ifndef SHELL_HOST_TEST
@@ -1210,6 +1211,7 @@ static int c_rm(sh_t *s) {
             continue;
         }
         if (!(w = calloc(1, sizeof *w))) return 1;
+        (void)settle_uploads(path);
         w->visit = v_rm;
         w->out = &s->b;
         w->cmd = "rm";
@@ -1353,6 +1355,11 @@ static int c_mv(sh_t *s) {
         if (shell_path(from, "..", from_up, sizeof from_up) == 0 && shell_path(to, "..", to_up, sizeof to_up) == 0 &&
             stat(from_up, &au) == 0 && stat(to_up, &tu) == 0 && au.st_dev == a.st_dev && tu.st_dev == a.st_dev &&
             (lstat(to, &t) != 0 || t.st_dev == a.st_dev)) {
+            if (settle_uploads(from) != 0) {
+                say(&s->b, "mv: %s: files of an upload there are not finished yet, try again\n", s->argv[i]);
+                bad = 1;
+                continue;
+            }
             if (rename(from, to) == 0) continue;
             if (errno != EXDEV) {
                 say(&s->b, "mv: %s -> %s: %s\n", s->argv[i], to, strerror(errno));

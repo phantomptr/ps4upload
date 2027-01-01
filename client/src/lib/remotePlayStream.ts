@@ -3570,12 +3570,12 @@ export class RemotePlayStream {
         const tools = this.toolsNow();
         const t0 = performance.now();
         this.useNetwork(d.pass);
-        d.pass.begin();
         let to: { w: number; h: number } | null;
         try {
           const band = cropRect(fw, fh, tools.crop219).h;
           shape = fw / band;
           to = upscales(tools) ? upscaleSize({ w: fw, h: band }, this.boxPx()) : null;
+          if (to && this.pace?.work) d.pass.begin(); // Only what watchChip ends.
           out = d.pass.render(frame, fw, fh, tools, to, this.compareAt);
           this.input = "frame";
         } catch (e) {
@@ -3687,8 +3687,8 @@ export class RemotePlayStream {
         const band = cropRect(fw, fh, tools.crop219).h;
         this.useNetwork(d.pass);
         const drawFrom = performance.now();
-        d.pass.begin();
         const to = upscales(tools) ? upscaleSize({ w: fw, h: band }, this.boxPx()) : null;
+        if (to && this.pace?.work) d.pass.begin();
         let out: { w: number; h: number };
         try {
           out = d.pass.render(planes, fw, fh, tools, to, this.compareAt);

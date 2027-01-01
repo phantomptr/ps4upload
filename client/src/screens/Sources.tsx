@@ -144,6 +144,8 @@ export function ServersSection() {
       const r = await testSource(s.id);
       setTests((t) => ({ ...t, [s.id]: r }));
       setStatus((m) => ({ ...m, [s.id]: serverStatus(r) }));
+      // The sign-in may have ended: the list says so, and then offers to sign in again.
+      if (isCloud(s.protocol) && !r.ok) await load();
     } catch (e) {
       setTests((t) => ({ ...t, [s.id]: { ok: false, error: errorText(tr, e), reason: "", hint: "", hostKey: "" } }));
     }
@@ -246,6 +248,7 @@ export function ServersSection() {
           addr={ps4?.addr}
           onClose={() => setBrowsing(null)}
           onNotice={setNotice}
+          onCloudFailed={load}
         />
       )}
 
@@ -965,11 +968,14 @@ function Browser({
   addr,
   onClose,
   onNotice,
+  onCloudFailed,
 }: {
   source: Source;
   addr?: string;
   onClose: () => void;
   onNotice: (n: Notice) => void;
+  /** A cloud drive's folder could not be read: its sign-in may have ended. */
+  onCloudFailed: () => Promise<void>;
 }) {
   const tr = useTr();
   const { confirm, dialog } = useConfirm();
@@ -1002,12 +1008,14 @@ function Browser({
         setCursor(page.nextCursor);
       })
       .catch((e: unknown) => {
-        if (!gone) setError(e);
+        if (gone) return;
+        setError(e);
+        if (isCloud(source.protocol)) void onCloudFailed();
       });
     return () => {
       gone = true;
     };
-  }, [source.id, dir, attempt]);
+  }, [source.id, source.protocol, dir, attempt, onCloudFailed]);
 
   // The folder on show: a next page that arrives after another folder was opened is not that
   // folder's (its names would be listed, and installed or sent, as if they were in this one).
@@ -1025,6 +1033,7 @@ function Browser({
       setCursor(page.nextCursor);
     } catch (e) {
       if (shown.current === at) setError(e);
+      if (isCloud(source.protocol)) void onCloudFailed();
     } finally {
       setLoadingMore(false);
     }

@@ -254,13 +254,17 @@ fn step(list: &mut List, warn: bool, text: &str) {
     }
 }
 
-/// The set a RAR's part belongs to (lower case), and whether it is the first of it.
+/// The set a RAR's part belongs to (lower case), and whether it is the first of it. `a.rar` (with
+/// `a.r00`…) and `a.part1.rar` are two sets, whatever their names share: the files of one are
+/// deleted once it is installed.
 fn rar_part(name: &str) -> Option<(String, bool)> {
     let name = name.to_ascii_lowercase();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if let Some(stem) = name.strip_suffix(".rar") {
         return Some(match stem.rsplit_once(".part") {
-            Some((set, n)) if digits(n) => (set.to_string(), n.trim_start_matches('0') == "1"),
+            Some((set, n)) if digits(n) => {
+                (format!("{set}.part"), n.trim_start_matches('0') == "1")
+            }
             _ => (stem.to_string(), true),
         });
     }
@@ -439,7 +443,11 @@ impl List {
             let known = self
                 .units
                 .iter()
-                .any(|u| u.archive.as_ref() == Some(name) || u.files.contains(name));
+                // The files of an archive's unit came out of it: a download may be called the same.
+                .any(|u| match &u.archive {
+                    Some(archive) => archive == name,
+                    None => u.files.contains(name),
+                });
             if known {
                 continue;
             }
@@ -2031,8 +2039,14 @@ pub async fn retry(
                 return;
             }
             u.status = Status::Waiting;
-            (u.error, u.code) = (None, None);
             u.checked = false;
+            // A package that came out damaged (the computer lost power, say): out of the archive again.
+            let damaged = ["not_a_package", "incomplete"];
+            let bad = |c: &Option<String>| c.as_deref().is_some_and(|c| damaged.contains(&c));
+            if bad(&u.code) || u.packages.iter().any(|p| bad(&p.code)) {
+                u.unpacked = false;
+            }
+            (u.error, u.code) = (None, None);
             for p in &mut u.packages {
                 if matches!(p.status, Status::Failed | Status::Cancelled) {
                     p.status = Status::Waiting;

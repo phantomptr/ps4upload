@@ -53,3 +53,28 @@ test("the page fits a phone", async ({ page }) => {
     await page.screenshot(shot("thanks-phone"));
   }
 });
+
+test("its heart is red and filled in the menus, on the open page too", async ({ page }) => {
+  await mockEngine(page, () => undefined);
+  await openScreen(page, "/thanks", "Thank you");
+  const red = (el: Element) => {
+    const s = getComputedStyle(el);
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--color-bad)";
+    const want = getComputedStyle(probe).color;
+    probe.remove();
+    return s.color === want && s.fill === want;
+  };
+  const heart = page.locator('a[href$="/thanks"] .lucide-heart').first();
+  expect(await heart.evaluate(red)).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/heart-sidebar.png` });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openScreen(page, "/more", "More");
+  const inMore = page.locator('main a[href$="/thanks"] .lucide-heart');
+  await expect(inMore).toHaveCount(1);
+  expect(await inMore.evaluate(red)).toBe(true);
+  if (process.env.SHOTS) {
+    await inMore.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/heart-more.png` });
+  }
+});

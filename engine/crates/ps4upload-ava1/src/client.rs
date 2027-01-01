@@ -36,6 +36,9 @@ const HANDSHAKE_TIMEOUT_AWAY: Duration = Duration::from_secs(12);
 const STATUS_TIMEOUT_AWAY: Duration = Duration::from_secs(8);
 /// A management call's bound.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
+/// A rename first puts the small files of a finished upload in their places, for up to 20 s
+/// (payload settle.h).
+const RENAME_TIMEOUT: Duration = Duration::from_secs(30);
 /// `node.status`'s bound: a helper answers it in milliseconds.
 pub const STATUS_TIMEOUT: Duration = Duration::from_secs(3);
 /// `node.shutdown`'s bound (the payload send gives the whole ask 5 s).
@@ -794,7 +797,7 @@ impl Client {
             console,
             gen::METHOD_FS_RENAME,
             &req.to_bytes()?,
-            CALL_TIMEOUT,
+            RENAME_TIMEOUT,
         )
         .await
         .map(|_| ())

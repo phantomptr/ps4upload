@@ -13,6 +13,7 @@ import { droppedPayload, fileName, usePayloadsStore, type RecentPayload } from "
 import { useLangStore, useTr } from "../../state/lang";
 import PlaylistsPanel from "./PlaylistsPanel";
 import type { PayloadSend, SendResult } from "./usePayloadSend";
+import { acceptFiles } from "../../lib/platform";
 
 const fieldClass =
   "min-h-10 rounded-[var(--radius-field)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm";
@@ -123,7 +124,7 @@ export default function SendPanel({ addr, sender }: { addr: string; sender: Payl
           <div className="mb-4 flex flex-col gap-3">
             <p className="text-sm text-[var(--color-muted)]">{tr("payloads_web_hint")}</p>
             <BrowserPick
-              accept=".elf,.bin,.ELF,.BIN"
+              accept={acceptFiles(".elf,.bin,.ELF,.BIN")}
               onStaged={(paths) => {
                 const path = droppedPayload(paths);
                 if (path) void send(path, true);

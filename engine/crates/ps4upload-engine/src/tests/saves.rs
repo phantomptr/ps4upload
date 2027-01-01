@@ -762,3 +762,32 @@ async fn an_emptied_folder_pushes_out_no_backup() {
         "{v}"
     );
 }
+
+/// A year shows games that are gone by now, and may be looked at while the PS4 is off.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_games_pictures_stay_when_they_are_gone_from_the_ps4() {
+    let node = TestNode::start().await;
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let png = |what: &str| format!("\u{89}PNG {what}").into_bytes();
+    let meta = "/user/appmeta/CUSA00001";
+    node.put(&format!("{meta}/icon0.png"), png("icon"));
+    node.put(&format!("{meta}/pic1.png"), png("back"));
+    node.put("/user/appmeta/external/CUSA00002/icon0.png", png("two"));
+    let icon = |id: &str| format!("/api/ps4/games/icon?addr=127.0.0.1&title_id={id}");
+    let back = |id: &str| format!("{}&kind=back", icon(id));
+    let get = |path: String| async move {
+        let (code, _, body) = raw(a, "GET", &path, b"").await;
+        (code, body)
+    };
+    for _ in 0..2 {
+        assert_eq!(get(icon("CUSA00001")).await, (200, png("icon")));
+        assert_eq!(get(back("CUSA00001")).await, (200, png("back")));
+        // The second time round the PS4 has neither.
+        let _ = std::fs::remove_dir_all(node.local_path(meta));
+    }
+    // A game without a large picture is not given its icon instead.
+    assert_eq!(get(icon("CUSA00002")).await, (200, png("two")));
+    assert_eq!(get(back("CUSA00002")).await.0, 404);
+}

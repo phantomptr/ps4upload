@@ -372,6 +372,42 @@ async fn an_install_whose_end_is_unknown_is_not_repeated() {
     assert_eq!(again.node.link_installs().len(), 1);
 }
 
+/// As a power cut can leave it: the list says unpacked, and the package is empty.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_unpacked_package_comes_out_of_the_archive_again() {
+    let zip = zip_of(&[("a.pkg", &pkg("CUSA00001", "GD", "01.00"))]);
+    let host = Host::start(&[("g.zip", zip)]).await;
+    let s = set("links-damaged", &["CUSA00001"]).await;
+    let id = s.add(&[host.link("g.zip")], json!({ "keep": true })).await;
+    let l = s.until(&id, "done").await;
+    let next = s.next_start();
+    let file = next.join(FILE);
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    let unit = &mut kept["lists"][0]["units"][0];
+    assert_eq!(unit["unpacked"], true, "{unit}");
+    (unit["status"], unit["checked"]) = (json!("waiting"), json!(false));
+    unit["packages"] = json!([]);
+    let at = format!("unpacked-{}", &unit["id"].as_str().unwrap()[..8]);
+    let package = folder(&l).join(at).join("a.pkg");
+    std::fs::write(&file, kept.to_string()).unwrap();
+    std::fs::write(&package, b"").unwrap();
+    let mut st = s.st.clone();
+    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&next)));
+    // A new engine: it starts its own work.
+    st.transfers = Arc::default();
+    let again = Set {
+        a: start(st.clone()).await,
+        st,
+        ..s
+    };
+    let l = again.until(&id, "failed").await;
+    assert_eq!(l["units"][0]["packages"][0]["code"], "not_a_package", "{l}");
+    again.press(&id, "retry", json!({})).await;
+    again.until(&id, "done").await;
+    assert!(std::fs::metadata(&package).unwrap().len() > 0);
+    assert_eq!(again.node.link_installs().len(), 2);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_list_opens_no_link_into_the_home_network() {
     let host = Host::start(&[("a.pkg", pkg("CUSA00001", "GD", "01.00"))]).await;

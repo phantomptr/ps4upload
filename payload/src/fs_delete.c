@@ -20,6 +20,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "path_policy.h"
+#include "settle.h"
 #include "text_name.h"
 
 #define DEL_PATH_MAX 1024
@@ -181,6 +182,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     }
     d->dev = st.st_dev;
     ava1_op_message(c, "deleting");
+    (void)settle_uploads(d->path);
     remove_tree(d, &st, 0);
     if (ava1_op_cancelled(c)) {
         ava1_op_message(c, "cancelled");

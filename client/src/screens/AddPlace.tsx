@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, FolderOpen, ListChecks, LockOpen, Plug, ShieldCheck, SlidersHorizontal } from "lucide-react";
 
-import { addSource, listSourceShares, testSourceForm, type CloudProtocol, type CloudService, type ServerProtocol, type Source, type SourceForm } from "../api/engine";
+import { addSource, deleteSource, listSourceShares, testSourceForm, type CloudProtocol, type CloudService, type ServerProtocol, type Source, type SourceForm } from "../api/engine";
 import { Button, Spinner } from "../components";
 import { Dialog } from "../components/Dialog";
 import { PlaceIcon } from "../components/PlaceIcon";
@@ -201,7 +201,9 @@ export function AddPlace({
     }
     const unc = smb && a.scheme === "smb" && a.path && !share.trim();
     if (unc) setShare(a.path.slice(1));
-    const plain = unc ? a.host + (a.port ? `:${a.port}` : "") : a.plain;
+    // Still an SMB address: without that, the other protocols would be tried first.
+    const host = a.host.includes(":") ? `[${a.host}]` : a.host;
+    const plain = unc ? `smb://${host}${a.port ? `:${a.port}` : ""}` : a.plain;
     if (plain !== address.trim()) setAddress(plain);
   };
 
@@ -229,8 +231,13 @@ export function AddPlace({
       if (found.kind === "ok") {
         setTrying("save");
         const saved = await addSource(found.form);
+        if (gone()) {
+          // Cancelled or closed while it was being saved: nobody asked for it any more.
+          await deleteSource(saved.id);
+          return;
+        }
         logAction(`sources: added ${saved.id} (${saved.protocol}), found by trying`);
-        if (!gone()) onAdded(saved, found.form.protocol as ServerProtocol);
+        onAdded(saved, found.form.protocol as ServerProtocol);
         return;
       }
       if (found.kind === "auth") setRefused(signIn);
