@@ -744,7 +744,10 @@ fn refused(status: u16, message: String) -> UploadError {
         gen::ERR_VERIFY => "verify",
         _ => "refused",
     };
-    let m = if message.is_empty() {
+    let m = if status == gen::ERR_STALLED {
+        // The PS4 only ends such an upload: it is this side that sent nothing.
+        format!("no data was sent for too long, so the PS4 ended the upload: {message}")
+    } else if message.is_empty() {
         format!("the PS4 refused the upload (status {status})")
     } else {
         format!("the PS4 refused the upload: {message}")
@@ -1203,6 +1206,16 @@ mod tests {
             .unwrap_err();
             assert_eq!(e.reason, crate::archive::DAMAGED, "{name}: {e}");
         }
+    }
+
+    #[test]
+    fn a_silent_source_is_not_called_a_refusal() {
+        let e = refused(gen::ERR_STALLED, "no data for 120 s".into());
+        assert_eq!(e.reason, "refused");
+        assert!(e.message.starts_with("no data was sent"), "{e}");
+        assert!(refused(gen::ERR_IO, "x".into())
+            .message
+            .contains("refused the upload"));
     }
 
     #[test]

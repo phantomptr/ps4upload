@@ -11,6 +11,7 @@ fn main() {
     for f in [
         "pkg_header.c",
         "zip_index.c",
+        "text_name.c",
         "inflate.c",
         "apps_json.c",
         "plog.c",
