@@ -162,6 +162,26 @@ else
 fi
 echo "PR #$PR merged"
 
+# Waits until run $1 is over, looking every $2 seconds; true when it succeeded. A look that gets no
+# answer is only tried again (`gh run watch` gives up on one time-out while the run goes on), for
+# up to half an hour of them in a row.
+wait_run() {
+  local s lost=0
+  while :; do
+    if s="$(gh run view -R "$REPO" "$1" --json status,conclusion --jq '.status + " " + (.conclusion // "")' 2>/dev/null)"; then
+      lost=0
+      case "$s" in
+        "completed success") return 0 ;;
+        completed*) return 1 ;;
+      esac
+    else
+      lost=$((lost + $2))
+      [ "$lost" -lt 1800 ] || { echo "no answer from GitHub about run $1 for half an hour" >&2; return 1; }
+    fi
+    sleep "$2"
+  done
+}
+
 step "5. Tag v$V and publish"
 # This dispatch's own run: run ids only grow, so the first one newer than the newest before it.
 BEFORE="$(gh run list -R "$REPO" --workflow release-tag.yml --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
@@ -177,7 +197,7 @@ for _ in $(seq 1 30); do
 done
 [ -n "$TAG_RUN" ] || fail "no release-tag run appeared: gh run list -R $REPO --workflow release-tag.yml"
 echo "release-tag run $TAG_RUN"
-gh run watch -R "$REPO" "$TAG_RUN" --exit-status --interval 15 >/dev/null \
+wait_run "$TAG_RUN" 15 \
   || fail "release-tag failed: gh run view -R $REPO $TAG_RUN --log-failed"
 echo "tagged v$V"
 PUB=""
@@ -189,7 +209,7 @@ for _ in $(seq 1 30); do
 done
 [ -n "$PUB" ] || fail "no publish run for v$V appeared"
 echo "publish run $PUB (about 30 minutes)"
-gh run watch -R "$REPO" "$PUB" --exit-status --interval 60 >/dev/null \
+wait_run "$PUB" 60 \
   || fail "publish failed: gh run view -R $REPO $PUB --log-failed"
 
 step "6. Check every file, then make it the latest"
@@ -202,7 +222,7 @@ for try in 1 2 3; do
   echo "$MISSING"
   [ "$try" -lt 3 ] || fail "v$V stays a draft: the files above are still missing. To go without them: scripts/release/verify-release.sh v$V --publish"
   sleep 180
-  gh run watch -R "$REPO" "$PUB" --interval 60 >/dev/null || true
+  wait_run "$PUB" 60 || true
 done
 scripts/release/verify-release.sh "v$V" --publish \
   || fail "v$V stays a draft: fix what is named above, then scripts/release/verify-release.sh v$V --publish"
