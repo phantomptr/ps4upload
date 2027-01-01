@@ -3,11 +3,13 @@
 //! install of this engine runs or waits its turn on that PS4, or ends without sending it.
 //!
 //! - It watches the engine's own record of installs and asks the PS4 nothing while it waits, except
-//!   once whether an install at another address is on the same PS4.
-//! - Every check is made again right before the send, and the file must still be the one that was
+//!   whether an install at another address is on the same PS4.
+//! - Every check is made again right before the send, the ones that need no PS4 before every connect
+//!   to its loader (a loader that is closed for a moment is tried for a while), and the file must still be the one that was
 //!   named: another build in its place is not sent.
 //! - One waiting payload per PS4 goes at a time, in the order they came.
-//! - Cancel and the expiry hold until the send begins. A send whose end is not known is never made
+//! - An install the PS4 stopped answering about may still go on there: the job ends, unsent.
+//! - Cancel and the expiry hold until the loader is connected to. A send whose end is not known is never made
 //!   again: the job says so.
 //! - In memory only: a payload must not go out as a surprise after an engine restart.
 //! - Never PS4Upload's helper: nothing replaces a running helper while nobody is looking.
@@ -200,9 +202,10 @@ impl PayloadWaits {
         self.jobs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Whether one waits or is being sent: work that keeps the computer awake.
-    pub fn any(&self) -> bool {
-        self.lock().values().any(|j| !j.state.over())
+    /// Whether one is being sent now: work that keeps the computer awake. One that waits is not:
+    /// the install it waits for counts itself, and may be for a PS4 that is off.
+    pub fn any_sending(&self) -> bool {
+        self.lock().values().any(|j| j.state == State::Sending)
     }
 
     /// The rows of `GET /api/jobs`.
@@ -300,6 +303,19 @@ impl PayloadWaits {
         }
     }
 
+    /// A connect to the loader failed: nothing is under way, and it can be cancelled again.
+    fn back(&self, id: &str) {
+        if let Some(job) = self
+            .lock()
+            .get_mut(id)
+            .filter(|j| j.state == State::Sending)
+        {
+            job.state = State::Waiting;
+            job.waiting_for = Some(LOADER);
+            publish(id, job);
+        }
+    }
+
     /// From here on the job is sent and can't be cancelled. False: it ended, or its time is up.
     fn claim(&self, id: &str) -> bool {
         if !matches!(self.next(id), Next::Go) {
@@ -355,6 +371,7 @@ struct Order {
     file_sha: String,
     console: String,
     only_if_running: Option<String>,
+    started_at_ms: u64,
 }
 
 /// Starts the job of a send that waits: 202 with its id, or why it is not taken.
@@ -368,6 +385,22 @@ pub(crate) fn start(st: &AppState, b: &SendBody, p: &Checked, wait: Wait) -> Res
             HELPER_NEVER_WAITS,
         );
     }
+    // `192.168.1.5:9130`: the loader's port is `port`, and nothing would answer at such an address.
+    let host = ps4upload_ava1::client::host_of(&p.addr);
+    if p.addr.trim().trim_matches(['[', ']']) != host {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "addr is the PS4's address without a port",
+        );
+    }
+    if p.image.is_empty() {
+        return api_err(
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+            "the payload is empty",
+        );
+    }
     let Ok(id) = ava1::keys::random_bytes::<16>() else {
         return api_err(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -378,7 +411,7 @@ pub(crate) fn start(st: &AppState, b: &SendBody, p: &Checked, wait: Wait) -> Res
     let id = ava1::hex::encode(&id);
     let started_at_ms = crate::logs::now_ms();
     let console = plain(&p.addr);
-    let busy = busy_hosts(st).contains(&console);
+    let busy = busy_hosts(st).iter().any(|h| plain(h) == console);
     let job = Job {
         number: 0,
         state: State::Waiting,
@@ -413,41 +446,74 @@ pub(crate) fn start(st: &AppState, b: &SendBody, p: &Checked, wait: Wait) -> Res
         file_sha: p.file_sha.clone(),
         console,
         only_if_running: wait.only_if_running,
+        started_at_ms,
     };
     tokio::spawn(run(st.clone(), id.clone(), order));
     let answer = json!({ "job_id": id, "sent": false, "job": view });
     (StatusCode::ACCEPTED, Json(answer)).into_response()
 }
 
-/// The PS4s an install runs on or is going to, by this engine's own record.
+/// The PS4s an install runs on or is going to, by this engine's own record, as they were written.
 fn busy_hosts(st: &AppState) -> BTreeSet<String> {
     let mut all = crate::install_runs::running_hosts();
     all.extend(st.queue.installs_ahead());
-    all.extend(st.archive_links.installing_on());
-    all.iter().map(|h| plain(h)).collect()
-}
-
-/// Whether an install holds the PS4 at `console`. An address that is not this one is asked about
-/// once: the PS4 may have two.
-async fn installing(st: &AppState, console: &str, same: &mut HashMap<String, bool>) -> bool {
-    let hosts = busy_hosts(st);
-    if hosts.contains(console) {
-        return true;
-    }
-    for h in hosts {
-        let is = match same.get(&h) {
-            Some(is) => *is,
-            None => {
-                let is = crate::console_move::same_ps4(st, &h, console).await == Some(true);
-                same.insert(h, is);
-                is
-            }
+    for (host, items) in st.archive_links.installing_on() {
+        let paused = |id: &String| {
+            let item = st.queue.item(id);
+            item.is_some_and(|i| i.status == crate::queue::Status::Paused)
         };
-        if is {
-            return true;
+        if !items.iter().any(paused) {
+            all.push(host);
         }
     }
-    false
+    all.into_iter().collect()
+}
+
+/// How soon a PS4 that could not be told from this one is asked about again.
+const ASK_AGAIN: Duration = Duration::from_secs(60);
+
+/// Which other addresses are this PS4 too: it may have two, or a name.
+struct Addresses {
+    console: String,
+    /// With when it was asked, for one that is not known.
+    same: Mutex<HashMap<String, (bool, Option<Instant>)>>,
+}
+
+impl Addresses {
+    fn known(&self, host: &str) -> Option<bool> {
+        if plain(host) == self.console {
+            return Some(true);
+        }
+        let same = self.same.lock().unwrap_or_else(|e| e.into_inner());
+        let (is, asked) = same.get(host)?;
+        asked.is_none_or(|t| t.elapsed() < ASK_AGAIN).then_some(*is)
+    }
+
+    /// Whether one of `hosts` is this PS4. Asks about those nobody has told yet.
+    async fn among(&self, st: &AppState, hosts: impl IntoIterator<Item = String>) -> bool {
+        for h in hosts {
+            let is = match self.known(&h) {
+                Some(is) => is,
+                None => {
+                    let said = crate::console_move::same_ps4(st, &h, &self.console).await;
+                    let is = said == Some(true);
+                    let asked = said.is_none().then(Instant::now);
+                    let mut same = self.same.lock().unwrap_or_else(|e| e.into_inner());
+                    same.insert(h, (is, asked));
+                    is
+                }
+            };
+            if is {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Whether the PS4 is free, as far as it is known without asking anything.
+    fn free(&self, st: &AppState) -> bool {
+        busy_hosts(st).iter().all(|h| self.known(h) == Some(false))
+    }
 }
 
 /// A job whose task is gone (it panicked) does not stay running.
@@ -466,26 +532,42 @@ impl Drop for EndOnDrop {
 async fn run(st: AppState, id: String, order: Order) {
     let waits = st.payload_waits.clone();
     let _end = EndOnDrop(waits.clone(), id.clone());
-    let mut same = HashMap::new();
+    let addr = order.body.addr.clone().unwrap_or_default();
+    let addresses = Arc::new(Addresses {
+        console: order.console.clone(),
+        same: Mutex::default(),
+    });
+    let mut first = true;
     loop {
+        if !std::mem::take(&mut first) {
+            tokio::time::sleep(LOOK).await;
+        }
         match waits.next(&id) {
             Next::Over => return,
             Next::NotItsTurn => {
                 waits.waits_for(&id, ANOTHER_SEND);
-                tokio::time::sleep(LOOK).await;
                 continue;
             }
             Next::Go => {}
         }
-        if installing(&st, &order.console, &mut same).await {
+        if addresses.among(&st, busy_hosts(&st)).await {
             waits.waits_for(&id, INSTALL);
-            tokio::time::sleep(LOOK).await;
             continue;
         }
-        let addr = order.body.addr.clone().unwrap_or_default();
+        let lost = crate::install_runs::lost_since(order.started_at_ms);
+        if addresses.among(&st, lost).await {
+            let why = "The PS4 stopped answering about its install, which may still go on, so \
+                       nothing was sent. Look at the PS4.";
+            waits.end(&id, State::Waiting, failed("install_lost", why));
+            return;
+        }
+        // A request that changes something there runs: an install may be about to begin in it.
+        if crate::audit::changes(&addr) > 0 {
+            waits.waits_for(&id, LOADER);
+            continue;
+        }
         let Some(_slot) = st.sending.take(&addr) else {
             waits.waits_for(&id, LOADER);
-            tokio::time::sleep(LOOK).await;
             continue;
         };
         let payload = match ready(&st, &order).await {
@@ -495,43 +577,57 @@ async fn run(st: AppState, id: String, order: Order) {
                 return;
             }
         };
-        // Last: the checks took a moment, and an install may have begun in it.
-        if installing(&st, &order.console, &mut same).await {
-            continue;
-        }
-        if !waits.claim(&id) {
-            continue;
-        }
+        // For whoever looks whether something changes on that PS4, as a send of its own request is.
+        let _changing = crate::audit::Changing::begin([addr.clone()]);
+        let gate = ps4upload_core::payload::Gate {
+            take: {
+                let (st, waits, id) = (st.clone(), waits.clone(), id.clone());
+                let (addr, addresses) = (addr.clone(), addresses.clone());
+                // (One change is this send.)
+                Arc::new(move || {
+                    addresses.free(&st) && crate::audit::changes(&addr) <= 1 && waits.claim(&id)
+                })
+            },
+            give_back: {
+                let (waits, id) = (waits.clone(), id.clone());
+                Arc::new(move || waits.back(&id))
+            },
+        };
         let pass = crate::helper_send::Pass::new(false, false);
-        match crate::payloads::deliver(&st, payload, pass).await {
+        match crate::payloads::deliver(&st, payload, pass, Some(gate)).await {
             Ok(sent) => waits.sent(&id, sent.bytes),
+            Err(Undelivered::Failed(e)) if ps4upload_core::payload::was_held(&e) => continue,
             Err(e) => {
-                waits.end(&id, State::Sending, ending(e));
+                // Only from the connect on may anything have been sent.
+                if !waits.end(&id, State::Sending, unknown(&said(&e))) {
+                    waits.end(&id, State::Waiting, ending(e));
+                }
             }
         }
         return;
     }
 }
 
-fn ending(e: Undelivered) -> Ending {
+fn said(e: &Undelivered) -> String {
     match e {
-        Undelivered::Refused(r) => failed(
+        Undelivered::Refused(r) => format!("HTTP {}", r.status()),
+        Undelivered::Failed(e) | Undelivered::Internal(e) => e.clone(),
+    }
+}
+
+/// Of a send that never reached the loader.
+fn ending(e: Undelivered) -> Ending {
+    let why = said(&e);
+    match e {
+        Undelivered::Refused(_) => failed(
             "send_refused",
-            format!(
-                "The PS4 was not fit for a send (HTTP {}), so nothing was sent.",
-                r.status()
-            ),
+            format!("This is not a PS4 that takes a payload now, so nothing was sent. ({why})"),
         ),
-        // Nothing took the connection, or the name led nowhere.
-        Undelivered::Failed(e)
-            if ps4upload_core::payload::loader_not_answering(&e) || e.starts_with("resolve ") =>
-        {
-            failed(
-                "loader_unreachable",
-                format!("The PS4's loader did not answer, so nothing was sent. ({e})"),
-            )
-        }
-        Undelivered::Failed(e) | Undelivered::Internal(e) => unknown(&e),
+        Undelivered::Failed(_) => failed(
+            "loader_unreachable",
+            format!("The PS4's loader did not answer, so nothing was sent. ({why})"),
+        ),
+        Undelivered::Internal(_) => failed("internal", format!("{why}. Nothing was sent.")),
     }
 }
 

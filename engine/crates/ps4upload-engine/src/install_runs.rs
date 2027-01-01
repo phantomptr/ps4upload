@@ -180,10 +180,20 @@ pub fn running_on(host: &str) -> bool {
         })
 }
 
-/// The PS4s an install the engine follows runs on.
+/// The PS4s an install the engine follows runs on, as they were written.
 pub(crate) fn running_hosts() -> Vec<String> {
     let all = recent().into_iter().filter(|r| r.state == "running");
-    all.map(|r| ps4upload_ava1::client::host_of(&r.addr).to_ascii_lowercase())
+    all.map(|r| ps4upload_ava1::client::host_of(&r.addr))
+        .collect()
+}
+
+/// The PS4s that stopped answering about an install since `since_ms`: it may still go on there.
+pub(crate) fn lost_since(since_ms: u64) -> Vec<String> {
+    let lost = recent().into_iter().filter(|r| {
+        r.reason.as_deref() == Some("install_lost")
+            && r.finished_at_ms.is_some_and(|at| at >= since_ms)
+    });
+    lost.map(|r| ps4upload_ava1::client::host_of(&r.addr))
         .collect()
 }
 

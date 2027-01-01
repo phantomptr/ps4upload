@@ -115,10 +115,8 @@ async fn it_goes_once_when_the_install_is_over_however_it_ended() {
         );
         assert_eq!(j["payload"], "menu.elf");
         assert_eq!(h.sent().len(), before);
-        assert!(
-            crate::keep_awake::busy(&h.st),
-            "the computer stays awake for it"
-        );
+        // The install keeps the computer awake, not what waits for it.
+        assert!(!h.st.payload_waits.any_sending());
         if failed {
             install.fail("install_failed", "no", None);
         } else {
@@ -133,7 +131,7 @@ async fn it_goes_once_when_the_install_is_over_however_it_ended() {
         assert_eq!(h.sent().len(), before + 1);
         assert_eq!(h.sent()[before], ELF);
     }
-    assert!(!h.st.payload_waits.any());
+    assert!(!h.st.payload_waits.any_sending());
     // Nothing to wait for: it goes at once, as a job all the same.
     let id = h.wait(json!({})).await;
     h.until(&id, "state", "sent").await;
@@ -255,6 +253,10 @@ async fn what_can_not_wait_is_refused_and_nothing_goes() {
     let plain = body(json!({ "addr": h.addr, "path": h.path, "port": h.port }));
     let in_query = format!("{SEND}?wait_for_install=true");
     assert_eq!(req(h.a, "POST", &in_query, &plain).await.0, 400);
+    let with_port = format!("{}:9130", h.addr);
+    assert_eq!(h.ask(json!({ "addr": with_port })).await.0, 400);
+    let empty = h.dir.file("empty.bin", b"");
+    assert_eq!(h.ask(json!({ "path": empty })).await.0, 400);
     let helper = h.dir.file("helper.elf", b"\x7FELF..AVA1TRUST..");
     let (code, v) = h.ask(json!({ "path": helper })).await;
     assert_eq!(
@@ -286,4 +288,80 @@ async fn what_can_not_wait_is_refused_and_nothing_goes() {
     install.finish("ok");
     a_while().await;
     assert!(h.sent().is_empty());
+}
+
+/// A loader that is closed for a moment is tried for a while. Meanwhile the send is not under way:
+/// an install that begins then is waited for, and it can be cancelled.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_closed_loader_is_tried_but_not_past_a_new_install_or_a_cancel() {
+    let mut st = state(None);
+    st.lifecycle = Arc::new(Lifecycle {
+        refused_retry: Duration::from_secs(20),
+        ..(*st.lifecycle).clone()
+    });
+    let Some(h) = here("pw-gate", "127.0.15.7", st).await else {
+        return;
+    };
+    let port = closed_port();
+    let id = h.wait(json!({ "port": port })).await;
+    h.until(&id, "waiting_for", "loader").await;
+    let install = h.install();
+    h.until(&id, "waiting_for", "install").await;
+    // Now it opens, and nothing goes into the install.
+    let l = TcpListener::bind((h.addr, port)).unwrap();
+    l.set_nonblocking(true).unwrap();
+    a_while().await;
+    assert!(l.accept().is_err(), "not even a connect");
+    install.finish("ok");
+    h.until(&id, "state", "sent").await;
+    drop(l);
+
+    let id = h.wait(json!({ "port": port })).await;
+    h.until(&id, "waiting_for", "loader").await;
+    let way = format!("/api/ps4/payloads/waiting/{id}/cancel");
+    let mut cancelled = false;
+    // (Not in the moment of a connect.)
+    for _ in 0..50 {
+        cancelled = req(h.a, "POST", &way, b"").await.1["cancelled"] == true;
+        if cancelled {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(cancelled);
+    let l = TcpListener::bind((h.addr, port)).unwrap();
+    l.set_nonblocking(true).unwrap();
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    assert!(l.accept().is_err());
+    assert_eq!(h.job(&id).await["state"], "cancelled");
+}
+
+/// The PS4's installer may go on after the helper is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_install_nobody_hears_of_any_more_ends_the_wait() {
+    let Some(h) = here("pw-lost", "127.0.15.8", state(None)).await else {
+        return;
+    };
+    let install = h.install();
+    let id = h.wait(json!({})).await;
+    h.until(&id, "waiting_for", "install").await;
+    install.fail("install_lost", "no answer", None);
+    let j = h.until(&id, "state", "failed").await;
+    assert_eq!(j["error_reason"], "install_lost", "{j}");
+    assert!(h.sent().is_empty());
+}
+
+/// An install route looks at the PS4 for some seconds before its install is on record.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_that_changes_the_ps4_is_waited_for() {
+    let Some(h) = here("pw-request", "127.0.15.9", state(None)).await else {
+        return;
+    };
+    let request = crate::audit::Changing::begin([h.addr.to_string()]);
+    let id = h.wait(json!({})).await;
+    h.until(&id, "waiting_for", "loader").await;
+    a_while().await;
+    assert!(h.sent().is_empty());
+    drop(request);
+    h.until(&id, "state", "sent").await;
 }

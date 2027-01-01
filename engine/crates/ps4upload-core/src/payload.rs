@@ -99,6 +99,31 @@ pub struct Lifecycle {
     pub probe: Duration,
     /// A send making no progress for this long is given up.
     pub stall: Duration,
+    /// Asked before every connect to the loader: a send nobody waits for may have to hold back.
+    pub gate: Option<Gate>,
+}
+
+/// Whether a send may still go, asked right before each connect to the loader. (Not after it: a
+/// loader that takes a connection and gets nothing may run that nothing.)
+#[derive(Clone)]
+pub struct Gate {
+    /// From a yes on, the send counts as under way.
+    pub take: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+    /// That connect failed: nothing was sent, and nothing is under way.
+    pub give_back: std::sync::Arc<dyn Fn() + Send + Sync>,
+}
+
+impl std::fmt::Debug for Gate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Gate")
+    }
+}
+
+const HELD: &str = "held back by the sender";
+
+/// Whether a send failed because its [`Gate`] said no. Nothing was sent then.
+pub fn was_held(err: &str) -> bool {
+    err == HELD
 }
 
 impl Default for Lifecycle {
@@ -121,6 +146,7 @@ impl Default for Lifecycle {
             instance_every: Duration::from_millis(500),
             probe: Duration::from_millis(800),
             stall: Duration::from_secs(20),
+            gate: None,
         }
     }
 }
@@ -496,6 +522,9 @@ fn connect_loader(host: &str, port: u16, lc: &Lifecycle) -> Result<TcpStream, St
     loop {
         let mut last = String::new();
         let mut refused = false;
+        if lc.gate.as_ref().is_some_and(|g| !(g.take)()) {
+            return Err(HELD.into());
+        }
         for sa in &targets {
             match TcpStream::connect_timeout(sa, lc.connect_timeout) {
                 Ok(s) => return Ok(s),
@@ -504,6 +533,9 @@ fn connect_loader(host: &str, port: u16, lc: &Lifecycle) -> Result<TcpStream, St
                     last = format!("connect {addr}: {e}");
                 }
             }
+        }
+        if let Some(g) = &lc.gate {
+            (g.give_back)();
         }
         if !refused || Instant::now() >= until {
             return Err(last);

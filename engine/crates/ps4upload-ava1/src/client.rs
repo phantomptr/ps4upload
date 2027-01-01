@@ -1148,7 +1148,8 @@ fn pinned_hosts(text: &str, key: &[u8; 32]) -> Vec<String> {
 fn pinned_in(text: &str, host: &str) -> Option<[u8; 32]> {
     text.lines()
         .filter_map(|l| l.split_once(' '))
-        .find(|(h, _)| *h == host)
+        // (A name may be typed in capitals one time and not the next.)
+        .find(|(h, _)| h.eq_ignore_ascii_case(host))
         .and_then(|(_, k)| ava1::hex::decode(k.trim()))
         .and_then(|k| k.try_into().ok())
 }

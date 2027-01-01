@@ -80,6 +80,10 @@ fn job_of_row(row: &Value) -> Option<Job> {
     if row["state"] != "running" {
         return None;
     }
+    // One that waits for an install does nothing; the install counts itself.
+    if row["source"] == "payload" && row["detail"]["state"] != "sending" {
+        return None;
+    }
     let transfer = row["source"] == "transfer";
     let detail = &row["detail"];
     // A copy from another PS4 is a transfer too, but not an upload from this device.

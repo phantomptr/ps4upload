@@ -788,7 +788,9 @@ impl Queue {
         let ahead = book.items.iter().filter(|i| {
             i.kind == Kind::Install && matches!(i.status, Status::Queued | Status::Running)
         });
-        ahead.map(|i| i.console.clone()).collect()
+        ahead
+            .map(|i| ps4upload_ava1::client::host_of(&i.addr))
+            .collect()
     }
 
     /// Whether an item waits in this PS4's line, and whether one runs.

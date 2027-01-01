@@ -150,7 +150,7 @@ pub async fn send(
         return busy();
     };
     let (port, pass) = (p.port, crate::helper_send::Pass::new(b.confirm, b.force));
-    match deliver(&st, p, pass).await {
+    match deliver(&st, p, pass, None).await {
         Ok(sent) => Json(json!({
             "ok": true,
             "bytes": sent.bytes,
@@ -298,6 +298,7 @@ pub(crate) async fn deliver(
     st: &AppState,
     p: Checked,
     pass: crate::helper_send::Pass,
+    gate: Option<payload::Gate>,
 ) -> Result<payload::SentPayload, Undelivered> {
     let named = p.file_name();
     let Checked {
@@ -333,7 +334,10 @@ pub(crate) async fn deliver(
     }
     crate::helper_send::announce(st, &addr, &image).await;
     crate::nexhen::before_send(st, &addr);
-    let lc = st.lifecycle.clone();
+    let lc = payload::Lifecycle {
+        gate,
+        ..(*st.lifecycle).clone()
+    };
     let addr2 = addr.clone();
     let r = if elf {
         // An ELF goes the helper's way: the helper itself is stamped and replaces the running one.

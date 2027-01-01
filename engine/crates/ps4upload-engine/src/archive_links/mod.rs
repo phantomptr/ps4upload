@@ -774,14 +774,22 @@ impl ArchiveLinks {
     }
 
     /// The PS4s a list is installing on: its downloads are there, and an archive or package of it is
-    /// at work or comes next. Between two of them no install runs, and one is about to.
-    pub(crate) fn installing_on(&self) -> Vec<String> {
+    /// at work or comes next. Between two of them no install runs, and one is about to. With each
+    /// the queue items its running packages have: one that is paused there holds the list.
+    pub(crate) fn installing_on(&self) -> Vec<(String, Vec<String>)> {
         let book = self.book();
         let at_it = book.lists.iter().filter(|l| {
             let next = |u: &Unit| matches!(u.status, Status::Running | Status::Waiting);
             l.install && l.planned && book.drivers.contains(&l.id) && l.units.iter().any(next)
         });
-        at_it.map(|l| l.console.clone()).collect()
+        let items = |l: &List| {
+            let all = l.units.iter().flat_map(|u| &u.packages);
+            let running = all.filter(|p| p.status == Status::Running);
+            running.filter_map(|p| p.queue_item.clone()).collect()
+        };
+        at_it
+            .map(|l| (ps4upload_ava1::client::host_of(&l.addr), items(l)))
+            .collect()
     }
 
     /// Whether a list of the PS4 at `addr` has something left to do or to retry.

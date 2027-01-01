@@ -215,7 +215,7 @@ answering. `PS4UPLOAD_HELPER_LOG_MIRROR=0` turns it off.
 
 `POST /api/ps4/payloads/send` with `"wait_for_install":true` sends nothing yet and answers `202
 {"job_id","sent":false,"job"}`. The job sends the payload once, when this engine has no install running
-or waiting its turn on that PS4, whether those worked or not.
+or waiting its turn on that PS4, whether those worked or not (a paused one doesn't count).
 
 | Field | Meaning |
 |---|---|
@@ -232,10 +232,12 @@ Both need `wait_for_install` (400 otherwise), and all three go into the JSON bod
 
 `job.state` says more than `job.status` (`running`, `done`, `failed`). Only `sent` means sent:
 
-- `waiting`: `waiting_for` is `install`, `another_send` (an earlier waiting payload) or `loader` (in use);
+- `waiting`: `waiting_for` is `install`, `another_send` (an earlier waiting payload) or `loader` (closed for the
+  moment, in use, or another request changes something on that PS4);
 - `sending`: it can't be cancelled any more;
 - `sent`: the loader's connection took all of it. Whether the program started is for you to check;
 - `failed`, `cancelled`, `expired`: nothing was sent. `error_reason` says why: `loader_unreachable`,
+  `install_lost` (the PS4 stopped answering about its install, which may still go on),
   `console_resting`, `payload_changed` (another file is in its place), `payload_unreadable`, `game_not_running`,
   `running_game_unknown`, …;
 - `unknown`: the connection broke during the send. It is not sent again: look at the PS4 first.

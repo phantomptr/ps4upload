@@ -201,6 +201,13 @@ pub(crate) fn changing(addr: &str) -> bool {
         .contains(&host)
 }
 
+/// How many changes of that PS4 run now.
+pub(crate) fn changes(addr: &str) -> usize {
+    let host = ps4upload_ava1::client::host_of(addr).to_ascii_lowercase();
+    let g = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+    g.iter().filter(|h| **h == host).count()
+}
+
 /// The other PS4 of a copy between two (`to`).
 fn to_in_json(bytes: &[u8]) -> Option<String> {
     let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
