@@ -413,6 +413,9 @@ impl Store {
     /// `replacing`, only while the saved refresh token is still that one: a refresh that ends after
     /// the person signed out, or in again, must not bring the old sign-in back. `by_service`: a
     /// sign-in taken away was ended there, not by the person here. Whether anything was changed.
+    ///
+    /// A renewed sign-in that can't be written (a full disk) is an error too, but goes on working
+    /// and is written with the next change: where a refresh token works once, the old one is used up.
     pub fn set_tokens(
         &self,
         id: &str,
@@ -436,8 +439,15 @@ impl Store {
             return Ok(false);
         }
         *ended = new.is_none() && by_service;
+        let renewed = replacing.is_some() && new.is_some();
         *tokens = new;
-        self.commit(&mut st, old)?;
+        if renewed {
+            self.save(&st, &old).inspect_err(|_| {
+                self.untidy.store(true, Ordering::SeqCst);
+            })?;
+        } else {
+            self.commit(&mut st, old)?;
+        }
         Ok(true)
     }
 

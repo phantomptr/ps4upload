@@ -278,3 +278,37 @@ test("a cloud drive is added with a key of one's own, and signed in to with the 
   expect(await page.content()).not.toContain("not-a-real-secret");
   expect(errors).toEqual([]);
 });
+
+test("a cloud drive whose sign-in ends while it is open offers to sign in again", async ({ page }) => {
+  let ended = false;
+  await mockEngine(page, (path) => {
+    if (path === "/api/sources")
+      return {
+        body: {
+          sources: [
+            {
+              id: "my-drive-3c4d",
+              name: "My Drive",
+              protocol: "gdrive",
+              host: "",
+              port: 443,
+              share: "",
+              user: "client-id.example",
+              has_secret: true,
+              cloud: { sign_in: ended ? "again" : "ok", account: "me@example.test" },
+            },
+          ],
+        },
+      };
+    if (path === "/api/sources/browse") {
+      ended = true;
+      return { status: 502, body: { error: "Sign-in failed: the sign-in has expired", reason: "cloud_signed_out" } };
+    }
+    return undefined;
+  });
+  await openScreen(page, "/shared-folders", "Shared Folders");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(signIn).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse", exact: true }).click();
+  await expect(signIn).toBeVisible();
+});

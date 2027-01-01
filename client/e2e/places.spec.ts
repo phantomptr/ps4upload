@@ -187,3 +187,44 @@ for (const [name, lang] of [
     await shot(page, `9-phone-${name}-silent`);
   });
 }
+
+test("an SMB address stays one: nothing but SMB gets the password", async ({ page }) => {
+  const { tried, saved } = await open(page, { test: (f) => (f.source.protocol === "smb" ? OK : undefined) });
+  await add(page);
+  // SFTP is the first a Linux computer is asked.
+  await box(page, "linux").click();
+  await box(page, "address").fill("smb://192.0.2.20/Games");
+  await box(page, "address").blur();
+  await expect(box(page, "address")).toHaveValue("smb://192.0.2.20");
+  await box(page, "user").fill("me");
+  await box(page, "password").fill("hunter2");
+  await box(page, "connect").click();
+  await expect(page.getByText("is connected with SMB")).toBeVisible();
+  expect(tried).toEqual(["smb"]);
+  expect(saved()).toMatchObject({ source: { protocol: "smb", host: "192.0.2.20", share: "Games" } });
+});
+
+test("cancelled while it is being saved, a place is not kept", async ({ page }) => {
+  await open(page, { test: (f) => (f.source.protocol === "smb" ? OK : undefined) });
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const removed: string[] = [];
+  await page.route("**/api/sources", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.route("**/api/sources/new-1a2b", async (route) => {
+    removed.push(route.request().method());
+    await route.fulfill({ json: {} });
+  });
+  await add(page);
+  await box(page, "linux").click();
+  await box(page, "address").fill("smb://192.0.2.20/Games");
+  const saving = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/sources"));
+  await box(page, "connect").click();
+  await saving;
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  release();
+  await expect.poll(() => removed).toEqual(["DELETE"]);
+  await expect(page.getByText("is connected with SMB")).toHaveCount(0);
+});
