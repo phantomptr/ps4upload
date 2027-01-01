@@ -17,6 +17,7 @@
 #include "ava1_wire.h"
 #include "fs_commit.h"
 #include "path_policy.h"
+#include "settle.h"
 #include "text_name.h"
 
 #define FS_PATH_MAX 1024u
@@ -286,6 +287,7 @@ int mgmt_fs_rename(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, siz
             return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_source_is_mount_point");
     }
     if (src.st_dev != dir.st_dev) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
+    settle_uploads(from);
     if (rename(from, to) != 0) {
         if (errno == EXDEV) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
         return errno_error(out, cap, out_len, "fs_move_failed", errno);

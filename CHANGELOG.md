@@ -14,6 +14,17 @@ What's new in PS4Upload, written for humans.
   the app was closed is missing. Not tested on a PS4 yet.
 - Game pictures now stay when the PS4 is off or a game was deleted.
 
+### Transfers
+
+- **Safer after interruptions.** A new version of our transfer code (AVA1 1.0.36) fixes many rare cases found by breaking
+  transfers thousands of times: connections that drop, drives that are pulled out or get full, power cuts. Some of them
+  could leave an old or a mixed file and call it done. Send the new helper to your PS4 as well for the full effect;
+  unfinished transfers go on. Not tested on a real PS4 yet.
+- **Small files are faster.** Downloading folders with many small files is two to seven times as fast, depending on your
+  drive, and a single small file no longer waits at the end.
+- **Moving on the PS4 never deletes too much.** A move now only removes what is surely in the new place.
+- **Cancel cleans up.** After you cancel a copy or move on the PS4, its unfinished files are gone.
+
 ### Links
 
 - **One archive's downloads are no longer deleted with another's.** With `Game.rar` and `Game.part1.rar` in one list,

@@ -20,6 +20,7 @@
 
 #include "path_policy.h"
 #include "pkg_serve.h"
+#include "settle.h"
 
 #ifndef MC_HOST_TEST
 #include "apps.h"
@@ -289,6 +290,7 @@ int mc_delete(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {
         snprintf(why, cap, "not_allowed");
         return -1;
     }
+    settle_uploads(it->path);
     switch (it->kind) {
     case MC_EMPTY:
         if (!S_ISDIR(st.st_mode)) {
