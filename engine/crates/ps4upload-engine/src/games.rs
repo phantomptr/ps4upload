@@ -520,9 +520,14 @@ async fn picture(
         format!("/user/appmeta/{id}/{file}"),
         format!("/user/appmeta/external/{id}/{file}"),
     ] {
-        if let Ok(s) = stamp_of(c, addr, &p).await {
-            found = Some((p, s));
-            break;
+        match stamp_of(c, addr, &p).await {
+            Ok(s) => {
+                found = Some((p, s));
+                break;
+            }
+            Err(ava1::Ava1Error::Refused { .. }) => {}
+            // The PS4 does not answer: not waited for a second time.
+            Err(_) => break,
         }
     }
     let Some((path, (size, mtime))) = found else {
