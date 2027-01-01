@@ -12,6 +12,11 @@ What's new in PS4Upload, written for humans.
   once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
   game. Without the option nothing changes. Not tested on a PS4 yet.
 
+### Speed test
+
+- **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test
+  was over in a moment.
+
 ### Play
 
 - **The controller's own gyro works on devices without motion sensors.** On a PlayStation Portal, for example, empty
