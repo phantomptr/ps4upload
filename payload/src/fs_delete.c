@@ -182,7 +182,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     }
     d->dev = st.st_dev;
     ava1_op_message(c, "deleting");
-    settle_uploads(d->path);
+    (void)settle_uploads(d->path);
     remove_tree(d, &st, 0);
     if (ava1_op_cancelled(c)) {
         ava1_op_message(c, "cancelled");

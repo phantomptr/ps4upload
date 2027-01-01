@@ -928,6 +928,8 @@ export async function renamePath(
   opts?: RequestOptions,
 ): Promise<void> {
   await request("/api/ps4/fs/rename", {
+    // The PS4 first puts the files of a finished upload in their places.
+    timeoutMs: 35_000,
     method: "POST",
     json: { addr, from, to },
     ...opts,
