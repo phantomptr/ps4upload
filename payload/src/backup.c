@@ -1,6 +1,8 @@
 /* Console snapshots: see backup.h. After PS5Upload's backup.c. */
 #include "backup.h"
 
+#include "dir_next.h"
+
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -290,9 +292,9 @@ static void prune(const char *tagdir, int64_t keep, int partial) {
         DIR *d = opendir(tagdir);
         struct dirent *e;
         long long oldest = 0;
-        int count = 0, have = 0, have_partial = 0;
+        int count = 0, have = 0, have_partial = 0, err;
         if (!d) return;
-        while ((e = readdir(d))) {
+        while ((e = dir_next(d, &err)) != NULL) {
             long long ts;
             int part;
             if (!is_time_name(e->d_name)) continue;
@@ -308,6 +310,7 @@ static void prune(const char *tagdir, int64_t keep, int partial) {
             }
         }
         closedir(d);
+        if (err) return; /* the oldest may be among those that were not read */
         if (count <= BACKUPS_KEEP_PER_TAG || !have || (partial && !have_partial)) return;
         snprintf(path, sizeof path, "%s/%lld", tagdir, oldest);
         if (remove_snapshot(path) != 0) return; /* it would come round for ever */
