@@ -7,6 +7,11 @@ const engine = vi.hoisted(() => ({
   folder: "ok" as "ok" | "away",
   added: [] as string[],
   removed: [] as string[],
+  deleted: [] as string[],
+}));
+vi.mock("../lib/onPs4Packages", async (orig) => ({
+  ...(await orig<typeof import("../lib/onPs4Packages")>()),
+  readAutoRemove: () => true,
 }));
 vi.mock("../api/engine", async (orig) => ({
   ...(await orig<typeof import("../api/engine")>()),
@@ -16,6 +21,15 @@ vi.mock("../api/engine", async (orig) => ({
   },
   addToQueue: async (_addr: string, kind: string) => void engine.added.push(kind),
   removeQueueItem: async (id: string) => void engine.removed.push(id),
+  listGames: async () => [],
+  deletePath: async (_addr: string, path: string) => {
+    engine.deleted.push(path);
+    return "job1";
+  },
+  // The delete is taken, and fails on the PS4.
+  waitForDelete: async () => {
+    throw new Error("fs_delete_in_use_errno_16");
+  },
 }));
 vi.mock("../lib/folderNames", () => ({
   namesIn: async () => {
@@ -31,7 +45,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
   vi.stubGlobal("window", { location: { origin: "http://x" } });
-  Object.assign(engine, { list: { items: [], consoles: [] }, looks: 0, folder: "ok", added: [], removed: [] });
+  Object.assign(engine, { list: { items: [], consoles: [] }, looks: 0, folder: "ok", added: [], removed: [], deleted: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -64,4 +78,20 @@ it("reads the queue slowly while nothing in it can run, and at once after a chan
   expect(engine.looks).toBe(3);
   await vi.advanceTimersByTimeAsync(4000);
   expect(engine.looks).toBe(5);
+});
+
+it("says when a copy could not be deleted after its install", async () => {
+  const { useInstallQueue } = await import("./installQueue");
+  const { useToasts } = await import("./toasts");
+  const copy = (status: string) =>
+    parseQueueItem({ id: "i2", console: A, addr: A, kind: "install", label: "x", status, request: { path: "/data/pkg/x.pkg" } });
+  engine.list = { items: [copy("running")], consoles: [{ console: A, state: "running" }] };
+  void useInstallQueue.getState().refresh();
+  await vi.advanceTimersByTimeAsync(10);
+  engine.list = { items: [copy("done")], consoles: [] };
+  void useInstallQueue.getState().refresh();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(engine.deleted).toEqual(["/data/pkg/x.pkg"]);
+  const said = useToasts.getState().toasts.filter((t) => t.tone === "critical");
+  expect(said.map((t) => t.text).join()).toContain("x.pkg");
 });

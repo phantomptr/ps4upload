@@ -10,15 +10,15 @@ const TONES: Record<ToastTone, { color: string; Icon: LucideIcon; role: "status"
   critical: { color: "var(--color-bad)", Icon: XCircle, role: "alert" },
 };
 
-/** The messages: bottom-right on a desktop, at the top on a phone. At most three show; newer
- *  ones wait their turn (state/toasts.ts). */
+/** The messages: bottom-right on a desktop, at the top on a phone, also over the slides of Play my
+ *  year. At most three show; newer ones wait their turn (state/toasts.ts). */
 export function Toaster() {
   const toasts = useToasts((s) => s.toasts);
   if (toasts.length === 0) return null;
   return (
     <div
       data-testid="toaster"
-      className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-50 flex flex-col gap-2 md:inset-x-auto md:top-auto md:end-5 md:bottom-5 md:w-96"
+      className="pointer-events-none fixed inset-x-3 top-[calc(0.75rem+var(--safe-top))] z-[70] flex flex-col gap-2 md:inset-x-auto md:top-auto md:end-5 md:bottom-5 md:w-96"
     >
       {shownToasts(toasts).map((t) => (
         <ToastItem key={t.id} toast={t} />

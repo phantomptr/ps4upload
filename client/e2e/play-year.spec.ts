@@ -155,6 +155,14 @@ test("the slides play over the app by keys and buttons, and are saved as one fil
   const file = await download;
   expect(file.suggestedFilename()).toBe(`ps4-my-year-${year}.html`);
   await file.saveAs(`${OUT}.html`);
+  // It says so over the slides, not behind them.
+  const said = page.getByTestId("toast").first();
+  await expect(said).toBeVisible();
+  const onTop = await said.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  expect(onTop).toBe(true);
   const backs = asked.filter((a) => a.startsWith("back"));
   expect(backs).toEqual([...new Set(backs)]);
   await page.keyboard.press("Escape");

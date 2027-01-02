@@ -9,6 +9,7 @@ import { create } from "zustand";
 import {
   addToQueue,
   deletePath,
+  waitForDelete,
   listGames,
   listQueue,
   removeQueueItem,
@@ -19,10 +20,11 @@ import {
 import { isCopy, readAutoRemove } from "../lib/onPs4Packages";
 import { logAction } from "../lib/appLog";
 import { watchInstallCopies } from "../lib/pickedFiles";
-import { explainError, type PlainError } from "../lib/errorText";
+import { explainError, withDetails, type PlainError } from "../lib/errorText";
 import { followTransfers, isFollowed, useActivity } from "./activity";
 import { QUEUE_POLL_MS, queuePace, uploadsToFollow } from "../lib/queue";
 import { tr } from "./lang";
+import { pushNotice } from "./toasts";
 import { namesIn } from "../lib/folderNames";
 import { fromQueueItem, isPackageLink, packageName, type InstallItem, type InstallProblem, type InstallSource } from "../lib/install";
 
@@ -176,7 +178,12 @@ function follow(before: InstallItem[], now: InstallItem[]): void {
       // (A package in parts stays: its parts are only read.)
       if (item.source === "console" && isCopy(item.path) && item.parts < 2 && readAutoRemove()) {
         logAction(`install: deleting the copy ${item.path}`);
-        void deletePath(item.addr, item.path, { quiet: true }).catch(() => undefined);
+        void deletePath(item.addr, item.path, { quiet: true })
+          .then((job) => waitForDelete(item.addr, job, item.path))
+          .catch((e) => {
+            const name = item.path.split("/").pop() ?? item.path;
+            pushNotice("critical", withDetails(tr, "captures_delete_failed_name", e, { name }));
+          });
       }
       void listGames(item.addr, true)
         .then(() => useInstallQueue.setState((s) => ({ gamesChanged: s.gamesChanged + 1 })))
