@@ -301,10 +301,7 @@ fn note_mapped(m: &Mapping) {
     let Ok(bytes) = serde_json::to_vec(&left) else {
         return;
     };
-    let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, bytes).is_ok() {
-        let _ = std::fs::rename(&tmp, &path);
-    }
+    let _ = crate::settings_store::write_atomic(&path, &bytes);
 }
 
 /// Nothing of this engine's is on the router any more.

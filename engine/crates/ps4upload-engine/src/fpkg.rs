@@ -1743,7 +1743,7 @@ pub(crate) fn check_path(partial: &Path) -> PathBuf {
 
 /// Keeps `u` beside the package written in full at `partial`.
 pub(crate) fn keep_unchecked(partial: &Path, u: &Unchecked) -> std::io::Result<()> {
-    std::fs::write(check_path(partial), serde_json::to_vec(u)?)
+    ps4upload_fpkg::durable::write(check_path(partial), serde_json::to_vec(u)?)
 }
 
 /// Whether `path` is named as a build's unchecked package is: `<name>.pkg.partial`.

@@ -216,7 +216,8 @@ pub async fn me_set(State(st): State<AppState>, Json(req): Json<MeSet>) -> Respo
             _ => Ok(()),
         }
     } else {
-        std::fs::write(&path, json!({ "name": n }).to_string())
+        let bytes = json!({ "name": n }).to_string();
+        crate::settings_store::write_atomic(&path, bytes.as_bytes())
     };
     if let Err(e) = r {
         return crate::json_err(

@@ -345,19 +345,7 @@ fn save(s: &Stored) {
     let Ok(bytes) = serde_json::to_vec_pretty(s) else {
         return;
     };
-    let tmp = p.with_extension("json.tmp");
-    let mut o = std::fs::OpenOptions::new();
-    o.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        o.mode(0o600);
-    }
-    let ok = o
-        .open(&tmp)
-        .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes))
-        .and_then(|_| std::fs::rename(&tmp, &p));
-    if let Err(e) = ok {
+    if let Err(e) = crate::settings_store::write_atomic_private(&p, &bytes) {
         crate::log_at!(Warn, "together", "self-play: could not keep {FILE}: {e}");
     }
 }

@@ -35,6 +35,11 @@ What's new in PS4Upload, written for humans.
 - **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home
   Assistant could still put the PS4 to rest. Not tested on a PS4 yet.
 
+### Settings
+
+- **More of what you set up survives a power cut.** Paired devices, friends, stream destinations, the PS4s this computer
+  trusts and the Tailscale setting could come back empty. They are on the disk now before they count as saved.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

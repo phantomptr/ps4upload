@@ -103,7 +103,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::IpAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -314,9 +314,7 @@ impl Store {
             apps: self.apps.clone(),
         })?;
         // Whole or not at all, and readable by this user only.
-        let tmp = path.with_extension("json.tmp");
-        write_private(&tmp, &body)?;
-        std::fs::rename(&tmp, path)?;
+        crate::settings_store::write_atomic_private(path, &body)?;
         Ok(())
     }
 
@@ -427,27 +425,6 @@ impl Store {
             }
         }
     }
-}
-
-#[cfg(unix)]
-pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    Ok(())
-}
-
-#[cfg(not(unix))]
-pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    std::fs::write(path, bytes)?;
-    Ok(())
 }
 
 // ── Pairing codes ────────────────────────────────────────────────────────────────────────────────

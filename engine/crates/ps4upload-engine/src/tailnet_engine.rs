@@ -287,14 +287,8 @@ fn load<T: for<'de> Deserialize<'de>>(dir: &Option<PathBuf>, name: &str) -> Opti
 
 fn save<T: Serialize>(dir: &Option<PathBuf>, name: &str, v: &T) {
     let Some(dir) = dir else { return };
-    if std::fs::create_dir_all(dir).is_err() {
-        return;
-    }
-    let tmp = dir.join(format!("{name}.tmp"));
     if let Ok(text) = serde_json::to_vec_pretty(v) {
-        if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, dir.join(name));
-        }
+        let _ = crate::settings_store::write_atomic(&dir.join(name), &text);
     }
 }
 

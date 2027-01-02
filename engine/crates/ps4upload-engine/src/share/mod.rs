@@ -851,13 +851,8 @@ fn history_add(v: Value) {
     h.truncate(HISTORY_MAX);
     match history_path() {
         Some(p) => {
-            if let Some(d) = p.parent() {
-                let _ = std::fs::create_dir_all(d);
-            }
-            let tmp = p.with_extension("json.tmp");
-            if std::fs::write(&tmp, serde_json::to_vec(&h).unwrap_or_default()).is_ok() {
-                let _ = std::fs::rename(&tmp, &p);
-            }
+            let bytes = serde_json::to_vec(&h).unwrap_or_default();
+            let _ = crate::settings_store::write_atomic(&p, &bytes);
         }
         None => *HISTORY_MEM.lock().unwrap_or_else(|e| e.into_inner()) = h,
     }

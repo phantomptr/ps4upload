@@ -500,7 +500,7 @@ fn append_line(file: &Path, line: &str) -> std::io::Result<()> {
         if !out.is_empty() {
             out.push('\n');
         }
-        std::fs::write(file, out)?;
+        crate::settings_store::write_atomic(file, out.as_bytes())?;
     }
     let mut f = std::fs::OpenOptions::new()
         .create(true)

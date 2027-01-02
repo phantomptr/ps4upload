@@ -505,7 +505,7 @@ async fn avatar_apply_inner(st: &AppState, b: AvatarBody) -> Result<Value, Box<R
         .map_err(|e| Box::new(internal(format!("{}: {e}", dir.display()))))?;
     for (name, _) in &existing {
         let bytes = read_file(st, &addr, uid, name).await?;
-        std::fs::write(dir.join(name), bytes).map_err(|e| {
+        ps4upload_fpkg::durable::write(dir.join(name), bytes).map_err(|e| {
             Box::new(internal(format!(
                 "the copy could not be written, so nothing was changed: {e}"
             )))
@@ -517,7 +517,7 @@ async fn avatar_apply_inner(st: &AppState, b: AvatarBody) -> Result<Value, Box<R
         "files": existing.iter().map(|(n, _)| n).collect::<Vec<_>>(),
         "taken_unix_ms": now_ms() as u64,
     });
-    std::fs::write(
+    ps4upload_fpkg::durable::write(
         dir.join("manifest.json"),
         serde_json::to_vec_pretty(&manifest).unwrap_or_default(),
     )
