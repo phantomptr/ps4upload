@@ -19,6 +19,7 @@ What's new in PS4Upload, written for humans.
 - **Messages use the names the pages have now.** Some sent you to a Transfers page that is called Activity & Logs today.
 - **A button that did not work says so.** A failed Undo, Restore or Delete looked as if the list could not be read, or was
   not shown at all.
+- **Activity, shared folders and received shares explain errors in your language.** The technical line stays below it.
 
 ### Speed test
 

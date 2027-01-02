@@ -31,7 +31,7 @@ import { SectionHeading } from "../components/SectionHeading";
 import { Dialog } from "../components/Dialog";
 import { logAction } from "../lib/appLog";
 import { CLOUD_KEY_GUIDE, cloudName, isCloud } from "../lib/cloudDrives";
-import { errorText } from "../lib/errorText";
+import { errorText, explainReason, plainText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { GAMES_LINK } from "../lib/gamesTab";
 import { isPackagePath } from "../lib/install";
@@ -379,7 +379,7 @@ function TestResult({ result, onTrust }: { result: SourceTest; onTrust?: (finger
   }
   return (
     <p role="alert" className="whitespace-pre-line text-sm text-[var(--color-bad)]">
-      {tr("sources_test_failed", { error: result.error })}
+      {result.reason ? plainText(tr, explainReason(result.reason, result.error)) : tr("sources_test_failed", { error: result.error })}
       {result.hint ? `\n${result.hint}` : ""}
     </p>
   );

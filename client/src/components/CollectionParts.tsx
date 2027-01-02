@@ -20,6 +20,7 @@ import { ErrorCard } from "./ErrorCard";
 import { Toggle } from "./Toggle";
 import { logAction } from "../lib/appLog";
 import { defaultPicks, pickedBytes } from "../lib/collection";
+import { stayedText } from "../lib/errorText";
 import { formatBytes } from "../lib/format";
 import { initials } from "../lib/games";
 import { useTr } from "../state/lang";
@@ -226,7 +227,7 @@ export function ExtrasDialog({
                 <span className="font-mono text-xs" dir="ltr">
                   {f.path}
                 </span>
-                : {f.why}
+                : {stayedText(tr, f, f.path.split(/[\\/]/).pop() || f.path)}
               </p>
             ))}
           </div>

@@ -1,6 +1,7 @@
 /** A copy's check, under its row: progress while it runs, then what was found. */
 import { X } from "lucide-react";
 import type { CopyCheck } from "../../api/collection";
+import { engineWords } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { formatNumber } from "../../lib/formatDate";
 import { cancelCopyChecks, checkPercent, useCopyCheck } from "../../state/copyChecks";
@@ -52,7 +53,7 @@ export function CopyCheckLine({ path }: { path: string }) {
   if (c.state === "failed")
     return (
       <div className={`${line} text-[var(--color-warn)]`} data-testid="copy-check">
-        {tr("copycheck.failed", { why: c.error ?? "" })}
+        {tr("copycheck.failed", { why: engineWords(tr, undefined, c.error) })}
       </div>
     );
   const [verdict, advice] = copyVerdict(tr, c);

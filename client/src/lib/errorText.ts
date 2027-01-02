@@ -510,6 +510,29 @@ export function failedWith(tr: Tr, key: string, raw: string | undefined, params?
   return `${words}\n${tr("err_details", { details: why.details })}`;
 }
 
+/** What the engine said about a job, in words: our sentence with its text as details where the reason
+ *  or the text is one we know, else its own text. For a line that already says what failed. */
+export function engineWords(tr: Tr, reason: string | null | undefined, raw: string | null | undefined): string {
+  const p = explainReason(reason ?? undefined, raw ?? "");
+  return p.key === "err_request_failed" ? (raw ?? "") : plainText(tr, p);
+}
+
+/** Why a copy in the collection stayed (the engine's `{code, why}`). */
+export function stayedText(tr: Tr, f: { code: string; why: string }, name: string, server?: string | null): string {
+  switch (f.code) {
+    case "in_use":
+      return tr("collection.remove_in_use", { name });
+    case "holds_others":
+      return tr("collection.remove_holds_others", { name });
+    case "read_only":
+      return server ? tr("collection.remove_read_only_server", { server }) : tr("collection.rename_read_only");
+    case "offline":
+      return server ? tr("collection.remove_offline", { server }) : tr("collection.rename_offline");
+    default:
+      return engineWords(tr, undefined, f.why);
+  }
+}
+
 /** A Remote Play failure in words (the Play screen). */
 export function explainRemotePlayError(err: unknown): PlainError {
   const p = explainError(err);

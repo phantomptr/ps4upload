@@ -243,7 +243,7 @@ export function Row({ entry }: { entry: ActivityEntry }) {
             {entry.detail}
           </p>
         )}
-        {error && entry.outcome !== "done" && <p className="mt-1 text-xs text-[var(--color-bad)]">{error}</p>}
+        {error && entry.outcome !== "done" && <p className="error-text mt-1 text-xs text-[var(--color-bad)]">{error}</p>}
       </div>
       <button type="button" className={iconButton} onClick={() => setOpen(true)} aria-label={tr("activity_view_tooltip")} title={tr("activity_view_tooltip")}>
         <Eye className="h-4 w-4" aria-hidden />

@@ -5,6 +5,7 @@ import { interpolate } from "../i18n";
 import { NoRoomError } from "./browserUpload";
 import {
   ALL_ERROR_KEYS,
+  engineWords,
   errorText,
   explainError,
   explainInstallCode,
@@ -16,6 +17,7 @@ import {
   plainText,
   rpEndReason,
   rpEndText,
+  stayedText,
   withDetails,
 } from "./errorText";
 
@@ -251,6 +253,23 @@ describe("PS4 install codes", () => {
     const p = explainError(http(409, "refused", "the PS4 refused it (code 0x80990039)", "0x80990039"));
     expect(p.key).toBe("install_err_no_space");
     expect(p.details).toContain("0x80990039");
+  });
+});
+
+describe("what the engine said about a job", () => {
+  it("is ours where the reason or the text is known, with its own words under it", () => {
+    expect(engineWords(tr, "no_room", "needs 5 GB")).toBe(`${en.err_no_space}\nDetails: no_room · needs 5 GB`);
+    expect(engineWords(tr, null, "/srv/a: No space left on device (os error 28)")).toContain(en.err_no_space_here);
+    // Nothing known: its own words alone, not "That didn't work" in front of them.
+    expect(engineWords(tr, undefined, "the package has no entries")).toBe("the package has no entries");
+    expect(engineWords(tr, undefined, null)).toBe("");
+  });
+
+  it("a copy of a game that stayed is worded by its code, on a server or here", () => {
+    expect(stayedText(tr, { code: "in_use", why: "a job uses it" }, "a.pkg")).toContain("a.pkg is in use");
+    expect(stayedText(tr, { code: "read_only", why: "x" }, "a.pkg")).toBe(en["collection.rename_read_only"]);
+    expect(stayedText(tr, { code: "read_only", why: "x" }, "a.pkg", "NAS")).toContain("NAS doesn't let PS4Upload");
+    expect(stayedText(tr, { code: "other", why: "Permission denied (os error 13)" }, "a.pkg")).toContain(en.err_denied_here);
   });
 });
 

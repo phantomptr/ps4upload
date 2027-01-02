@@ -93,7 +93,7 @@ export function CheatRepoBrowser({ addr, onAdded }: { addr: string; onAdded: () 
       } else {
         const text = plainText(tr, explainReason(end.reason, end.error));
         setRows((r) => ({ ...r, [key]: { state: "failed", text } }));
-        finish(act, end.state === "cancelled" ? "stopped" : "failed", { error: end.error });
+        finish(act, end.state === "cancelled" ? "stopped" : "failed", { error: text });
       }
     } catch (e) {
       setRows((r) => ({ ...r, [key]: { state: "failed", text: errorText(tr, e) } }));
