@@ -20,6 +20,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "json_lite.h"
 #include "mounts.h"
 #include "notify.h"
@@ -578,22 +579,27 @@ typedef struct walk {
     int late;
 } walk_t;
 
-/* A folder's names, read whole before any of them is touched: entries may be removed on the way. */
+/* A folder's names, read whole before any of them is touched: entries may be removed on the way.
+ * NULL with errno when not all of them can be: a copy by half a list would look like a whole one. */
 static char *names_of(const char *path, size_t *len) {
     DIR *d = opendir(path);
     struct dirent *e;
     char *all = NULL;
     size_t n = 0, cap = 0;
+    int err;
     *len = 0;
     if (!d) return NULL;
-    while ((e = readdir(d)) != NULL) {
+    while ((e = dir_next(d, &err)) != NULL) {
         size_t k = strlen(e->d_name) + 1;
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         if (n + k > cap) {
             size_t want = cap ? cap * 2 : 4096;
             char *np;
             while (want < n + k) want *= 2;
-            if (!(np = realloc(all, want))) break;
+            if (!(np = realloc(all, want))) {
+                err = ENOMEM;
+                break;
+            }
             all = np;
             cap = want;
         }
@@ -601,6 +607,11 @@ static char *names_of(const char *path, size_t *len) {
         n += k;
     }
     closedir(d);
+    if (err) {
+        free(all);
+        errno = err;
+        return NULL;
+    }
     *len = n;
     return all ? all : calloc(1, 1);
 }
@@ -623,15 +634,26 @@ static int walk_at(walk_t *w, size_t n, int depth) {
     }
     if (depth == 0) w->dev = st.st_dev;
     if ((rc = w->visit(w, &st, 0)) != 0 || !S_ISDIR(st.st_mode)) return rc;
-    if ((w->one_device && st.st_dev != w->dev) || depth >= SH_DEPTH) return 0;
+    if (w->one_device && st.st_dev != w->dev) return 0;
+    if (depth >= SH_DEPTH) {
+        say(w->out, "%s: %s: too many folders inside each other\n", w->cmd, w->path);
+        w->errors++;
+        return 0;
+    }
     if (!(names = names_of(w->path, &len))) {
         say(w->out, "%s: %s: %s\n", w->cmd, w->path, strerror(errno));
         w->errors++;
     }
     for (at = 0; names && at < len && rc == 0; at += strlen(names + at) + 1) {
         int k = snprintf(w->path + n, sizeof w->path - n, "%s%s", n == 1 ? "" : "/", names + at);
-        if (k > 0 && n + (size_t)k < sizeof w->path) rc = walk_at(w, n + (size_t)k, depth + 1);
+        if (k > 0 && n + (size_t)k < sizeof w->path) {
+            rc = walk_at(w, n + (size_t)k, depth + 1);
+            w->path[n] = 0;
+            continue;
+        }
         w->path[n] = 0;
+        say(w->out, "%s: %s: a name in it is too long\n", w->cmd, w->path);
+        w->errors++;
     }
     free(names);
     return rc ? rc : w->visit(w, &st, 1);
@@ -1233,6 +1255,7 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
     const char *why = "";
     char *v;
     ssize_t r = -1;
+    long long copied = 0;
     int in = open_file(from, &why), out = -1, ok = 0, tries;
     if (in < 0) {
         say(b, "%s: %s: %s\n", cmd, from, why);
@@ -1290,8 +1313,10 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
                 }
                 at += k;
             }
+            copied += at;
         }
-        ok = ok && r == 0;
+        /* an end before the file's size is no end: `mv` would remove the only whole copy */
+        ok = ok && r == 0 && copied >= (long long)a.st_size;
         free(v);
     }
     close(in);
@@ -1391,7 +1416,12 @@ static int v_cp(walk_t *w, const struct stat *st, int post) {
     const cp_t *c = w->ctx;
     char to[SH_PATH];
     int n;
-    if (post || (!S_ISDIR(st->st_mode) && !S_ISREG(st->st_mode))) return 0;
+    if (post) return 0;
+    if (!S_ISDIR(st->st_mode) && !S_ISREG(st->st_mode)) {
+        say(w->out, "cp: %s: not a file or folder, left out\n", w->path);
+        w->errors++;
+        return 0;
+    }
     n = snprintf(to, sizeof to, "%s%s", c->to, w->path + c->skip);
     if (n < 0 || (size_t)n >= sizeof to || !change_ok(to)) {
         say(w->out, "cp: %s: refused or too long\n", w->path);

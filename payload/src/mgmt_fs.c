@@ -15,6 +15,7 @@
 
 #include "ava1_app_gen.h"
 #include "ava1_wire.h"
+#include "dir_next.h"
 #include "fs_commit.h"
 #include "path_policy.h"
 #include "settle.h"
@@ -70,9 +71,9 @@ int mgmt_fs_list(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
     char path[FS_PATH_MAX], full[FS_PATH_MAX + 260];
     uint8_t *buf;
     DIR *dir;
-    struct dirent *ent;
+    struct dirent *ent = NULL;
     uint64_t idx = 0, emitted = 0, limit;
-    int rc, more = 0;
+    int rc, more = 0, err = 0;
 
     if (ava1_fs_list_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsList request");
     if (take_path(q.path, q.path_len, path) != 0 || path[0] != '/')
@@ -85,7 +86,7 @@ int mgmt_fs_list(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
         return mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "fs_list_dir_oom");
     }
     ava1_w_init(&blob, buf, FS_LIST_BLOB_MAX);
-    while ((ent = readdir(dir)) != NULL) {
+    while ((ent = dir_next(dir, &err)) != NULL) {
         const char *name = ent->d_name;
         struct stat st;
         ava1_fs_entry_t e;
@@ -126,6 +127,10 @@ int mgmt_fs_list(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, size_
         idx++;
     }
     closedir(dir);
+    if (err) { /* never half a list as a whole one: a copy of the folder is made by it */
+        free(buf);
+        return errno_error(out, cap, out_len, "fs_list_dir_read", err);
+    }
     memset(&res, 0, sizeof res);
     res.entries = buf;
     res.entries_len = (uint32_t)blob.len;

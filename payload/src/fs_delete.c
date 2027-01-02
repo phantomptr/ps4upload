@@ -19,6 +19,7 @@
 
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
+#include "dir_next.h"
 #include "path_policy.h"
 #include "settle.h"
 #include "text_name.h"
@@ -76,7 +77,7 @@ typedef struct {
 
 static void fail(del_t *d, int err) {
     if (d->failed++ == 0) {
-        snprintf(d->first, sizeof d->first, "%s", d->path);
+        snprintf(d->first, sizeof d->first, "%.159s", d->path);
         d->first_err = err;
     }
 }
@@ -101,11 +102,12 @@ static void remove_tree(del_t *d, const struct stat *st, int depth) {
         size_t base = strlen(d->path);
         DIR *dir = opendir(d->path);
         struct dirent *e;
+        int err;
         if (!dir) {
             fail(d, errno);
             return;
         }
-        while ((e = readdir(dir)) != NULL) {
+        while ((e = dir_next(dir, &err)) != NULL) {
             struct stat cst;
             const char *nm = e->d_name;
             if (nm[0] == '.' && (nm[1] == 0 || (nm[1] == '.' && nm[2] == 0))) continue;
@@ -122,6 +124,10 @@ static void remove_tree(del_t *d, const struct stat *st, int depth) {
         }
         closedir(dir);
         if (ava1_op_cancelled(d->c)) return;
+        if (err) { /* the folder is not empty then: say what really stopped it */
+            fail(d, err);
+            return;
+        }
         if (rmdir(d->path) != 0) fail(d, errno);
         else ava1_op_add(d->c, 1, 0);
     }
@@ -171,7 +177,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         rc = AVA1_ERR_PATH;
         goto out;
     }
-    snprintf(parent, sizeof parent, "%s", d->path);
+    snprintf(parent, sizeof parent, "%.1023s", d->path);
     slash = strrchr(parent, '/');
     if (slash == parent) parent[1] = 0;
     else if (slash) *slash = 0;

@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "path_policy.h"
 #include "pkg_serve.h"
 #include "settle.h"
@@ -130,22 +131,31 @@ static void add(scan_t *s, const char *path, int kind, uint64_t size) {
 }
 
 /* The bytes of the files under path (no links, this drive only), bounded; *newest (when not NULL)
- * raised to the latest change time of what is inside. */
+ * raised to the latest change time of what is inside, and to now when something there can't be read:
+ * then nobody knows that no upload runs there. */
 static uint64_t tree_bytes(const char *path, dev_t dev, int depth, time_t *newest) {
     DIR *d;
     struct dirent *e;
     uint64_t sum = 0;
-    if (depth > DEL_MAX_DEPTH || !(d = opendir(path))) return 0;
-    while ((e = readdir(d)) != NULL) {
+    int err;
+    if (depth > DEL_MAX_DEPTH || !(d = opendir(path))) {
+        if (newest) *newest = time(NULL);
+        return 0;
+    }
+    while ((e = dir_next(d, &err)) != NULL) {
         char p[1024];
         struct stat st;
         if (e->d_name[0] == '.' && (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0))) continue;
-        if ((size_t)snprintf(p, sizeof p, "%s/%s", path, e->d_name) >= sizeof p || lstat(p, &st) != 0) continue;
+        if ((size_t)snprintf(p, sizeof p, "%s/%s", path, e->d_name) >= sizeof p || lstat(p, &st) != 0) {
+            if (newest) *newest = time(NULL);
+            continue;
+        }
         if (newest && st.st_mtime > *newest) *newest = st.st_mtime;
         if (S_ISREG(st.st_mode)) sum += (uint64_t)st.st_size;
         else if (S_ISDIR(st.st_mode) && st.st_dev == dev) sum += tree_bytes(p, dev, depth + 1, newest);
     }
     closedir(d);
+    if (err && newest) *newest = time(NULL);
     return sum;
 }
 
@@ -153,7 +163,7 @@ static uint64_t tree_bytes(const char *path, dev_t dev, int depth, time_t *newes
 static int walk(scan_t *s, const char *path, int depth) {
     DIR *d;
     struct dirent *e;
-    int entries = 0;
+    int entries = 0, err;
     if (stop_now() || mono_ms() > s->until || s->st->dirs >= MC_MAX_DIRS) {
         s->st->stopped_early = 1;
         return 0;
@@ -163,7 +173,7 @@ static int walk(scan_t *s, const char *path, int depth) {
 #ifndef MC_HOST_TEST
     if ((s->st->dirs & 63) == 0) minion_extend_deadline(30000);
 #endif
-    while ((e = readdir(d)) != NULL) {
+    while ((e = dir_next(d, &err)) != NULL) {
         char p[1024];
         struct stat st;
         if (e->d_name[0] == '.' && (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0))) continue;
@@ -193,7 +203,7 @@ static int walk(scan_t *s, const char *path, int depth) {
         }
     }
     closedir(d);
-    return entries == 0;
+    return entries == 0 && !err; /* one that can't be read only looks empty */
 }
 
 static int item_order(const void *a, const void *b) {
@@ -237,6 +247,7 @@ static void del_fail(del_t *d, const char *p, int err) {
 static void remove_tree(del_t *d, const char *path, const struct stat *st, int depth) {
     DIR *dir;
     struct dirent *e;
+    int err;
     if (!S_ISDIR(st->st_mode)) {
         if (unlink(path) != 0) del_fail(d, path, errno);
         return;
@@ -249,7 +260,7 @@ static void remove_tree(del_t *d, const char *path, const struct stat *st, int d
         del_fail(d, path, depth >= DEL_MAX_DEPTH ? ELOOP : errno);
         return;
     }
-    while ((e = readdir(dir)) != NULL) {
+    while ((e = dir_next(dir, &err)) != NULL) {
         char p[1024];
         struct stat cst;
         if (e->d_name[0] == '.' && (e->d_name[1] == 0 || (e->d_name[1] == '.' && e->d_name[2] == 0))) continue;
@@ -261,7 +272,8 @@ static void remove_tree(del_t *d, const char *path, const struct stat *st, int d
         else remove_tree(d, p, &cst, depth + 1);
     }
     closedir(dir);
-    if (rmdir(path) != 0) del_fail(d, path, errno);
+    if (err) del_fail(d, path, err);
+    else if (rmdir(path) != 0) del_fail(d, path, errno);
 }
 
 int mc_delete(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {

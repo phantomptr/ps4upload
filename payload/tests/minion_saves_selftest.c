@@ -7,9 +7,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "minion_saves.h"
 
 static int fails;
+int dir_next_test_after = -1;
 #define CHECK(c)                                                                                                       \
     do {                                                                                                               \
         if (!(c)) {                                                                                                    \
@@ -70,6 +72,43 @@ static int count_prefix(const char *dir, const char *prefix) {
         if (!strncmp(e->d_name, prefix, strlen(prefix))) n++;
     closedir(d);
     return n;
+}
+
+/* Folders that can't be read to their end, at every place: a backup, and a put-back, is whole or it
+ * failed, never one without some of the files or users. */
+static void test_torn(void) {
+    static const char ta[] = MS_HOME "/" UA "/savedata/" TID;
+    static const char tb[] = MS_HOME "/" UB "/savedata/" TID;
+    ms_result_t r, w;
+    char p[1024];
+    int i, whole = 0, rc, want;
+    mkdirs(ta);
+    mkdirs(tb);
+    put(ta, "sdimg_T", "t");
+    put(ta, "T.bin", "t");
+    put(tb, "sdimg_T", "t");
+    put(tb, "T.bin", "t");
+    CHECK(ms_backup(TID, NULL, &w) == MS_OK && w.users == 2);
+    want = w.files;
+    for (i = 0; i < 60; i++) {
+        dir_next_test_after = i;
+        rc = ms_backup(TID, NULL, &r);
+        dir_next_test_after = -1;
+        if (rc == MS_OK) whole++;
+        CHECK(rc == MS_OK ? r.files == want && r.users == 2 : rc == MS_ERR && r.why[0]);
+        if (rc == MS_OK) {
+            ms_result_t d;
+            CHECK(ms_delete(TID, r.at, r.stamp, &d) == MS_OK);
+        }
+    }
+    CHECK(whole > 0 && whole < 60);
+    for (i = 0; i < 4; i++) { /* the backup's own folder: nothing is put back */
+        dir_next_test_after = i;
+        CHECK(ms_restore(TID, w.at, w.stamp, &r) == MS_ERR && r.files == 0);
+    }
+    dir_next_test_after = -1;
+    snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_BACKUPS, tb);
+    if (system(p) != 0) fails++;
 }
 
 static void test_rules(void) {
@@ -518,6 +557,7 @@ int main(void) {
         if (system(p) != 0) fails++;
     }
     test_cut_off();
+    test_torn();
     test_places_names_delete();
     test_save_title();
     test_many();

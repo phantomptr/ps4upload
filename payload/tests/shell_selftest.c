@@ -2,6 +2,7 @@
  * files, in a temporary folder. */
 #include "shell.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,9 +10,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "path_policy.h"
 
 static int failures;
+int dir_next_test_after = -1;
 #define CHECK(c)                                                         \
     do {                                                                 \
         if (!(c)) {                                                      \
@@ -261,6 +264,41 @@ static void files(const char *root) {
     CHECK(ran("cd", 0, "") && !strcmp(g_cwd, "/"));
 }
 
+/* A folder that can't be read to its end: `cp -r` says so, whatever it copied, and `rm -r` too. */
+static void torn(const char *root) {
+    char cmd[2048];
+    int i, whole = 0;
+    snprintf(cmd, sizeof cmd, "cd %s", root);
+    CHECK(ran(cmd, 0, "") && ran("mkdir -p t/in", 0, "") && ran("touch t/a t/in/b", 0, ""));
+    for (i = 0; i < 20; i++) {
+        char *text = NULL;
+        int rc;
+        dir_next_test_after = i;
+        rc = shell_run(g_cwd, sizeof g_cwd, "cp -r t t2", &text);
+        dir_next_test_after = -1;
+        if (rc == 0) whole++;
+        else CHECK(text && strstr(text, "cp: ") && strstr(text, strerror(EIO)));
+        free(text);
+        CHECK(rc != 0 || (ran("ls t2", 0, "a\n") && ran("ls t2/in", 0, "b\n")));
+        CHECK(ran("rm -rf t2", 0, ""));
+    }
+    CHECK(whole > 0 && whole < 20);
+    /* a link is not copied: said, not left out without a word */
+    CHECK(ran("ln -s a t/link", 0, "") && ran("cp -r t t2", 1, "t/link: not a file or folder"));
+    dir_next_test_after = 0;
+    CHECK(ran("rm -rf t", 1, strerror(EIO)));
+    dir_next_test_after = -1;
+    CHECK(ran("rm -rf t t2", 0, ""));
+    /* deeper than a copy goes */
+    {
+        char deep[1000] = "mkdir -p deep";
+        for (i = 0; i < 70; i++) strcat(deep, "/d");
+        CHECK(ran(deep, 0, "") && ran("cp -r deep deep2", 1, "too many folders"));
+        CHECK(ran("rm -rf deep2/d/d/d/d/d/d/d/d/d/d deep/d/d/d/d/d/d/d/d/d/d", 0, "") && ran("rm -rf deep deep2", 0, ""));
+    }
+    CHECK(ran("cd", 0, ""));
+}
+
 static void rest(void) {
     uint8_t out[40000];
     size_t n = 0;
@@ -306,6 +344,7 @@ int main(void) {
     CHECK(dir && realpath(dir, real));
     if (dir) {
         files(dir);
+        torn(real);
         snprintf(g_cwd, sizeof g_cwd, "%s", real);
         CHECK(ran("rm -rf a", 0, ""));
         snprintf(link, sizeof link, "%s/out", dir); /* it leads out: not the shell's to remove */

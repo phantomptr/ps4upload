@@ -6,7 +6,7 @@
 #ifndef SETTLE_H
 #define SETTLE_H
 
-#if defined(SHELL_HOST_TEST) || defined(MC_HOST_TEST)
+#if defined(SHELL_HOST_TEST) || defined(MC_HOST_TEST) || defined(FS_HOST_TEST)
 static inline int settle_uploads(const char *path) {
     (void)path;
     return 0;

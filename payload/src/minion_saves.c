@@ -33,6 +33,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "minion_games.h"
 
 #ifndef MS_HOST_TEST
@@ -265,6 +266,7 @@ static void set_why(ms_result_t *r, const char *fmt, ...) {
 static void list_files(const char *dir, files_t *f) {
     DIR *d = opendir(dir);
     struct dirent *e;
+    int err;
     f->n = 0;
     f->more = 0;
     f->total = 0;
@@ -272,12 +274,19 @@ static void list_files(const char *dir, files_t *f) {
         f->more = errno != ENOENT;
         return;
     }
-    while ((e = readdir(d)) != NULL) {
+    while ((e = dir_next(d, &err)) != NULL) {
         char p[PATH_MAX];
         struct stat st;
-        if (!ms_save_file_ok(e->d_name) || strlen(e->d_name) >= sizeof f->name[0]) continue;
-        if ((size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) continue;
-        if (lstat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        if (!ms_save_file_ok(e->d_name)) continue;
+        if (strlen(e->d_name) >= sizeof f->name[0] || (size_t)snprintf(p, sizeof p, "%s/%s", dir, e->d_name) >= sizeof p) {
+            f->more = 1;
+            continue;
+        }
+        if (lstat(p, &st) != 0) {
+            if (errno != ENOENT) f->more = 1; /* there, but it can't be read (else: gone meanwhile) */
+            continue;
+        }
+        if (!S_ISREG(st.st_mode)) continue;
         if (f->n == MS_FILES_MAX) {
             f->more = 1;
             break;
@@ -288,6 +297,7 @@ static void list_files(const char *dir, files_t *f) {
         f->n++;
     }
     closedir(d);
+    if (err) f->more = 1;
 }
 
 /* 0, or -1 with r->why: a list with some of dir's files missing is never copied by. */
@@ -523,24 +533,32 @@ static void make_stamp(char *out, size_t cap, const char *suffix) {
     snprintf(out, cap, "%s%s", t, suffix);
 }
 
-/* The users that have a save folder for tid on the PS4 (only those in `only` when n_only > 0). */
+/* The users that have a save folder for tid on the PS4 (only those in `only` when n_only > 0), or -1
+ * when that can't be read: a backup without one of them would not be whole. */
 static int users_with(const char *tid, char users[][9], int max, char (*only)[9], int n_only) {
     DIR *d = opendir(MS_HOME);
     struct dirent *e;
-    int n = 0;
-    if (!d) return 0;
-    while ((e = readdir(d)) != NULL && n < max) {
+    int n = 0, err = 0;
+    if (!d) return errno == ENOENT ? 0 : -1;
+    while (n < max && (e = dir_next(d, &err)) != NULL) {
         char dir[PATH_MAX];
         int k, in = n_only <= 0;
         if (!ms_user_ok(e->d_name)) continue;
         for (k = 0; k < n_only; k++)
             if (!strcmp(only[k], e->d_name)) in = 1;
-        if (!in || !ms_save_dir(e->d_name, tid, dir, sizeof dir)) continue;
+        if (!in) continue;
+        if (!ms_save_dir(e->d_name, tid, dir, sizeof dir)) {
+            struct stat st;
+            snprintf(dir, sizeof dir, MS_HOME "/%s/savedata/%s", e->d_name, tid);
+            if (lstat(dir, &st) != 0 && errno != ENOENT && errno != ENOTDIR) err = errno;
+            if (err) break;
+            continue;
+        }
         if ((size_t)snprintf(users[n], 9, "%s", e->d_name) >= 9) continue;
         n++;
     }
     closedir(d);
-    return n;
+    return err ? -1 : n;
 }
 
 /* What backup.json says: its name and number (none: "" and 0). 1 when the backup is whole: the
@@ -630,11 +648,18 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
         snprintf(r->why, sizeof r->why, "out of memory");
         goto out;
     }
+    if (nu < 0) {
+        set_why(r, "%s can't be read", MS_HOME);
+        goto out;
+    }
     /* what there is, and the room for it */
     r->need = 0;
     for (i = 0; i < nu; i++) {
         char dir[PATH_MAX];
-        if (!ms_save_dir(users[i], tid, dir, sizeof dir)) continue;
+        if (!ms_save_dir(users[i], tid, dir, sizeof dir)) {
+            set_why(r, "the saves of user %s can't be read", users[i]);
+            goto out;
+        }
         if (list_all_files(dir, f, r) != 0) goto out;
         r->need += f->total;
         if (f->n == 0) users[i][0] = 0;
@@ -679,7 +704,12 @@ static int backup_locked(const char *tid, int at, const char *label, const char 
     }
     for (i = 0; i < nu; i++) {
         char from[PATH_MAX], to[PATH_MAX];
-        if (!ms_save_dir(users[i], tid, from, sizeof from)) continue;
+        if (!ms_save_dir(users[i], tid, from, sizeof from)) {
+            set_why(r, "the saves of user %s can't be read", users[i]);
+            remove_backup(sdir);
+            r->files = 0;
+            goto out;
+        }
         if (list_all_files(from, f, r) != 0) {
             remove_backup(sdir);
             r->files = 0;
@@ -836,7 +866,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
     struct stat st;
     DIR *d;
     struct dirent *e;
-    int nu = 0, i, k, stopped = 0, rc = MS_ERR;
+    int nu = 0, i, k, stopped = 0, err = 0, rc = MS_ERR;
     long seq;
     uint64_t need = 0;
     files_t *f = NULL;
@@ -864,12 +894,19 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         goto out;
     }
     /* the users of the backup that have this game's save folder on the PS4 */
-    if ((d = opendir(bdir)) != NULL) {
-        while ((e = readdir(d)) != NULL && nu < MS_USERS_MAX) {
+    if ((d = opendir(bdir)) == NULL) {
+        set_why(r, "%s can't be read", bdir);
+        goto out;
+    } else {
+        while (nu < MS_USERS_MAX && (e = dir_next(d, &err)) != NULL) {
             char p[PATH_MAX], dir[PATH_MAX];
             if (!ms_user_ok(e->d_name)) continue;
             if ((size_t)snprintf(p, sizeof p, "%s/%s", bdir, e->d_name) >= sizeof p) continue;
-            if (lstat(p, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+            if (lstat(p, &st) != 0) {
+                err = errno;
+                break;
+            }
+            if (!S_ISDIR(st.st_mode)) continue;
             if (list_all_files(p, f, r) != 0) {
                 closedir(d);
                 goto out;
@@ -884,6 +921,10 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
             nu++;
         }
         closedir(d);
+        if (err) { /* a user's saves would be left out without a word */
+            set_why(r, "%s can't be read", bdir);
+            goto out;
+        }
     }
     if (nu == 0) {
         rc = MS_NOTHING;

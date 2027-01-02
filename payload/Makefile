@@ -257,6 +257,8 @@ endif
 	./$(B)/host/fan_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -o $(B)/host/fs_commit_selftest tests/fs_commit_selftest.c src/fs_commit.c
 	./$(B)/host/fs_commit_selftest
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -Igen -I$(AVA1) -I$(AVA1)/gen -DFS_HOST_TEST -DPATH_POLICY_HOST_TEST -DDIR_NEXT_HOST_TEST -o $(B)/host/fs_ops_selftest tests/fs_ops_selftest.c src/mgmt_fs.c src/fs_delete.c src/fs_commit.c src/path_policy.c src/text_name.c gen/ava1_app_gen.c $(AVA1)/ava1_wire.c -lpthread
+	./$(B)/host/fs_ops_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -D_GNU_SOURCE -D_DARWIN_C_SOURCE -Isrc -DPATH_POLICY_HOST_TEST -DBACKUP_HOST_TEST -o $(B)/host/backup_selftest tests/backup_selftest.c src/backup.c src/path_policy.c -lpthread
 	./$(B)/host/backup_selftest
 	$(HOST_CC) -O2 -Wall -Wextra -Werror -Isrc -o $(B)/host/inflate_selftest tests/inflate_selftest.c src/inflate.c -lz
@@ -286,7 +288,7 @@ endif
 	./$(B)/host/rp_probe_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Wno-missing-field-initializers -g -fsanitize=address,undefined $(if $(filter Darwin,$(shell uname)),,-D_DEFAULT_SOURCE -DRP_PAIR_NO_SIN_LEN) -Isrc -DRP_PAIR_HOST_TEST -o $(B)/host/rp_pair_selftest tests/rp_pair_selftest.c src/rp_pair.c src/apps_json.c -lpthread
 	./$(B)/host/rp_pair_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DSHELL_HOST_TEST -DPATH_POLICY_HOST_TEST -o $(B)/host/shell_selftest tests/shell_selftest.c src/shell.c src/path_policy.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DDIR_NEXT_HOST_TEST -DSHELL_HOST_TEST -DPATH_POLICY_HOST_TEST -o $(B)/host/shell_selftest tests/shell_selftest.c src/shell.c src/path_policy.c -lpthread
 	./$(B)/host/shell_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -Isrc -DCONSOLE_HW_HOST_TEST -o $(B)/host/console_hw_selftest tests/console_hw_selftest.c src/console_hw.c
 	./$(B)/host/console_hw_selftest
@@ -301,9 +303,9 @@ endif
 	./$(B)/host/net_fetch_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMG_ROOT='"$(B)/host/mg_root"' -o $(B)/host/minion_games_selftest tests/minion_games_selftest.c src/minion_games.c
 	./$(B)/host/minion_games_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMG_HOST_TEST -DMS_HOST_TEST -DMS_HOME='"$(CURDIR)/$(B)/host/ms_root/home"' -DMS_BACKUPS='"$(CURDIR)/$(B)/host/ms_root/backups"' -DMS_USB_ROOT='"$(CURDIR)/$(B)/host/ms_root/mnt"' -DMS_USB_FMT='"$(CURDIR)/$(B)/host/ms_root/mnt/usb%d"' -DMS_WHERE_FILE='"$(CURDIR)/$(B)/host/ms_root/saves-where"' -o $(B)/host/minion_saves_selftest tests/minion_saves_selftest.c src/minion_saves.c src/minion_games.c -lpthread
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DDIR_NEXT_HOST_TEST -DMG_HOST_TEST -DMS_HOST_TEST -DMS_HOME='"$(CURDIR)/$(B)/host/ms_root/home"' -DMS_BACKUPS='"$(CURDIR)/$(B)/host/ms_root/backups"' -DMS_USB_ROOT='"$(CURDIR)/$(B)/host/ms_root/mnt"' -DMS_USB_FMT='"$(CURDIR)/$(B)/host/ms_root/mnt/usb%d"' -DMS_WHERE_FILE='"$(CURDIR)/$(B)/host/ms_root/saves-where"' -o $(B)/host/minion_saves_selftest tests/minion_saves_selftest.c src/minion_saves.c src/minion_games.c -lpthread
 	./$(B)/host/minion_saves_selftest
-	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
+	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -DDIR_NEXT_HOST_TEST -DMC_HOST_TEST -DPATH_POLICY_HOST_TEST -DMC_ROOT='"$(CURDIR)/$(B)/host/mc_root"' -o $(B)/host/minion_cleanup_selftest tests/minion_cleanup_selftest.c src/minion_power.c src/path_policy.c
 	./$(B)/host/minion_cleanup_selftest
 	$(HOST_CC) -Wall -Wextra -Werror -g -fsanitize=address,undefined -Isrc -I$(MONO_DIR) -DMINION_SMB_HOST_TEST -o $(B)/host/minion_smb_selftest tests/minion_smb_selftest.c src/minion_smb.c src/log_files.c $(MONO_DIR)/monocypher.c -lpthread
 	./$(B)/host/minion_smb_selftest

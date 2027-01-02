@@ -8,10 +8,12 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "dir_next.h"
 #include "minion_power.h"
 #include "path_policy.h"
 
 static int fails;
+int dir_next_test_after = -1;
 #define CHECK(c)                                                                                                       \
     do {                                                                                                               \
         if (!(c)) {                                                                                                    \
@@ -156,6 +158,22 @@ int main(void) {
         CHECK(strstr(it[4].path, "/a/b") && strstr(it[5].path, "/empty1"));
     }
     CHECK(!st.stopped_early && st.dirs > 0);
+    /* folders that can't be read: none of them counts as empty, and no unfinished upload as left
+     * behind (something may have been written to it just now) */
+    dir_next_test_after = 0;
+    CHECK(mc_scan(it, 64, &st) == 0);
+    {
+        int k, j, m;
+        for (k = 1; k < 60; k++) {
+            dir_next_test_after = k;
+            m = mc_scan(it, 64, &st);
+            for (j = 0; j < m; j++) CHECK(it[j].kind != MC_EMPTY || strstr(it[j].path, "/empty1") || strstr(it[j].path, "/a/b"));
+            CHECK(!listed(it, m, "busy.ava-part"));
+        }
+    }
+    dir_next_test_after = -1;
+    n = mc_scan(it, 64, &st);
+    CHECK(n == 6);
     CHECK(mc_scan(it, 2, &st) == 2 && st.stopped_early); /* never past max */
 
     /* a package the app is installing: not offered, and not deleted when it began after the look */
