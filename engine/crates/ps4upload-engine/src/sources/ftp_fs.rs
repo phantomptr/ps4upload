@@ -1525,6 +1525,24 @@ impl RemoteFs for FtpFs {
         }
     }
 
+    async fn modified(&self, path: &str) -> Option<i64> {
+        let full = under(&self.home, path);
+        let mut s = self.control("a file date").await.ok()?;
+        match tokio::time::timeout(STEP, s.mdtm(full.as_str())).await {
+            Ok(at) => {
+                let at = jiff::tz::TimeZone::UTC.to_timestamp(at.ok()?).ok()?;
+                Some(at.as_second()).filter(|t| *t > 0)
+            }
+            Err(_) => {
+                // Its answer may still come, and would be taken for the next command's.
+                if let Ok(new) = self.sign_in_again().await {
+                    *s = new;
+                }
+                None
+            }
+        }
+    }
+
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError> {
         // SIZE answers in one command; listing the parent folder for every file opened is
         // what made a packed upload of thousands of small files crawl. A server without SIZE
@@ -2100,6 +2118,7 @@ mod tests {
                             "PWD" => "257 \"/\" is the current folder".into(),
                             "CWD" if arg == b"/" => "250 OK".into(),
                             "SIZE" if ours => format!("213 {}", LATIN1_BODY.len()),
+                            "MDTM" if ours => "213 20261108041100".into(),
                             "REST" => "350 Restarting".into(),
                             "PASV" => {
                                 let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2147,6 +2166,25 @@ mod tests {
 
     /// A file named in Latin-1 listed as lossy UTF-8 (`caf\u{FFFD}.bin`), which no server has:
     /// opening it failed. The name keeps its bytes, and the file opens and reads by it.
+    /// A list whose dates can't be read (here the month's name) gives none; the file's own date is
+    /// asked for then. One the server doesn't know has none.
+    #[tokio::test]
+    async fn a_date_the_list_does_not_give_is_asked_for() {
+        let port = latin1_server().await;
+        let mut conn = crate::sources::store::conn("t", crate::sources::store::Protocol::Ftp);
+        conn.host = "127.0.0.1".into();
+        conn.port = port;
+        conn.user = "t".into();
+        let secret = Secret::Password {
+            password: "t".into(),
+        };
+        let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
+        let name = fs.list("/", None).await.unwrap().entries[0].name.clone();
+        let asked = fs.modified(&format!("/{name}")).await;
+        assert_eq!(asked, Some(1_794_111_060)); // 2026-11-08 04:11:00 UTC
+        assert_eq!(fs.modified("/other.bin").await, None);
+    }
+
     #[tokio::test]
     async fn a_name_that_is_not_utf8_lists_and_opens() {
         let port = latin1_server().await;

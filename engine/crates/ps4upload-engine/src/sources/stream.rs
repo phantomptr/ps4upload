@@ -110,6 +110,22 @@ impl Server {
         *self.epoch.borrow()
     }
 
+    /// The dates a listing of `dir` left out, asked for one by one: an upload that goes on later
+    /// knows by its date that a file is still the same, and would join two of one size otherwise.
+    /// Only for files that are sent in pieces. A server that can't tell one is not asked again.
+    async fn dates(fs: &dyn super::RemoteFs, dir: &str, entries: &mut [Entry]) {
+        for e in entries {
+            if e.is_dir || e.mtime.is_some() || e.size <= SMALL_FILE {
+                continue;
+            }
+            let at = format!("{}/{}", dir.trim_end_matches('/'), e.name);
+            match fs.modified(&at).await {
+                Some(t) => e.mtime = Some(t),
+                None => return,
+            }
+        }
+    }
+
     fn meta(e: &Entry) -> SourceMeta {
         SourceMeta {
             size: if e.is_dir { 0 } else { e.size },
@@ -198,8 +214,9 @@ impl Source for Shared {
                     .with_fs(&s.remote.store, &s.connection, |fs| {
                         let (at, cursor) = (at.clone(), cursor.clone());
                         async move {
-                            let page = fs.list(&at, cursor).await?;
+                            let mut page = fs.list(&at, cursor).await?;
                             super::listed_whole(&*fs, &at, false)?;
+                            Server::dates(&*fs, &at, &mut page.entries).await;
                             Ok(page)
                         }
                     })
@@ -233,7 +250,15 @@ impl Source for Shared {
                 .pool
                 .with_fs(&s.remote.store, &s.connection, |fs| {
                     let at = at.clone();
-                    async move { fs.stat(&at).await }
+                    async move {
+                        let mut e = fs.stat(&at).await?;
+                        let dir = at
+                            .trim_end_matches('/')
+                            .rsplit_once('/')
+                            .map_or("", |d| d.0);
+                        Server::dates(&*fs, dir, std::slice::from_mut(&mut e)).await;
+                        Ok(e)
+                    }
                 })
                 .await
         })?;
@@ -399,6 +424,34 @@ mod tests {
     use super::*;
     use crate::sources::store::{conn, Secret};
     use crate::sources::MemFs;
+
+    /// A server whose list gives no dates is asked for those of the files that go in pieces, for a
+    /// folder and for one file; one that can't tell is asked once.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_date_the_list_leaves_out_is_asked_for() {
+        let big = vec![7u8; SMALL_FILE as usize + 1];
+        for (date, asks) in [(1_700_000_000i64, 3), (0, 2)] {
+            let mem = MemFs::new(&[("/g/a.bin", &big), ("/g/b.bin", &big), ("/g/small", b"x")]);
+            let dated = mem.dated.clone();
+            dated.0.store(date, Ordering::SeqCst);
+            let remote = pool::testing::remote_with(mem, None);
+            let nas = remote
+                .store
+                .add(conn("NAS", Protocol::Ftp), Secret::None)
+                .unwrap();
+            let source = source(remote, nas.conn.id, "/g");
+            let (all, one) =
+                tokio::task::spawn_blocking(move || (source.list(""), source.stat("a.bin")))
+                    .await
+                    .unwrap();
+            for (name, m) in all.unwrap() {
+                let want = if name == "small" { 0 } else { date as u64 };
+                assert_eq!(m.mtime, want, "{name}");
+            }
+            assert_eq!(one.unwrap().mtime, date as u64);
+            assert_eq!(dated.1.load(Ordering::SeqCst), asks);
+        }
+    }
 
     /// The bytes come out as they are on the server, front to back in any size and after a jump,
     /// with the next piece read before it is asked for.

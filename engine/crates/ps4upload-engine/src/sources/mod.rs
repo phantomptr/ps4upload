@@ -199,6 +199,11 @@ pub trait RemoteFs: Send + Sync {
     /// listed again: a folder that is gone since then is never listed, and would stay noted.
     fn forget_unread(&self, _path: &str) {}
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
+    /// When the file was last changed (Unix seconds), asked by itself: for a listing that did not
+    /// say. None when the server can't tell.
+    async fn modified(&self, _path: &str) -> Option<i64> {
+        None
+    }
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
     /// [`Self::open`] for a file a listing just gave `size` bytes to, without a question of its
     /// own about that first where the protocol can tell while it reads: for a small file that
@@ -390,6 +395,8 @@ pub(crate) struct MemFs {
     fail_lists: AtomicUsize,
     fail_writes: AtomicUsize,
     lose_renames: AtomicUsize,
+    /// What [`RemoteFs::modified`] answers, and how often it was asked. 0: it can't tell.
+    pub dated: Arc<(std::sync::atomic::AtomicI64, AtomicUsize)>,
 }
 
 #[cfg(test)]
@@ -402,6 +409,7 @@ impl MemFs {
             fail_lists: AtomicUsize::new(0),
             fail_writes: AtomicUsize::new(0),
             lose_renames: AtomicUsize::new(0),
+            dated: Arc::default(),
         }
     }
 
@@ -522,6 +530,11 @@ impl RemoteFile for MemFile {
 #[cfg(test)]
 #[async_trait::async_trait]
 impl RemoteFs for MemFs {
+    async fn modified(&self, _path: &str) -> Option<i64> {
+        self.dated.1.fetch_add(1, Ordering::SeqCst);
+        Some(self.dated.0.load(Ordering::SeqCst)).filter(|t| *t != 0)
+    }
+
     fn login_dir(&self) -> Option<String> {
         Some("/home/me".into())
     }
