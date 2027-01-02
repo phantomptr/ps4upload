@@ -312,7 +312,11 @@ static void test_unreadable_file(void) {
     mq_test_reset();
     mq_pause(1);
     id = mq_add("/data/pkg/a.pkg", "", 0, err, sizeof err);
-    CHECK(id && mq_act(id, "remove") == 0);
+    CHECK(id && mq_to_do() == 0); /* paused: nobody waits for it */
+    mq_pause(0);
+    CHECK(mq_to_do() == 1);
+    mq_pause(1);
+    CHECK(mq_act(id, "remove") == 0 && mq_to_do() == 0);
     f = fopen(bad, "r");
     CHECK(f && fgets(got, sizeof got, f) && !strcmp(got, "{\"items\": broken"));
     if (f) fclose(f);

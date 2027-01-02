@@ -2088,7 +2088,8 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     v
 }
 
-/// What the helper says runs there now (`{"uploads","install","extract","saves"}`, 0: no); None
+/// What the helper says runs there now (`{"uploads","install","extract","saves","queue"}`, 0: no;
+/// `queue`: packages Minion still installs, which outlive the helper but not a PS4 at rest); None
 /// for a helper that does not say.
 pub(crate) fn busy_of(s: &gen::NodeStatus) -> Option<serde_json::Value> {
     let caps: serde_json::Value = serde_json::from_str(s.caps.as_deref()?).ok()?;

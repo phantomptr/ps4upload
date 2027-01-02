@@ -88,6 +88,15 @@ static int quit_cb(void *arg) {
 
 int mq_needs_helper(void) { return __atomic_load_n(&g_needs_helper, __ATOMIC_ACQUIRE); }
 
+int mq_to_do(void) {
+    int i, n = 0;
+    pthread_mutex_lock(&g_mu);
+    for (i = 0; i < g_n; i++)
+        n += g_q[i].state == MQ_STARTING || g_q[i].state == MQ_INSTALLING || (g_q[i].state == MQ_WAITING && !g_paused);
+    pthread_mutex_unlock(&g_mu);
+    return n;
+}
+
 /* ---- the file ---- */
 
 QSTATIC int mq_format(const mq_item_t *items, int n, int paused, uint32_t next_id, mb_t *out) {

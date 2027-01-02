@@ -47,6 +47,8 @@ What's new in PS4Upload, written for humans.
 
 - **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home
   Assistant could still put the PS4 to rest. Not tested on a PS4 yet.
+- **Rest mode also waits for packages in Minion's own queue.** Before, only the one being installed from a share counted.
+  Needs the new helper. Not tested on a PS4 yet.
 
 ### Cleanup and Health
 

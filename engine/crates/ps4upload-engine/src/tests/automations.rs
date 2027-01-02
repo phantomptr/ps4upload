@@ -256,6 +256,11 @@ async fn another_devices_install_keeps_a_ps4_on_from_its_start() {
     assert_eq!(in_use().await, Some(("busy", "Attic PC".into())));
     node.with_devices(None);
     assert_eq!(in_use().await, None);
+    // Packages that wait in Minion's own queue; sending a helper does not stop those.
+    let busy = json!({"uploads": 0, "install": 0, "extract": 0, "saves": 0, "queue": 2});
+    node.set_busy(busy);
+    assert_eq!(in_use().await, Some(("busy", "queue on the PS4".into())));
+    assert!(crate::helper_send::replaced(&st, PS4).await.busy.is_empty());
 }
 
 /// Between two items of the queue nothing runs for a moment: the PS4 is not free then.

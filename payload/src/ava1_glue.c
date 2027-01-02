@@ -266,8 +266,8 @@ static int node_status(uint8_t *out, size_t cap, size_t *out_len) {
     st.max_transfer_streams = 4;
     /* model: "pro" on PS4 Pro hardware (sceKernelIsAuthenticNeo), else "ps4" (base or slim). */
     snprintf(caps, sizeof caps, "{\"platform\":\"ps4\",\"fw\":\"%s\",\"data\":%d,\"model\":\"%s\",\"mesh\":1,\"cheats\":1,\"shell\":1,\"minion\":1,"
-             "\"busy\":{\"uploads\":0,\"install\":%d,\"extract\":%d,\"saves\":%d}}", G.firmware,
-             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4", mq_needs_helper() || pkg_serve_open() > 0, zip_extract_busy(), ms_busy());
+             "\"busy\":{\"uploads\":0,\"install\":%d,\"extract\":%d,\"saves\":%d,\"queue\":%d}}", G.firmware,
+             g_data_on, sceKernelIsAuthenticNeo() ? "pro" : "ps4", mq_needs_helper() || pkg_serve_open() > 0, zip_extract_busy(), ms_busy(), mq_to_do());
     st.has_caps = 1;
     st.caps = (const uint8_t *)caps;
     st.caps_len = (uint16_t)strlen(caps);

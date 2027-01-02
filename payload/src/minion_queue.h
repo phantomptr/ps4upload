@@ -70,6 +70,9 @@ void mq_sig(char out[24]);
  * installer, or removes the old copy first (a file or a link the PS4 installs by itself). Never
  * waits. */
 int mq_needs_helper(void);
+/* How many packages it still starts or installs; 0 while it is paused and none installs. A PS4 at rest
+ * would leave them. */
+int mq_to_do(void);
 
 /* One item as a row, as the Queue page and Home show it: its name, its state in words (element
  * id "s-<id>") and a bar while it installs ("p-<id>"), the ids /queue.json's items use; with
