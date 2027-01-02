@@ -260,6 +260,23 @@ pub fn installing_from(host: &str) -> Vec<String> {
         .collect()
 }
 
+/// Drops the runs past [`KEEP_RUNS`], those that ended first: by their end, as the install that
+/// took hours ended last. Running ones stay.
+fn forget_old(runs: &mut VecDeque<Arc<Mutex<Run>>>) {
+    while runs.len() > KEEP_RUNS {
+        let first = runs
+            .iter()
+            .enumerate()
+            .filter_map(|(at, r)| {
+                let r = r.lock().unwrap_or_else(|e| e.into_inner());
+                (r.state != "running").then(|| (r.finished_at_ms.unwrap_or(0), at))
+            })
+            .min();
+        let Some((_, at)) = first else { break };
+        runs.remove(at);
+    }
+}
+
 /// A run being made: what the install routes hold.
 #[derive(Clone)]
 pub struct RunHandle {
@@ -293,18 +310,7 @@ impl RunHandle {
         {
             let mut g = runs().lock().unwrap_or_else(|e| e.into_inner());
             g.push_back(run.clone());
-            while g.len() > KEEP_RUNS {
-                // The oldest ended one goes; running ones stay.
-                match g
-                    .iter()
-                    .position(|r| r.lock().map(|r| r.state != "running").unwrap_or(true))
-                {
-                    Some(at) => {
-                        g.remove(at);
-                    }
-                    None => break,
-                }
-            }
+            forget_old(&mut g);
         }
         let h = RunHandle {
             run,
@@ -1037,6 +1043,28 @@ mod tests {
             "/user/addcont/CUSA1"
         );
         assert_eq!(installed_dir(None, false, "CUSA1"), "/user/app/CUSA1");
+    }
+
+    /// A long install ends after dozens of small ones that started later.
+    #[test]
+    fn the_install_that_ended_last_is_kept() {
+        let run = |id: &str, state: &str, end: Option<u64>| {
+            Arc::new(Mutex::new(Run {
+                id: id.into(),
+                state: state.into(),
+                finished_at_ms: end,
+                ..Run::default()
+            }))
+        };
+        let mut all =
+            VecDeque::from([run("runs", "running", None), run("long", "done", Some(900))]);
+        for n in 0..KEEP_RUNS as u64 {
+            all.push_back(run(&format!("s{n}"), "done", Some(100 + n)));
+        }
+        forget_old(&mut all);
+        let ids: Vec<String> = all.iter().map(|r| r.lock().unwrap().id.clone()).collect();
+        assert_eq!(ids.len(), KEEP_RUNS);
+        assert_eq!(&ids[..3], ["runs", "long", "s2"]);
     }
 
     #[test]

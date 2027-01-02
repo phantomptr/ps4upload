@@ -20,6 +20,11 @@ What's new in PS4Upload, written for humans.
   taken the link's place and the server gave no date, the old start could stay. It starts again then; so does, once, an
   upload from such a link that was stopped before this update. Not tested on a PS4 yet.
 
+### Transfers
+
+- **A long upload or install that just ended no longer vanishes from the list.** After hundreds of shorter ones it could
+  go at once, and the queue said it was interrupted.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test
