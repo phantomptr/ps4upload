@@ -1378,6 +1378,7 @@ const pl: Translations = {
   captures_count: "Liczba materiałów: {n}",
   captures_downloading: "Pobieranie {done} z {total}",
   captures_downloaded: "Pobrano: {n}",
+  captures_in_browser: "Przekazano do przeglądarki: {n}. Znajdziesz je w pobranych plikach przeglądarki.",
   captures_download_stopped: "Pobieranie zatrzymane.",
   captures_download_failed_some: "Nie udało się zapisać: {n} z {total}.",
   captures_deleting: "Usuwanie {done} z {total}",

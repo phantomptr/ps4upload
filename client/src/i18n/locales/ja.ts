@@ -1378,6 +1378,7 @@ const ja: Translations = {
   captures_count: "キャプチャー {n} 件",
   captures_downloading: "{total} 件中 {done} 件をダウンロード中",
   captures_downloaded: "{n} 件をダウンロードしました",
+  captures_in_browser: "ブラウザーに渡しました：{n} 件。ブラウザーのダウンロードで確認できます。",
   captures_download_stopped: "ダウンロードを停止しました。",
   captures_download_failed_some: "{total} 件中 {n} 件を保存できませんでした。",
   captures_deleting: "{total} 件中 {done} 件を削除中",

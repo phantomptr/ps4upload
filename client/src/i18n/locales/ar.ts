@@ -1378,6 +1378,7 @@ const ar: Translations = {
   captures_count: "{n} لقطة",
   captures_downloading: "جارٍ تنزيل {done} من {total}",
   captures_downloaded: "تم تنزيل {n}",
+  captures_in_browser: "سُلّمت إلى متصفحك: {n}. تجدها في تنزيلات المتصفح.",
   captures_download_stopped: "توقف التنزيل.",
   captures_download_failed_some: "تعذّر حفظ {n} من {total}.",
   captures_deleting: "جارٍ حذف {done} من {total}",

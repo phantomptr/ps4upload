@@ -1378,6 +1378,7 @@ const hu: Translations = {
   captures_count: "{n} felvétel",
   captures_downloading: "Letöltés: {done} / {total}",
   captures_downloaded: "Letöltve: {n}",
+  captures_in_browser: "Átadva a böngésződnek: {n}. A böngésző letöltései között találod őket.",
   captures_download_stopped: "A letöltés leállt.",
   captures_download_failed_some: "{total} elemből {n} mentése nem sikerült.",
   captures_deleting: "Törlés: {done} / {total}",

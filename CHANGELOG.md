@@ -21,6 +21,10 @@ What's new in PS4Upload, written for humans.
   not shown at all.
 - **Activity, shared folders and received shares explain errors in your language.** The technical line stays below it.
 
+### Screenshots & Clips
+
+- **In a browser, all the captures you pick are downloaded.** With more than ten at once, some were left out.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

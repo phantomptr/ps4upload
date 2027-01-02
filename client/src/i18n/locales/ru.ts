@@ -1378,6 +1378,7 @@ const ru: Translations = {
   captures_count: "Снимков и клипов: {n}",
   captures_downloading: "Скачивание: {done} из {total}",
   captures_downloaded: "Скачано: {n}",
+  captures_in_browser: "Передано браузеру: {n}. Ищите их в загрузках браузера.",
   captures_download_stopped: "Скачивание остановлено.",
   captures_download_failed_some: "Не удалось сохранить: {n} из {total}.",
   captures_deleting: "Удаление: {done} из {total}",

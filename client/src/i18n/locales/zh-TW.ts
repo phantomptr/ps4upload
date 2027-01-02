@@ -1378,6 +1378,7 @@ const zhTW: Translations = {
   captures_count: "{n} 個擷取內容",
   captures_downloading: "正在下載 {done}/{total}",
   captures_downloaded: "已下載 {n} 個",
+  captures_in_browser: "已交給瀏覽器：{n} 個。可在瀏覽器的下載項目中找到。",
   captures_download_stopped: "下載已停止。",
   captures_download_failed_some: "{total} 個中有 {n} 個無法儲存。",
   captures_deleting: "正在刪除 {done}/{total}",

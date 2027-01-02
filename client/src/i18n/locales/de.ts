@@ -1378,6 +1378,7 @@ const de: Translations = {
   captures_count: "{n} Aufnahmen",
   captures_downloading: "Lade {done} von {total} herunter",
   captures_downloaded: "{n} heruntergeladen",
+  captures_in_browser: "An deinen Browser übergeben: {n}. Du findest sie in den Downloads des Browsers.",
   captures_download_stopped: "Download gestoppt.",
   captures_download_failed_some: "{n} von {total} konnten nicht gespeichert werden.",
   captures_deleting: "Lösche {done} von {total}",

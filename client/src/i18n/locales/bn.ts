@@ -1378,6 +1378,7 @@ const bn: Translations = {
   captures_count: "{n}টি ক্যাপচার",
   captures_downloading: "{total}টির মধ্যে {done}টি ডাউনলোড হচ্ছে",
   captures_downloaded: "{n}টি ডাউনলোড হয়েছে",
+  captures_in_browser: "আপনার ব্রাউজারকে দেওয়া হয়েছে: {n}টি। ব্রাউজারের ডাউনলোডে এগুলো পাবেন।",
   captures_download_stopped: "ডাউনলোড থেমে গেছে।",
   captures_download_failed_some: "{total}টির মধ্যে {n}টি সেভ করা যায়নি।",
   captures_deleting: "{total}টির মধ্যে {done}টি মোছা হচ্ছে",

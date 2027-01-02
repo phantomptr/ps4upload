@@ -1378,6 +1378,7 @@ const ko: Translations = {
   captures_count: "캡처 {n}개",
   captures_downloading: "{total}개 중 {done}개 다운로드 중",
   captures_downloaded: "{n}개 다운로드함",
+  captures_in_browser: "브라우저로 넘김: {n}개. 브라우저의 다운로드에서 찾을 수 있습니다.",
   captures_download_stopped: "다운로드가 중지되었습니다.",
   captures_download_failed_some: "{total}개 중 {n}개를 저장하지 못했습니다.",
   captures_deleting: "{total}개 중 {done}개 삭제 중",

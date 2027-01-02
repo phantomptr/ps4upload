@@ -1378,6 +1378,7 @@ const id: Translations = {
   captures_count: "{n} tangkapan",
   captures_downloading: "Mengunduh {done} dari {total}",
   captures_downloaded: "{n} diunduh",
+  captures_in_browser: "Diserahkan ke browser Anda: {n}. Temukan di unduhan browser.",
   captures_download_stopped: "Pengunduhan dihentikan.",
   captures_download_failed_some: "{n} dari {total} tidak bisa disimpan.",
   captures_deleting: "Menghapus {done} dari {total}",

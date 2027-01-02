@@ -1378,6 +1378,7 @@ const fa: Translations = {
   captures_count: "{n} ضبط",
   captures_downloading: "در حال دانلود {done} از {total}",
   captures_downloaded: "{n} دانلود شد",
+  captures_in_browser: "به مرورگر شما سپرده شد: {n}. آن‌ها را در دانلودهای مرورگر پیدا می‌کنید.",
   captures_download_stopped: "دانلود متوقف شد.",
   captures_download_failed_some: "{n} مورد از {total} ذخیره نشد.",
   captures_deleting: "در حال حذف {done} از {total}",

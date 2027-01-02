@@ -1378,6 +1378,7 @@ const ptBR: Translations = {
   captures_count: "{n} capturas",
   captures_downloading: "Baixando {done} de {total}",
   captures_downloaded: "{n} baixadas",
+  captures_in_browser: "Entregues ao seu navegador: {n}. Encontre-os nos downloads do navegador.",
   captures_download_stopped: "Download interrompido.",
   captures_download_failed_some: "Não foi possível salvar {n} de {total}.",
   captures_deleting: "Excluindo {done} de {total}",

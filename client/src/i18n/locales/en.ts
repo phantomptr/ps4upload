@@ -1313,6 +1313,7 @@ const en: Translations = {
   captures_count: "{n} captures",
   captures_downloading: "Downloading {done} of {total}",
   captures_downloaded: "Downloaded {n}",
+  captures_in_browser: "Handed to your browser: {n}. Find them in the browser's downloads.",
   captures_download_stopped: "Download stopped.",
   captures_download_failed_some: "{n} of {total} couldn't be saved.",
   captures_deleting: "Deleting {done} of {total}",

@@ -1378,6 +1378,7 @@ const hi: Translations = {
   captures_count: "{n} कैप्चर",
   captures_downloading: "{total} में से {done} डाउनलोड हो रहे हैं",
   captures_downloaded: "{n} डाउनलोड हुए",
+  captures_in_browser: "आपके ब्राउज़र को सौंपे गए: {n}। ये ब्राउज़र के डाउनलोड में मिलेंगे।",
   captures_download_stopped: "डाउनलोड रोक दिया गया।",
   captures_download_failed_some: "{total} में से {n} सेव नहीं हो सके।",
   captures_deleting: "{total} में से {done} मिटाए जा रहे हैं",

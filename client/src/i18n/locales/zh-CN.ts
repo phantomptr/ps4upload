@@ -1378,6 +1378,7 @@ const zhCN: Translations = {
   captures_count: "{n} 个截取内容",
   captures_downloading: "正在下载 {done}/{total}",
   captures_downloaded: "已下载 {n} 个",
+  captures_in_browser: "已交给浏览器：{n} 个。可在浏览器的下载内容中找到。",
   captures_download_stopped: "下载已停止。",
   captures_download_failed_some: "{total} 个中有 {n} 个无法保存。",
   captures_deleting: "正在删除 {done}/{total}",

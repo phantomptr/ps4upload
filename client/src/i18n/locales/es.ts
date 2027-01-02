@@ -1378,6 +1378,7 @@ const es: Translations = {
   captures_count: "{n} capturas",
   captures_downloading: "Descargando {done} de {total}",
   captures_downloaded: "{n} descargadas",
+  captures_in_browser: "Entregadas a tu navegador: {n}. Las encontrarás en las descargas del navegador.",
   captures_download_stopped: "Descarga detenida.",
   captures_download_failed_some: "No se pudieron guardar {n} de {total}.",
   captures_deleting: "Eliminando {done} de {total}",

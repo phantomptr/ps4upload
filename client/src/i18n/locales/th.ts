@@ -1378,6 +1378,7 @@ const th: Translations = {
   captures_count: "{n} แคปเจอร์",
   captures_downloading: "กำลังดาวน์โหลด {done} จาก {total}",
   captures_downloaded: "ดาวน์โหลดแล้ว {n}",
+  captures_in_browser: "ส่งให้เบราว์เซอร์แล้ว: {n} รายการ ดูได้ในรายการดาวน์โหลดของเบราว์เซอร์",
   captures_download_stopped: "หยุดการดาวน์โหลดแล้ว",
   captures_download_failed_some: "บันทึกไม่ได้ {n} จาก {total} รายการ",
   captures_deleting: "กำลังลบ {done} จาก {total}",

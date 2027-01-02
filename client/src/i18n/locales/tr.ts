@@ -1378,6 +1378,7 @@ const tr: Translations = {
   captures_count: "{n} çekim",
   captures_downloading: "{total} içinden {done} indiriliyor",
   captures_downloaded: "{n} indirildi",
+  captures_in_browser: "Tarayıcınıza verildi: {n}. Tarayıcının indirilenlerinde bulabilirsiniz.",
   captures_download_stopped: "İndirme durduruldu.",
   captures_download_failed_some: "{total} çekimden {n} tanesi kaydedilemedi.",
   captures_deleting: "{total} içinden {done} siliniyor",

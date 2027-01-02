@@ -1378,6 +1378,7 @@ const vi: Translations = {
   captures_count: "{n} bản chụp",
   captures_downloading: "Đang tải về {done}/{total}",
   captures_downloaded: "Đã tải về {n}",
+  captures_in_browser: "Đã chuyển cho trình duyệt: {n}. Bạn sẽ thấy chúng trong mục tải xuống của trình duyệt.",
   captures_download_stopped: "Đã dừng tải về.",
   captures_download_failed_some: "Không lưu được {n} trên {total} mục.",
   captures_deleting: "Đang xóa {done}/{total}",
