@@ -162,8 +162,9 @@ fn same_at(
 }
 
 /// How much of `part` is the start of the file behind `fetch`, by its first and its last bytes; 0
-/// to start over.
-fn arrived(fetch: &Arc<Fetch>, part: &Path, size: u64) -> Result<u64, RemoteError> {
+/// to start over. Not `dated`: the server gives no time that would say the file is the same, so
+/// it is compared at a few places between them too.
+fn arrived(fetch: &Arc<Fetch>, part: &Path, size: u64, dated: bool) -> Result<u64, RemoteError> {
     let Ok(mut file) = std::fs::File::open(part) else {
         return Ok(0);
     };
@@ -174,6 +175,13 @@ fn arrived(fetch: &Arc<Fetch>, part: &Path, size: u64) -> Result<u64, RemoteErro
     }
     for have in [len, len.saturating_sub(STEP_BACK)] {
         if have <= CHECK || same(have.saturating_sub(CHECK).max(CHECK), have)? {
+            if !dated {
+                for from in link::sample_places(have, CHECK) {
+                    if !same(from, (from + CHECK).min(have))? {
+                        return Ok(0);
+                    }
+                }
+            }
             return Ok(have);
         }
     }
@@ -263,7 +271,7 @@ impl Download {
         let part = partial_of(&to);
         // Only of the same file, and only where the server can go on in the middle.
         let have = match self.known.as_ref() == Some(&now) && found.ranges {
-            true => match arrived(&fetch, &part, now.size) {
+            true => match arrived(&fetch, &part, now.size, now.modified != 0) {
                 Ok(have) => have,
                 Err(_) if p.stopped() => return Err(Failure::stopped()),
                 Err(e) => return Err(of_link(self.rule, &e)),

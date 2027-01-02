@@ -16,6 +16,9 @@ What's new in PS4Upload, written for humans.
 
 - **A list of links no longer takes an old file for the new one.** After a restart, a file of the same name and size
   counted as downloaded. It is compared now, and the list says so when it is another one.
+- **An upload or download from a link that goes on later never mixes two files.** When another file of the same size had
+  taken the link's place and the server gave no date, the old start could stay. It starts again then; so does, once, an
+  upload from such a link that was stopped before this update. Not tested on a PS4 yet.
 
 ### Speed test
 
