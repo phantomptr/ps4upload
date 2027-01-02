@@ -25,6 +25,10 @@ What's new in PS4Upload, written for humans.
 
 - **In a browser, all the captures you pick are downloaded.** With more than ten at once, some were left out.
 
+### Phones
+
+- **Accounts fits on a small screen.** The form to pair for Remote Play squeezed its text into a column of single letters.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

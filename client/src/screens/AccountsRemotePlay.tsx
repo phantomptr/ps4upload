@@ -58,8 +58,9 @@ export function RemotePlaySection({ addr, signIn }: { addr: string; signIn?: Rea
       className="elev-1 scroll-mt-4 space-y-4 rounded-[var(--radius-panel)] border border-[var(--glass-edge)] bg-[var(--color-surface-raised)] p-4 sm:p-5"
       data-testid="accounts-remote-play"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* A basis of its own, or the buttons squeeze the words to a letter or two a line on a phone. */}
+        <div className="min-w-0 flex-1 basis-[14rem]">
           <h2 id="remote-play-heading" className="flex items-center gap-2 text-base font-semibold">
             <MonitorPlay className="h-4 w-4" aria-hidden />
             {tr("remote_play", undefined, "Remote Play")}
@@ -136,7 +137,7 @@ export function RemotePlayStatusView({
   return (
     <div className="surface-panel p-4" data-testid="rp-card-status">
       <h3 className="mb-3 text-sm font-medium">{tr("rp_card_status", undefined, "Status")}</h3>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      <dl className="grid sm:grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-[var(--color-muted)]">{tr("rp_card_state", undefined, "State")}</dt>
         <dd className="flex items-center gap-2" data-testid="rp-card-state">
           <span
