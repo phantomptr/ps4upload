@@ -12,6 +12,11 @@ What's new in PS4Upload, written for humans.
   once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
   game. Without the option nothing changes. Not tested on a PS4 yet.
 
+### Links
+
+- **A list of links no longer takes an old file for the new one.** After a restart, a file of the same name and size
+  counted as downloaded. It is compared now, and the list says so when it is another one.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

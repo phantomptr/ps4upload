@@ -318,6 +318,68 @@ async fn a_download_goes_on_from_what_arrived_after_a_restart() {
     assert_eq!(asked, [(0, 0), (0, 99), (5900, 5999), (6000, end)]);
 }
 
+/// The engine stopped after a file had its name and before the list knew. The link's own file is not
+/// loaded a second time; another one of the same size is never taken for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_of_the_same_size_is_taken_only_when_it_is_the_links() {
+    let now = pkg("CUSA00001", "GD", "01.00");
+    let mut old = now.clone();
+    let middle = old.len() / 3..old.len() / 3 * 2;
+    old[middle].iter_mut().for_each(|b| *b ^= 0x5A);
+    for (there, whole, state) in [
+        (&now, false, "done"),
+        (&old, false, "failed"),
+        (&now, true, "done"),
+        (&old, true, "failed"),
+    ] {
+        let host = Host::start(&[("a.pkg", now.clone())]).await;
+        let s = set("links-same-size", &[]).await;
+        host.down.lock().unwrap().push("a.pkg".into());
+        let id = s
+            .add(&[host.link("a.pkg")], json!({ "install": false }))
+            .await;
+        let l = s.until(&id, "failed").await;
+        let next = s.next_start();
+        let file = next.join(FILE);
+        let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let link = &mut kept["lists"][0]["links"][0];
+        link["status"] = json!("running");
+        link["name"] = json!("a.pkg");
+        link["total"] = json!(now.len());
+        std::fs::write(&file, kept.to_string()).unwrap();
+        std::fs::create_dir_all(folder(&l)).unwrap();
+        std::fs::write(folder(&l).join("a.pkg"), there).unwrap();
+        host.down.lock().unwrap().clear();
+        host.asked.lock().unwrap().clear();
+        if whole {
+            host.whole.lock().unwrap().push("a.pkg".into());
+        }
+        let mut st = s.st.clone();
+        st.archive_links = Arc::new(ArchiveLinks::quick(Some(&next)));
+        st.transfers = Arc::default();
+        let again = Set {
+            a: start(st.clone()).await,
+            st,
+            ..s
+        };
+        let l = again.until(&id, state).await;
+        if state == "failed" {
+            assert_eq!(l["links"][0]["code"], "exists", "{l}");
+        }
+        // Whichever it is, it is left as it was.
+        assert_eq!(&std::fs::read(folder(&l).join("a.pkg")).unwrap(), there);
+        if !whole {
+            let asked = host.asked.lock().unwrap().clone();
+            let bytes: u64 = asked
+                .iter()
+                .filter_map(|(_, r)| *r)
+                .map(|(a, b)| b - a + 1)
+                .sum();
+            assert!(bytes <= 1601, "a few bytes tell: {asked:?}");
+        }
+    }
+}
+
 /// The engine stopped while it handed a package to the PS4: nobody knows whether the install began.
 /// It is found on the queue and never started again by itself; a person's retry does that.
 #[tokio::test(flavor = "multi_thread")]

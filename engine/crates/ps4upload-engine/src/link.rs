@@ -509,6 +509,17 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
     ))
 }
 
+/// The places of a file of `total` bytes that stand for it where nothing else tells two files of
+/// one size apart: `len` bytes from each, the file's two ends among them.
+pub(crate) fn sample_places(total: u64, len: u64) -> Vec<u64> {
+    const PLACES: u64 = 16;
+    let last = u128::from(total.saturating_sub(len));
+    let at = |i: u64| (last * u128::from(i) / u128::from(PLACES - 1)) as u64;
+    let mut places: Vec<u64> = (0..PLACES).map(at).collect();
+    places.dedup();
+    places
+}
+
 /// What a link that opens a page instead of a file is refused with.
 pub(crate) const WEB_PAGE: &str =
     "this link opens a web page, not a file: copy the address of the download itself";
