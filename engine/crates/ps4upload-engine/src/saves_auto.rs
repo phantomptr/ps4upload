@@ -701,7 +701,7 @@ impl AutoBackup {
         // What is backed up as one: a game's saves (by game), or one user's saves of a game (by
         // user).
         let mut units: BTreeMap<String, Unit> = BTreeMap::new();
-        for (t, files) in titles {
+        for Listed { t, files, unread } in titles {
             let unit = if by_user {
                 format!("{}/{}", t.user, t.title_id)
             } else {
@@ -733,7 +733,9 @@ impl AutoBackup {
                 saves_of: Vec::new(),
                 files: Vec::new(),
                 size: 0,
+                unread: None,
             });
+            u.unread = u.unread.take().or(unread);
             u.files
                 .extend(files.into_iter().map(|f| format!("{}/{f}", t.user)));
             u.size += t.size;
@@ -748,9 +750,10 @@ impl AutoBackup {
             }
             u.files.sort();
             let fp = fingerprint(&u.files);
-            if titles
-                .get(&name)
-                .is_some_and(|t| t.holds(&fp, &u.title_dir))
+            if u.unread.is_none()
+                && titles
+                    .get(&name)
+                    .is_some_and(|t| t.holds(&fp, &u.title_dir))
             {
                 out.unchanged += 1;
                 // The copies elsewhere still go where they are missing.
@@ -833,6 +836,11 @@ impl AutoBackup {
             } else if let Some((why, step, words)) = runs.in_the_way() {
                 out.waiting.push(json!({ "title_id": tid, "why": why }));
                 self.item_step(&run_id, &row, step, Some(words));
+            } else if let Some(msg) = &u.unread {
+                out.waiting
+                    .push(json!({ "title_id": tid, "why": "unreadable", "error": msg }));
+                self.item_step(&run_id, &row, step::FAILED, Some(msg));
+                continue;
             } else {
                 self.item_step(&run_id, &row, step::READING, None);
                 let before = autos(&title_dir, &key, ps4).into_iter().next();
@@ -1286,6 +1294,8 @@ struct Unit {
     saves_of: Vec<TitleSaves>,
     files: Vec<String>,
     size: u64,
+    /// Why a part of it can't be read: then there is no backup of it, and the run says so.
+    unread: Option<String>,
 }
 
 /// The users' names on the PS4, by their folder (`10000001`).
@@ -1556,15 +1566,24 @@ pub fn fingerprint(lines: &[String]) -> String {
     format!("{h:016x}")
 }
 
-/// Every user's saves on the PS4, each game's with its files as `name:size:mtime` lines.
-async fn list_saves(
-    c: &Client,
-    addr: &str,
-) -> Result<Vec<(TitleSaves, Vec<String>)>, ava1::Ava1Error> {
+/// One user's saves of a game as a run finds them.
+struct Listed {
+    t: TitleSaves,
+    /// Its files as `name:size:mtime` lines.
+    files: Vec<String>,
+    /// Why its folder can't be read, when it can't: `t` has no saves then.
+    unread: Option<String>,
+}
+
+/// Every user's saves on the PS4. What the PS4 can name but not look at (a failing drive) counts as
+/// what its name says: a file fails when it is read, and a game's folder that can't be read is listed
+/// as such, so that the other games are still backed up.
+async fn list_saves(c: &Client, addr: &str) -> Result<Vec<Listed>, ava1::Ava1Error> {
+    use ps4upload_ava1::gen::{ENTRY_DIR, ENTRY_FILE, ENTRY_UNKNOWN};
     use saves::list_entries as ls;
     let mut out = Vec::new();
     for user in ls(c, addr, saves::HOME).await? {
-        if user.kind != ps4upload_ava1::gen::ENTRY_DIR || !saves::is_user_dir(&user.name) {
+        if !matches!(user.kind, ENTRY_DIR | ENTRY_UNKNOWN) || !saves::is_user_dir(&user.name) {
             continue;
         }
         let root = format!("{}/{}/savedata", saves::HOME, user.name);
@@ -1574,32 +1593,42 @@ async fn list_saves(
             Err(e) => return Err(e),
         };
         for t in titles {
-            if t.kind != ps4upload_ava1::gen::ENTRY_DIR || !crate::games::title_id_ok(&t.name) {
+            if !matches!(t.kind, ENTRY_DIR | ENTRY_UNKNOWN) || !crate::games::title_id_ok(&t.name) {
                 continue;
             }
-            let files: Vec<_> = ls(c, addr, &format!("{root}/{}", t.name))
-                .await?
+            let at = format!("{root}/{}", t.name);
+            let (files, unread) = match ls(c, addr, &at).await {
+                Ok(f) => (f, None),
+                Err(e) if crate::is_missing(&e) => continue,
+                Err(e @ ava1::Ava1Error::Refused { .. }) => {
+                    let why = ps4upload_ava1::classify(&e).message;
+                    (Vec::new(), Some(format!("{at}: {why}")))
+                }
+                Err(e) => return Err(e),
+            };
+            let files: Vec<_> = files
                 .into_iter()
-                .filter(|f| f.kind == ps4upload_ava1::gen::ENTRY_FILE)
+                .filter(|f| matches!(f.kind, ENTRY_FILE | ENTRY_UNKNOWN))
                 .collect();
             let grouped = saves::saves_in(&files);
-            if grouped.is_empty() {
+            if grouped.is_empty() && unread.is_none() {
                 continue;
             }
             let lines = files
                 .iter()
                 .map(|f| format!("{}:{}:{}", f.name, f.size, f.mtime.unwrap_or(0)))
                 .collect();
-            out.push((
-                TitleSaves {
+            out.push(Listed {
+                t: TitleSaves {
                     size: grouped.iter().map(|s| s.size).sum(),
                     mtime: saves::newest(&grouped),
                     user: user.name.clone(),
                     title_id: t.name.clone(),
                     saves: grouped,
                 },
-                lines,
-            ));
+                files: lines,
+                unread,
+            });
         }
     }
     Ok(out)

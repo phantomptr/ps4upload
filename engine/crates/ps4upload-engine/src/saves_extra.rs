@@ -472,7 +472,8 @@ pub(crate) async fn console_files(
                     ));
                 }
                 stack.push((crate::walk::join(&dir, &e.name), r, depth + 1));
-            } else if e.kind == gen::ENTRY_FILE {
+            } else if matches!(e.kind, gen::ENTRY_FILE | gen::ENTRY_UNKNOWN) {
+                // (One the PS4 can't look at fails when it is read, with its name.)
                 out.push((r, e.size, e.mtime));
             }
         }
@@ -1352,6 +1353,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(folder_backups(zip.parent().unwrap()).len(), 1);
+        // One the PS4 can't look at is not left out without a word.
+        node.put("/data/emu/broken/c.srm", b"sea".to_vec());
+        node.damage("/data/emu/broken/c.srm");
+        let broken = console_files(&node.client, "127.0.0.1", "/data/emu/broken")
+            .await
+            .unwrap();
+        let none = local.join("broken.zip");
+        let e = zip_folder(
+            &node.client,
+            "127.0.0.1",
+            "/data/emu/broken",
+            &broken,
+            &none,
+        )
+        .await;
+        assert!(e.unwrap_err().contains("c.srm") && !none.exists());
         // A file that was written to since it was listed: no zip of a mix.
         let mut older = files.clone();
         older[0].2 -= 1;

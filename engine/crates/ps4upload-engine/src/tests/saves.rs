@@ -736,6 +736,20 @@ async fn a_damaged_save_fails_the_backup_and_not_the_list() {
     assert!(crate::saves::collect_all(&node.client, "127.0.0.1")
         .await
         .is_err());
+    // An automatic run: the damaged game says so in its row, the other one is backed up.
+    req(
+        a,
+        "POST",
+        "/api/ps4/saves/auto",
+        &body(json!({"dir": node.scratch().join("b"), "add_console": "127.0.0.1"})),
+    )
+    .await;
+    let last = auto_pass(a).await;
+    assert!(last["error"].is_null(), "{last}");
+    assert_eq!(last["backed_up"].as_array().unwrap().len(), 1, "{last}");
+    assert_eq!(last["backed_up"][0]["title_id"], "CUSA00002", "{last}");
+    assert_eq!(last["waiting"][0]["title_id"], "CUSA00001", "{last}");
+    assert_eq!(last["waiting"][0]["why"], "unreadable", "{last}");
 }
 
 /// A backup whose task ends in the middle of a file (Cancel) leaves no folder that looks like one.
