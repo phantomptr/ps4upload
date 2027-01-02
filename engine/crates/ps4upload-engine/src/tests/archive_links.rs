@@ -287,35 +287,120 @@ async fn a_download_goes_on_from_what_arrived_after_a_restart() {
     let l = s.until(&id, "failed").await;
     assert_eq!(l["links"][0]["code"], "link_failed", "{l}");
     // As an engine that stopped in the middle leaves it.
-    let next = s.next_start();
-    let file = next.join(FILE);
-    let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
-    let link = &mut kept["lists"][0]["links"][0];
-    link["status"] = json!("running");
-    link["name"] = json!("a.pkg");
-    link["total"] = json!(whole.len());
-    std::fs::write(&file, kept.to_string()).unwrap();
-    std::fs::create_dir_all(folder(&l)).unwrap();
+    let next = s.stopped_in_the_middle(&l, whole.len());
     std::fs::write(folder(&l).join("a.pkg.partial"), &whole[..6000]).unwrap();
     host.down.lock().unwrap().clear();
     host.asked.lock().unwrap().clear();
-    let mut st = s.st.clone();
-    st.archive_links = Arc::new(ArchiveLinks::quick(Some(&next)));
-    // A new engine: it starts its own work.
-    st.transfers = Arc::default();
-    let again = Set {
-        a: start(st.clone()).await,
-        st,
-        ..s
-    };
+    let again = s.started_again(&next).await;
     let l = again.until(&id, "done").await;
     assert_eq!(std::fs::read(folder(&l).join("a.pkg")).unwrap(), whole);
     assert!(!folder(&l).join("a.pkg.partial").exists());
     let asked = host.asked.lock().unwrap().clone();
-    // One byte to know the file, both ends of what is there, and what is missing.
+    // One byte to know the file, both ends of what is there, a few places between them as the
+    // server gives no date, and what is missing.
     let asked: Vec<_> = asked.iter().filter_map(|(_, r)| *r).collect();
     let end = whole.len() as u64 - 1;
-    assert_eq!(asked, [(0, 0), (0, 99), (5900, 5999), (6000, end)]);
+    assert_eq!(asked[..3], [(0, 0), (0, 99), (5900, 5999)]);
+    assert_eq!(asked.last(), Some(&(6000, end)));
+    let between = &asked[3..asked.len() - 1];
+    assert!(between.len() <= 16 && between.iter().all(|(a, b)| b - a == 99 && *b < 6000));
+}
+
+impl Set {
+    /// The data folder of the next engine, where the list's one link was running when this one
+    /// stopped. Its file is known: `a.pkg`, `size` bytes.
+    fn stopped_in_the_middle(&self, l: &Value, size: usize) -> std::path::PathBuf {
+        let next = self.next_start();
+        let file = next.join(FILE);
+        let mut kept: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let link = &mut kept["lists"][0]["links"][0];
+        link["status"] = json!("running");
+        link["name"] = json!("a.pkg");
+        link["total"] = json!(size);
+        std::fs::write(&file, kept.to_string()).unwrap();
+        std::fs::create_dir_all(folder(l)).unwrap();
+        next
+    }
+
+    /// The next engine, which starts its own work.
+    async fn started_again(self, next: &std::path::Path) -> Set {
+        let mut st = self.st.clone();
+        st.archive_links = Arc::new(ArchiveLinks::quick(Some(next)));
+        st.transfers = Arc::default();
+        Set {
+            a: start(st.clone()).await,
+            st,
+            ..self
+        }
+    }
+}
+
+/// Without a date from the server, a download goes on only from a start that is the link's file now.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_download_never_goes_on_from_another_file() {
+    let now = pkg("CUSA00001", "GD", "01.00");
+    let mut old = now.clone();
+    old[1000..5000].iter_mut().for_each(|b| *b ^= 0x5A);
+    let host = Host::start(&[("a.pkg", now.clone())]).await;
+    let s = set("links-mixed", &[]).await;
+    host.down.lock().unwrap().push("a.pkg".into());
+    let id = s
+        .add(&[host.link("a.pkg")], json!({ "install": false }))
+        .await;
+    let l = s.until(&id, "failed").await;
+    let next = s.stopped_in_the_middle(&l, now.len());
+    std::fs::write(folder(&l).join("a.pkg.partial"), &old[..6000]).unwrap();
+    host.down.lock().unwrap().clear();
+    let again = s.started_again(&next).await;
+    again.until(&id, "done").await;
+    assert!(std::fs::read(folder(&l).join("a.pkg")).unwrap() == now);
+}
+
+/// The engine stopped after a file had its name and before the list knew. The link's own file is not
+/// loaded a second time; another one of the same size is never taken for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_of_the_same_size_is_taken_only_when_it_is_the_links() {
+    let now = pkg("CUSA00001", "GD", "01.00");
+    let mut old = now.clone();
+    let middle = old.len() / 3..old.len() / 3 * 2;
+    old[middle].iter_mut().for_each(|b| *b ^= 0x5A);
+    for (there, whole, state) in [
+        (&now, false, "done"),
+        (&old, false, "failed"),
+        (&now, true, "done"),
+        (&old, true, "failed"),
+    ] {
+        let host = Host::start(&[("a.pkg", now.clone())]).await;
+        let s = set("links-same-size", &[]).await;
+        host.down.lock().unwrap().push("a.pkg".into());
+        let id = s
+            .add(&[host.link("a.pkg")], json!({ "install": false }))
+            .await;
+        let l = s.until(&id, "failed").await;
+        let next = s.stopped_in_the_middle(&l, now.len());
+        std::fs::write(folder(&l).join("a.pkg"), there).unwrap();
+        host.down.lock().unwrap().clear();
+        host.asked.lock().unwrap().clear();
+        if whole {
+            host.whole.lock().unwrap().push("a.pkg".into());
+        }
+        let again = s.started_again(&next).await;
+        let l = again.until(&id, state).await;
+        if state == "failed" {
+            assert_eq!(l["links"][0]["code"], "exists", "{l}");
+        }
+        // Whichever it is, it is left as it was.
+        assert_eq!(&std::fs::read(folder(&l).join("a.pkg")).unwrap(), there);
+        if !whole {
+            let asked = host.asked.lock().unwrap().clone();
+            let bytes: u64 = asked
+                .iter()
+                .filter_map(|(_, r)| *r)
+                .map(|(a, b)| b - a + 1)
+                .sum();
+            assert!(bytes <= 1601, "a few bytes tell: {asked:?}");
+        }
+    }
 }
 
 /// The engine stopped while it handed a package to the PS4: nobody knows whether the install began.

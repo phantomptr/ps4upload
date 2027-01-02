@@ -245,6 +245,19 @@ async fn work_on_the_ps4_is_waited_for_whoever_does_it() {
     assert_eq!(node.power_calls().last().map(String::as_str), Some("rest"));
 }
 
+/// Another device holds the install lock and has not shown its install yet.
+#[tokio::test(flavor = "multi_thread")]
+async fn another_devices_install_keeps_a_ps4_on_from_its_start() {
+    let node = quiet_ps4().await;
+    let st = state(Some(node.client.clone()));
+    let in_use = async || crate::automations::in_use(&st, PS4).await.unwrap();
+    assert_eq!(in_use().await, None);
+    node.with_devices(Some("Attic PC"));
+    assert_eq!(in_use().await, Some(("busy", "Attic PC".into())));
+    node.with_devices(None);
+    assert_eq!(in_use().await, None);
+}
+
 /// Between two items of the queue nothing runs for a moment: the PS4 is not free then.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_queue_with_something_still_in_line_keeps_a_ps4_on() {

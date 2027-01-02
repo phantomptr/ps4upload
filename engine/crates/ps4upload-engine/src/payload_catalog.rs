@@ -1218,7 +1218,7 @@ fn download_inner(
     let dir = root.join(&s.id).join(version_dir_name(&r.tag));
     let path = dir.join(&file);
     std::fs::create_dir_all(&dir)
-        .and_then(|_| std::fs::write(&path, &bytes))
+        .and_then(|_| ps4upload_fpkg::durable::write(&path, &bytes))
         .map_err(|e| internal(format!("{}: {e}", path.display())))?;
     let v = Version {
         tag: r.tag.clone(),

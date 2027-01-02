@@ -621,7 +621,7 @@ pub(crate) async fn open_for(
     let games = || crate::games::installed(st, &c, &to);
     // Its game first: the PS4 calls it done a moment before it is in place.
     if named.what != What::Game {
-        let since = tokio::time::Instant::now();
+        let since = crate::awake::Moment::now();
         while !games().await?.iter().any(|g| g.title_id == named.title_id) {
             if since.elapsed() >= GAME_WAIT {
                 return Err(conflict(

@@ -41,6 +41,7 @@ pub mod archive_passwords;
 pub mod archives;
 pub mod audit;
 mod automations;
+mod awake;
 pub mod background;
 pub mod browser_upload;
 pub mod bugreport;
@@ -1595,6 +1596,7 @@ pub async fn serve_with(
         .tend(Arc::new(|a| Box::pin(queue::helper_answers(a))));
     // Once only: a phone serves again when the system took the listener away meanwhile.
     if first {
+        awake::start();
         // The event feed's watcher: transfers, the queue and folder scans (events.rs).
         events::start_watcher(state.clone());
         // What ended, and what runs hot, told to who asked (alert_watch.rs).

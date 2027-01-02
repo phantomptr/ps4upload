@@ -195,6 +195,20 @@ struct Console {
     calls: tokio::sync::Semaphore,
 }
 
+/// Writes `text` to `p`, on the disk before it takes its name: a power cut in between left an empty
+/// file, and with it no PS4's key was known any more.
+fn put(p: &Path, text: &str) -> io::Result<()> {
+    let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(p));
+    let mut f = std::fs::File::create(tmp.path())?;
+    io::Write::write_all(&mut f, text.as_bytes())?;
+    // (A network share may have no such flush: written there all the same.)
+    let _ = f.sync_all();
+    drop(f);
+    std::fs::rename(tmp.path(), p)?;
+    tmp.disarm();
+    Ok(())
+}
+
 /// This engine's AVA1 side: identity, trust and one session per console.
 pub struct Client {
     dir: PathBuf,
@@ -328,12 +342,7 @@ impl Client {
             .map(String::from)
             .collect();
         lines.push(format!("{host} {}", ava1::hex::encode(&key)));
-        let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(&p));
-        if std::fs::write(tmp.path(), lines.join("\n") + "\n").is_ok()
-            && std::fs::rename(tmp.path(), &p).is_ok()
-        {
-            tmp.disarm();
-        }
+        let _ = put(&p, &(lines.join("\n") + "\n"));
     }
 
     /// Takes the key of `host` out again; whether there was one.
@@ -356,10 +365,7 @@ impl Client {
         if !left.is_empty() {
             left.push('\n');
         }
-        let tmp = ava1::fslock::TmpGuard::new(ava1::fslock::unique_tmp(&p));
-        std::fs::write(tmp.path(), left)?;
-        std::fs::rename(tmp.path(), &p)?;
-        tmp.disarm();
+        put(&p, &left)?;
         Ok(true)
     }
 

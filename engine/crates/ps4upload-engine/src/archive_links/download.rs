@@ -147,25 +147,41 @@ fn partial_of(to: &Path) -> PathBuf {
     PathBuf::from(p)
 }
 
+/// Whether the bytes `from..to` of the link's file are those of `file`.
+fn same_at(
+    fetch: &Arc<Fetch>,
+    file: &mut std::fs::File,
+    from: u64,
+    to: u64,
+) -> Result<bool, RemoteError> {
+    let mut have = vec![0u8; (to - from) as usize];
+    let read = file
+        .seek(SeekFrom::Start(from))
+        .and_then(|_| file.read_exact(&mut have));
+    Ok(read.is_ok() && Fetch::read(fetch, from, to - from)? == have)
+}
+
 /// How much of `part` is the start of the file behind `fetch`, by its first and its last bytes; 0
-/// to start over.
-fn arrived(fetch: &Arc<Fetch>, part: &Path, size: u64) -> Result<u64, RemoteError> {
+/// to start over. Not `dated`: the server gives no time that would say the file is the same, so
+/// it is compared at a few places between them too.
+fn arrived(fetch: &Arc<Fetch>, part: &Path, size: u64, dated: bool) -> Result<u64, RemoteError> {
     let Ok(mut file) = std::fs::File::open(part) else {
         return Ok(0);
     };
-    let mut same = |from: u64, to: u64| -> Result<bool, RemoteError> {
-        let mut have = vec![0u8; (to - from) as usize];
-        let read = file
-            .seek(SeekFrom::Start(from))
-            .and_then(|_| file.read_exact(&mut have));
-        Ok(read.is_ok() && Fetch::read(fetch, from, to - from)? == have)
-    };
+    let mut same = |from: u64, to: u64| same_at(fetch, &mut file, from, to);
     let len = std::fs::metadata(part).map_or(0, |m| m.len());
     if len == 0 || len > size || !same(0, len.min(CHECK))? {
         return Ok(0);
     }
     for have in [len, len.saturating_sub(STEP_BACK)] {
         if have <= CHECK || same(have.saturating_sub(CHECK).max(CHECK), have)? {
+            if !dated {
+                for from in link::sample_places(have, CHECK) {
+                    if !same(from, (from + CHECK).min(have))? {
+                        return Ok(0);
+                    }
+                }
+            }
             return Ok(have);
         }
     }
@@ -232,18 +248,30 @@ impl Download {
         std::fs::create_dir_all(&self.folder).map_err(|e| Failure::disk(&self.folder, &e))?;
         let to = self.folder.join(&now.name);
         if let Ok(there) = std::fs::symlink_metadata(&to) {
-            // Named, and the engine stopped before the list knew.
-            if there.is_file() && there.len() == now.size {
+            // Named, and the engine stopped before the list knew. Its size alone does not say so: a
+            // package built again often has the old one's.
+            let whole = there.is_file() && there.len() == now.size;
+            let same = whole && self.is_the_links(&found, &fetch, &now, &to, p)?;
+            if p.stopped() {
+                return Err(Failure::stopped());
+            }
+            if same {
                 p.done.store(now.size, Ordering::Relaxed);
                 return Ok(());
             }
-            let said = format!("{} is already there", to.display());
+            let said = match whole {
+                true => format!(
+                    "{} is already there, and it is not the file the link gives now",
+                    to.display()
+                ),
+                false => format!("{} is already there", to.display()),
+            };
             return Err(Failure::new("exists", said));
         }
         let part = partial_of(&to);
         // Only of the same file, and only where the server can go on in the middle.
         let have = match self.known.as_ref() == Some(&now) && found.ranges {
-            true => match arrived(&fetch, &part, now.size) {
+            true => match arrived(&fetch, &part, now.size, now.modified != 0) {
                 Ok(have) => have,
                 Err(_) if p.stopped() => return Err(Failure::stopped()),
                 Err(e) => return Err(of_link(self.rule, &e)),
@@ -273,6 +301,52 @@ impl Download {
         out.sync_all().map_err(disk)?;
         drop(out);
         std::fs::rename(&part, &to).map_err(|e| Failure::disk(&to, &e))
+    }
+
+    /// Whether the file `to`, as long as the link's, is the link's. By its date when that is the one
+    /// the list knew, else by its bytes: those at a few places, or all of them where the date has
+    /// changed or the server sends no pieces.
+    fn is_the_links(
+        &self,
+        found: &link::Probe,
+        fetch: &Arc<Fetch>,
+        now: &Known,
+        to: &Path,
+        p: &Progress,
+    ) -> Result<bool, Failure> {
+        let mut file = std::fs::File::open(to).map_err(|e| Failure::disk(to, &e))?;
+        if found.ranges {
+            for from in link::sample_places(now.size, CHECK) {
+                let same = same_at(fetch, &mut file, from, (from + CHECK).min(now.size));
+                if p.stopped() || !same.map_err(|e| of_link(self.rule, &e))? {
+                    return Ok(false);
+                }
+            }
+        }
+        let was = self.known.as_ref().map(|k| k.modified);
+        let same_date = was == Some(now.modified) && now.modified != 0;
+        if same_date || (found.ranges && was.is_none_or(|was| was == now.modified)) {
+            return Ok(true);
+        }
+        file.seek(SeekFrom::Start(0))
+            .map_err(|e| Failure::disk(to, &e))?;
+        let mut body =
+            link::open_whole(&self.url, self.rule).map_err(|e| of_link(self.rule, &e))?;
+        let (mut theirs, mut ours) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+        let mut at = 0u64;
+        while at < now.size && !p.stopped() {
+            let n = match body.read(&mut theirs) {
+                Ok(n) if n > 0 && at + n as u64 <= now.size => n,
+                _ => return Err(self.cut_off(at, now.size)),
+            };
+            file.read_exact(&mut ours[..n])
+                .map_err(|e| Failure::disk(to, &e))?;
+            if theirs[..n] != ours[..n] {
+                return Ok(false);
+            }
+            at += n as u64;
+        }
+        Ok(true)
     }
 
     fn in_pieces(

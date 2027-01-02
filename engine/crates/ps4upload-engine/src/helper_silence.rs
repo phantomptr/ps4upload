@@ -138,14 +138,8 @@ fn save_holds(b: &HashMap<String, Console>) {
             Some((k.as_str(), now + left.as_millis() as u64))
         })
         .collect();
-    if let Some(dir) = p.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
     if let Ok(bytes) = serde_json::to_vec(&all) {
-        let tmp = p.with_extension("json.tmp");
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(&tmp, &p);
-        }
+        let _ = crate::settings_store::write_atomic(&p, &bytes);
     }
 }
 

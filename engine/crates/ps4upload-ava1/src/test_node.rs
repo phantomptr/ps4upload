@@ -802,7 +802,9 @@ fn handle_text(method: u16, body: &[u8], state: &Mutex<NodeState>) -> Option<Rpc
                 gen::METHOD_MESH_STATE => text(json!({"ok": true, "rev": 7, "you": "aa",
                     "devices": [{"id": "bb", "name": "Mac", "online": true,
                                  "activity": st.activity.clone().unwrap_or_else(
-                                     || json!([{"kind": "Upload", "title": "A"}]))}]})),
+                                     || json!([{"kind": "Upload", "title": "A"}]))}],
+                    "locks": st.installing.iter().map(|by| json!({"name": "install", "by": "bb",
+                        "by_name": by, "label": "Installing x.pkg", "until": 5})).collect::<Vec<_>>()})),
                 gen::METHOD_MESH_LOCK => match &st.installing {
                     Some(by) if b["op"] == "take" && b["force"] != true => text(json!({"ok": true,
                         "got": false, "same_device": false, "by": "bb", "by_name": by,

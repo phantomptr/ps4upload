@@ -108,7 +108,8 @@ fn push(e: Entry) {
                     .skip(log.entries.len() / 2)
                     .filter_map(|x| serde_json::to_string(x).ok())
                     .collect();
-                let _ = std::fs::write(f, keep.join("\n") + "\n");
+                let kept = keep.join("\n") + "\n";
+                let _ = crate::settings_store::write_atomic(f, kept.as_bytes());
             }
             if let Ok(mut out) = std::fs::OpenOptions::new()
                 .create(true)

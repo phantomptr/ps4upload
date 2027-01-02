@@ -670,10 +670,8 @@ impl DestStore {
                 })
                 .collect::<anyhow::Result<_>>()?,
         };
-        let path = self.dir.join(FILE);
-        let tmp = self.dir.join(format!("{FILE}.tmp"));
-        write_private(&tmp, &serde_json::to_vec_pretty(&shape)?)?;
-        std::fs::rename(&tmp, &path)?;
+        let bytes = serde_json::to_vec_pretty(&shape)?;
+        crate::settings_store::write_atomic_private(&self.dir.join(FILE), &bytes)?;
         Ok(())
     }
 }
@@ -763,31 +761,8 @@ fn load_or_create_key(path: &Path) -> anyhow::Result<[u8; 32]> {
     getrandom::fill(&mut key).map_err(|e| anyhow::anyhow!("reading OS randomness: {e}"))?;
     // Whole or not at all: a crash between creating the file and writing it left an empty "key"
     // that the next start set aside, and every saved stream key went with it.
-    let tmp = path.with_extension("key.tmp");
-    write_private(&tmp, &key)?;
-    std::fs::rename(&tmp, path)?;
+    crate::settings_store::write_atomic_private(path, &key)?;
     Ok(key)
-}
-
-#[cfg(unix)]
-fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    Ok(())
-}
-
-#[cfg(not(unix))]
-fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    std::fs::write(path, bytes)?;
-    Ok(())
 }
 
 fn encrypt(key: &[u8; 32], secret: &Secret) -> anyhow::Result<String> {

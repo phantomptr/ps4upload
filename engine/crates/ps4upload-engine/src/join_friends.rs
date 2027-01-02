@@ -152,13 +152,8 @@ impl Store {
             Ok(b) => b,
             Err(_) => return,
         };
-        let tmp = path.with_extension("json.tmp");
-        let r = crate::room_env::write_private(&tmp, &body).and_then(|_| {
-            std::fs::rename(&tmp, path)?;
-            Ok(())
-        });
-        if let Err(e) = r {
-            crate::log_at!(Warn, "together", "join: friends not saved: {e:#}");
+        if let Err(e) = crate::settings_store::write_atomic_private(path, &body) {
+            crate::log_at!(Warn, "together", "join: friends not saved: {e}");
         }
     }
 

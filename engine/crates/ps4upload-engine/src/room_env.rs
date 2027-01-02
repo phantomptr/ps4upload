@@ -233,33 +233,11 @@ pub(crate) fn id_hex() -> Option<String> {
             if let Some(dir) = p.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
-            let _ = write_private(p, hex.as_bytes());
+            let _ = crate::settings_store::write_atomic_private(p, hex.as_bytes());
         }
         Some(hex)
     })
     .clone()
-}
-
-/// Writes `bytes` to `path`, readable by this user only.
-#[cfg(unix)]
-pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    Ok(())
-}
-
-#[cfg(not(unix))]
-pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    std::fs::write(path, bytes)?;
-    Ok(())
 }
 
 /// A fresh path below the system's temporary folder (tests).

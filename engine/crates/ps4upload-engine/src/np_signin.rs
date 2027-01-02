@@ -343,9 +343,8 @@ pub async fn signin(State(st): State<AppState>, Json(b): Json<SigninBody>) -> Re
         let name = format!("0x{uid:08X}-{}.txt", now_ms());
         let file = dir.join(&name);
         // The user's sign-in files are in it: readable by this user only.
-        let written = std::fs::create_dir_all(&dir).and_then(|_| {
-            crate::room_env::write_private(&file, text.as_bytes()).map_err(std::io::Error::other)
-        });
+        let written = std::fs::create_dir_all(&dir)
+            .and_then(|_| crate::settings_store::write_atomic_private(&file, text.as_bytes()));
         if let Err(e) = written {
             return api_err(
                 StatusCode::INTERNAL_SERVER_ERROR,

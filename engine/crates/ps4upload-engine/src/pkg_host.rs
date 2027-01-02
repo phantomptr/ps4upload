@@ -21,6 +21,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::awake::Moment;
+
 use axum::body::Body;
 use axum::extract::{Path as UrlPath, State};
 use axum::http::{header, HeaderMap, Method, StatusCode};
@@ -249,7 +251,8 @@ fn source_again(path: &Path, size: u64) -> Option<Src> {
 struct Entry {
     src: Src,
     size: u64,
-    last: Instant,
+    /// When the PS4 last asked for it. The time this computer slept is not its silence.
+    last: Moment,
     /// Requests the PS4 made for it.
     fetches: u64,
     /// Bytes sent for it (a part asked for twice counts twice).
@@ -344,18 +347,16 @@ impl PkgHost {
                 continue;
             }
             let same = mtime_ms(&k.path) == Some(k.mtime_ms);
-            // (A clock that does not reach back that far: seen just now.)
             if age >= IDLE_LIMIT || !same {
                 continue;
             }
             let Some(src) = source_again(&k.path, k.size) else {
                 continue;
             };
-            let last = Instant::now().checked_sub(age).unwrap_or_else(Instant::now);
             let entry = Entry {
                 src,
                 size: k.size,
-                last,
+                last: Moment::ago(age),
                 fetches: 0,
                 sent: 0,
                 flow: Flow::default(),
@@ -390,7 +391,7 @@ impl PkgHost {
                 let entry = Entry {
                     src: Src::Console(Arc::new(file)),
                     size: k.size,
-                    last: Instant::now().checked_sub(age).unwrap_or_else(Instant::now),
+                    last: Moment::ago(age),
                     fetches: 0,
                     sent: 0,
                     flow: Flow::default(),
@@ -454,7 +455,7 @@ impl PkgHost {
     /// `bytes` of it went out just now.
     fn touch(&self, token: &str, bytes: u64) {
         if let Some(e) = self.entries.lock().unwrap().get_mut(token) {
-            e.last = Instant::now();
+            e.last = Moment::now();
             e.sent = e.sent.saturating_add(bytes);
         }
         let due = self
@@ -523,7 +524,7 @@ impl PkgHost {
             Entry {
                 src,
                 size,
-                last: Instant::now(),
+                last: Moment::now(),
                 fetches: 0,
                 sent: 0,
                 flow: Flow::default(),
@@ -626,7 +627,7 @@ impl PkgHost {
             e.remove(token);
             return None;
         }
-        v.last = Instant::now();
+        v.last = Moment::now();
         v.fetches += 1;
         Some((v.src.clone(), v.size))
     }
@@ -1418,9 +1419,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    #[tokio::test]
+    async fn a_package_is_still_served_after_this_computer_slept() {
+        let host = PkgHost::default();
+        let token = host.register(Path::new("/games/a.pkg"), 10);
+        crate::awake::sleep(IDLE_LIMIT * 2);
+        assert!(host.lookup(&token).is_some(), "the PS4 goes on with it");
+        assert_eq!(host.list().len(), 1);
+        // Awake, a registration nobody asks for ends as ever.
+        crate::awake::pass(IDLE_LIMIT);
+        assert!(host.list().is_empty());
+        assert!(host.lookup(&token).is_none());
+    }
+
     /// What goes out is timed with a request open for as long as the PS4 takes it, also one it cuts
     /// short.
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn how_a_package_goes_out_is_kept() {
         let slow = |ms| async move {
             tokio::time::sleep(Duration::from_millis(ms)).await;

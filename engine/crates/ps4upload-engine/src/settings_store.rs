@@ -129,6 +129,15 @@ fn bak_path(path: &Path, version: u32) -> PathBuf {
 
 /// Writes `bytes` to `path` through a temporary file in the same folder, flushed, then renamed.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_through(path, bytes, false)
+}
+
+/// [`write_atomic`] for a file that only this user may read.
+pub fn write_atomic_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_through(path, bytes, true)
+}
+
+fn write_through(path: &Path, bytes: &[u8], private: bool) -> io::Result<()> {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -141,9 +150,18 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     ));
     let tmp = path.with_file_name(name);
     let written = (|| {
-        let mut f = std::fs::File::create(&tmp)?;
+        let mut o = std::fs::OpenOptions::new();
+        o.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        if private {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        #[cfg(not(unix))]
+        let _ = private;
+        let mut f = o.open(&tmp)?;
         f.write_all(bytes)?;
-        f.sync_all()?;
+        ps4upload_fpkg::durable::sync_all(&f)?;
         drop(f);
         std::fs::rename(&tmp, path)
     })();
@@ -489,6 +507,43 @@ mod tests {
             },
         ],
     };
+
+    /// Some of what a person set up was renamed into place before it was on the disk (on Windows
+    /// more of it): a power cut left an empty file under the name. Whatever gives a file of the data
+    /// folder its name goes through this module's writers, or flushes by itself.
+    #[test]
+    fn what_a_person_set_up_is_on_the_disk_before_it_takes_its_name() {
+        for (file, text) in [
+            ("folder_sizes.rs", include_str!("folder_sizes.rs")),
+            ("golive_dest.rs", include_str!("golive_dest.rs")),
+            ("helper_silence.rs", include_str!("helper_silence.rs")),
+            ("install_runs.rs", include_str!("install_runs.rs")),
+            ("join_friends.rs", include_str!("join_friends.rs")),
+            ("join_net/nat.rs", include_str!("join_net/nat.rs")),
+            ("join_self.rs", include_str!("join_self.rs")),
+            ("mesh_api.rs", include_str!("mesh_api.rs")),
+            ("play_app.rs", include_str!("play_app.rs")),
+            ("room_env.rs", include_str!("room_env.rs")),
+            ("share/mod.rs", include_str!("share/mod.rs")),
+            ("tailnet_engine.rs", include_str!("tailnet_engine.rs")),
+        ] {
+            let code = text.split("\nmod tests {").next().unwrap();
+            assert!(code.contains("settings_store::write_atomic"), "{file}");
+            assert!(!code.contains("rename(&tmp"), "{file}: a write of its own");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_this_users_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::test_tmp::temp_path(format!("ps4u-private-{}", std::process::id()));
+        let f = dir.join("keys.json");
+        write_atomic_private(&f, b"{}").unwrap();
+        let mode = std::fs::metadata(&f).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn an_old_file_is_migrated_once_with_a_copy_kept() {

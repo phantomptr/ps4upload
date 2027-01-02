@@ -175,11 +175,17 @@ impl Default for Tuning {
 /// The reason of an upload whose source said nothing for [`Tuning::quiet_limit`].
 pub const QUIET: &str = "source_quiet";
 
+/// The PS4 ends a try that brings it nothing within 15 minutes, at most. One that took longer went
+/// through this computer's sleep.
+const TRY_MAX: Duration = Duration::from_secs(20 * 60);
+
 /// How long nothing has landed, after a try of `tried` that the PS4 ended for want of data. One in
 /// which something did land starts the count again.
 fn quiet_for(quiet: Duration, tried: Duration, landed: bool) -> Duration {
     if landed {
         Duration::ZERO
+    } else if tried > TRY_MAX {
+        quiet
     } else {
         quiet + tried
     }
@@ -831,6 +837,8 @@ mod tests {
         assert_eq!(q, Duration::ZERO);
         let q = quiet_for(quiet_for(q, min(3), false), min(3), false);
         assert_eq!(q, min(6));
+        // This computer slept for a night: the source was not silent that long.
+        assert_eq!(quiet_for(q, min(480), false), q);
         assert_eq!(quiet_for(q, min(3), true), Duration::ZERO);
     }
 

@@ -232,11 +232,7 @@ impl FolderSizes {
     fn save(&self) {
         let Some(f) = &self.file else { return };
         let bytes = serde_json::to_vec(&*self.store()).unwrap_or_default();
-        if let Some(d) = f.parent() {
-            let _ = std::fs::create_dir_all(d);
-        }
-        let tmp = f.with_extension("json.tmp");
-        if let Err(e) = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, f)) {
+        if let Err(e) = crate::settings_store::write_atomic(f, &bytes) {
             ps4upload_core::clog!(Warn, "files", "cannot save {}: {e}", f.display());
         }
     }

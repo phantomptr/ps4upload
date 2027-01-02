@@ -7,7 +7,7 @@
 //! arrived is whole.
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::body::Bytes;
 use ps4upload_ava1::{classify, gen, Client};
@@ -139,7 +139,7 @@ pub(crate) async fn waiting<T, A>(
 where
     A: std::future::Future<Output = Result<T, ava1::Ava1Error>>,
 {
-    let since = Instant::now();
+    let since = crate::awake::Moment::now();
     let mut wait = Duration::from_millis(250);
     let mut waited = false;
     loop {

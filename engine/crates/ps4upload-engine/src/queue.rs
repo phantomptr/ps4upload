@@ -1333,7 +1333,7 @@ impl Queue {
         item: &Item,
         body: &Value,
     ) -> Result<(StatusCode, Value), End> {
-        let mut since: Option<Instant> = None;
+        let mut since: Option<crate::awake::Moment> = None;
         loop {
             let r = self
                 .call(Method::POST, "/api/ps4/uninstall", Some(body))
@@ -1341,7 +1341,7 @@ impl Queue {
             if r.0 != StatusCode::BAD_GATEWAY {
                 return Ok(r);
             }
-            let since = *since.get_or_insert_with(Instant::now);
+            let since = *since.get_or_insert_with(crate::awake::Moment::now);
             self.set(&item.id, |i| i.phase = Some("waiting".into()));
             loop {
                 if self.intent_of(&item.id).is_some() {

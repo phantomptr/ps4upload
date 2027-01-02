@@ -51,6 +51,8 @@ pub struct Probe {
     pub ranges: bool,
     /// When the file was last changed (Unix seconds; 0: the server does not say).
     pub modified: u64,
+    /// The server's own mark for the file as it is now (`ETag`), or "".
+    pub etag: String,
     /// The file's name as the server gives it (`Content-Disposition`), or "".
     pub said_name: String,
     /// The last part of the address that answered, after every redirect.
@@ -121,6 +123,11 @@ fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
         .and_then(|v| crate::sources::webdav_fs::parse_http_date(v.trim()))
         .and_then(|t| u64::try_from(t).ok())
         .unwrap_or(0)
+}
+
+fn etag(headers: &ureq::http::HeaderMap) -> String {
+    let tag = headers.get("etag").and_then(|v| v.to_str().ok());
+    tag.unwrap_or_default().trim().to_string()
 }
 
 /// Whether links are kept away from this computer itself and its link-local neighbours: only when
@@ -444,6 +451,7 @@ fn look(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteErr
                         size,
                         ranges,
                         modified: last_modified(r.headers()),
+                        etag: etag(r.headers()),
                         said_name,
                         answered_name,
                         page,
@@ -501,12 +509,24 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
             size: total,
             ranges: true,
             modified: last_modified(r.headers()),
+            etag: etag(r.headers()),
             said_name,
             answered_name,
             page,
         },
         answered_by(&r),
     ))
+}
+
+/// The places of a file of `total` bytes that stand for it where nothing else tells two files of
+/// one size apart: `len` bytes from each, the file's two ends among them.
+pub(crate) fn sample_places(total: u64, len: u64) -> Vec<u64> {
+    const PLACES: u64 = 16;
+    let last = u128::from(total.saturating_sub(len));
+    let at = |i: u64| (last * u128::from(i) / u128::from(PLACES - 1)) as u64;
+    let mut places: Vec<u64> = (0..PLACES).map(at).collect();
+    places.dedup();
+    places
 }
 
 /// What a link that opens a page instead of a file is refused with.
@@ -1327,8 +1347,9 @@ pub fn save_name(url: &str) -> Result<String, &'static str> {
 struct LinkSource {
     name: String,
     size: u64,
-    /// When the link's file was last changed: an upload resumed after another file of the same
-    /// size was put there starts over instead of joining the two.
+    /// When the link's file was last changed, or what stands for that ([`time_of`]): an upload
+    /// resumed after another file of the same size was put there starts over instead of joining
+    /// the two.
     modified: u64,
     cancel: Arc<std::sync::atomic::AtomicBool>,
     fault: std::sync::Mutex<Option<String>>,
@@ -1435,6 +1456,33 @@ impl ava1::source::ReadAt for LinkReader {
     }
 }
 
+/// What is compared at each of a file's places, for [`time_of`].
+const SAMPLE: u64 = 64 << 10;
+
+/// The time the link's file is sent with. The PS4 goes on with an upload when the file's name, size
+/// and time are still the same, so a server that gives no time would have another file of that size
+/// joined to the first part of the old one. There the time says which file it is: some second of
+/// 1970 (no file's real one), made of the server's ETag, or without one of its bytes at a few
+/// places.
+fn time_of(probe: &Probe, fetch: &Arc<Fetch>) -> Result<u64, RemoteError> {
+    const YEAR_S: u64 = 365 * 24 * 3600;
+    if probe.modified != 0 {
+        return Ok(probe.modified);
+    }
+    let mut of = blake3::Hasher::new();
+    // A weak tag does not promise the same bytes.
+    if probe.etag.is_empty() || probe.etag.starts_with("W/") {
+        for from in sample_places(probe.size, SAMPLE) {
+            of.update(&Fetch::read(fetch, from, SAMPLE.min(probe.size - from))?);
+        }
+    } else {
+        of.update(probe.etag.as_bytes());
+    }
+    let mut n = [0u8; 8];
+    n.copy_from_slice(&of.finalize().as_bytes()[..8]);
+    Ok(1 + u64::from_le_bytes(n) % (YEAR_S - 1))
+}
+
 /// Downloads `url` on this computer and sends it into the PS4 folder `dest_dir` as upload job
 /// `job_id`, read from the link piece by piece as it goes out (nothing is kept on this computer).
 /// The link must say its size and answer byte ranges. Reuse `job_id` to resume.
@@ -1467,13 +1515,27 @@ pub async fn send(
             "the link's server cannot send the file in pieces".to_string(),
         ));
     }
+    let fetch = Fetch::new(url, probe.size, Tune::from_env(), Some(cancel.clone()));
+    let f = fetch.clone();
+    let (size, modified) = tokio::task::spawn_blocking(move || {
+        time_of(&probe, &f).map(|modified| (probe.size, modified))
+    })
+    .await
+    .map_err(|e| fail(LINK_SERVER, e.to_string()))?
+    .map_err(|e| {
+        fetch.stop();
+        match cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            true => fail("cancelled", "cancelled".to_string()),
+            false => fail(refusal(&e), e.to_string()),
+        }
+    })?;
     let src = Arc::new(LinkSource {
         name: name.clone(),
-        size: probe.size,
-        modified: probe.modified,
+        size,
+        modified,
         cancel: cancel.clone(),
         fault: std::sync::Mutex::default(),
-        fetch: Fetch::new(url, probe.size, Tune::from_env(), Some(cancel.clone())),
+        fetch,
     });
     let source: Arc<dyn ava1::source::Source> = Arc::new(Shared(src.clone()));
     let tuning = ps4upload_ava1::upload::Tuning {
@@ -1825,6 +1887,7 @@ mod tests {
                 size: 500_000,
                 ranges: false,
                 modified: 0,
+                etag: String::new(),
                 said_name: String::new(),
                 answered_name: p.answered_name.clone(),
                 page: false,
@@ -1930,6 +1993,90 @@ mod tests {
         assert_eq!(up.bytes, body.len() as u64);
         let got = std::fs::read(node.local_path("/data/Some Game.pkg")).unwrap();
         assert_eq!(got, body);
+    }
+
+    /// The file behind a link is replaced by another one of the same size while its upload waits:
+    /// the PS4 never gets the start of the one and the end of the other. The same file goes on.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_resumed_link_never_mixes_two_files() {
+        use axum::http::{header, HeaderMap, StatusCode};
+        use std::sync::atomic::Ordering;
+        type Served = (Vec<u8>, Option<&'static str>);
+        let old = test_body(10 << 20);
+        let new: Vec<u8> = old.iter().map(|b| b ^ 0x5A).collect();
+        for (case, (tag, then, changed)) in [
+            (None, None, true),
+            (Some("\"one\""), Some("\"two\""), true),
+            (Some("W/\"one\""), Some("W/\"one\""), true),
+            (None, None, false),
+            (Some("\"one\""), Some("\"one\""), false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let file: Arc<std::sync::Mutex<Served>> =
+                Arc::new(std::sync::Mutex::new((old.clone(), tag)));
+            let served = file.clone();
+            let app = axum::Router::new().fallback(move |headers: HeaderMap| {
+                let served = served.clone();
+                async move {
+                    let (b, tag) = &*served.lock().unwrap();
+                    let size = b.len() as u64;
+                    let asked = headers.get(header::RANGE).and_then(|v| v.to_str().ok());
+                    let range = crate::pkg_host::parse_range(asked, size);
+                    let (s, e) = range.ok().flatten().unwrap_or((0, size - 1));
+                    let mut r = axum::response::Response::builder()
+                        .status(StatusCode::PARTIAL_CONTENT)
+                        .header(header::CONTENT_RANGE, format!("bytes {s}-{e}/{size}"))
+                        .header(header::ACCEPT_RANGES, "bytes");
+                    if let Some(tag) = tag {
+                        r = r.header(header::ETAG, *tag);
+                    }
+                    let part = b[s as usize..=e as usize].to_vec();
+                    r.body(axum::body::Body::from(part)).unwrap()
+                }
+            });
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}/g.pkg", l.local_addr().unwrap());
+            tokio::spawn(async move { axum::serve(l, app).await });
+            let node = ps4upload_ava1::test_node::TestNode::start().await;
+            let (console, client) = (node.console(), node.client.clone());
+            let run = |cap: u64, progress: Arc<ava1::send::Progress>, cancel| {
+                let (console, client, url) = (console.clone(), client.clone(), url.clone());
+                async move {
+                    let tuning = ps4upload_ava1::upload::Tuning {
+                        bandwidth_cap: Some(cap),
+                        backoff: Some(Duration::from_millis(20)),
+                        ..Default::default()
+                    };
+                    let job = [3u8; 16];
+                    send(
+                        &client, &console, job, &url, "/data", progress, cancel, &tuning,
+                    )
+                    .await
+                }
+            };
+            let progress: Arc<ava1::send::Progress> = Arc::default();
+            let cancel: Arc<std::sync::atomic::AtomicBool> = Arc::default();
+            let first = tokio::spawn(run(2 << 20, progress.clone(), cancel.clone()));
+            let began = std::time::Instant::now();
+            while progress.bytes_durable.load(Ordering::Relaxed) < 2 << 20 {
+                assert!(began.elapsed() < Duration::from_secs(60) && !first.is_finished());
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            cancel.store(true, Ordering::Relaxed);
+            assert_eq!(first.await.unwrap().unwrap_err().reason, "cancelled");
+            if changed {
+                *file.lock().unwrap() = (new.clone(), then);
+            }
+            let up = run(256 << 20, Arc::default(), Arc::default()).await;
+            let up = up.unwrap();
+            let got = std::fs::read(node.local_path("/data/g.pkg")).unwrap();
+            let want = if changed { &new } else { &old };
+            assert!(got == *want, "case {case}: another file arrived");
+            let all = old.len() as u64;
+            assert_eq!(up.sent < all, !changed, "case {case}: sent {}", up.sent);
+        }
     }
 
     /// A server that sends pieces and does not say so to a HEAD is asked for one byte; one that

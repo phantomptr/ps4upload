@@ -56,7 +56,7 @@ pub const SETTINGS_FILE: &str = "transfer-settings.json";
 pub const KEPT_FILE: &str = "transfers.json";
 /// How often a transfer whose PS4 went away is tried again by itself, with nothing new landing.
 const COMES_BACK: u8 = 3;
-/// Transfers that ended are kept up to this many, the oldest going first: an engine that runs
+/// Transfers that ended are kept up to this many, the one that ended first going first: an engine that runs
 /// for months (a server, the Docker image) otherwise kept every upload it ever made, and went
 /// through all of them for each look at the list.
 pub const MAX_ENDED: usize = 500;
@@ -182,6 +182,8 @@ struct Item {
     /// Every file that changed while it was sent, over all its runs: the next run starts from it
     /// and drops the ones it reads again.
     changed: BTreeSet<String>,
+    /// When it ended, while it is over.
+    ended: Option<Instant>,
 }
 
 impl Item {
@@ -245,6 +247,15 @@ impl Item {
             comes_back: false,
             came_back: (0, 0),
             changed: BTreeSet::new(),
+            ended: None,
+        }
+    }
+
+    /// Keeps when it ended. Asked again later, the first answer stays.
+    fn note_end(&mut self) {
+        match self.view.state.ended() {
+            true => self.ended = self.ended.or_else(|| Some(Instant::now())),
+            false => self.ended = None,
         }
     }
 
@@ -1059,18 +1070,23 @@ impl Transfers {
         Ok(id)
     }
 
-    /// Drops the oldest ended transfers past [`MAX_ENDED`]. One that waits, runs or is paused
-    /// always stays.
+    /// Drops the ended transfers past [`MAX_ENDED`], those that ended first. By their end, not
+    /// their start: an upload of hours went as soon as it was over, before the queue that waited
+    /// for it had looked. One that waits, runs or is paused always stays.
     fn forget_old(&self) {
         let mut items = self.items();
-        let ended = items.iter().filter(|i| i.view.state.ended()).count();
-        let mut over = ended.saturating_sub(MAX_ENDED);
+        items.iter_mut().for_each(Item::note_end);
+        let mut ends: Vec<(Instant, usize)> = items
+            .iter()
+            .enumerate()
+            .filter_map(|(at, i)| Some((i.ended?, at)))
+            .collect();
+        let over = ends.len().saturating_sub(MAX_ENDED);
         if over > 0 {
-            items.retain(|i| {
-                let go = over > 0 && i.view.state.ended();
-                over -= usize::from(go);
-                !go
-            });
+            ends.sort_unstable();
+            let gone: HashSet<usize> = ends[..over].iter().map(|(_, at)| *at).collect();
+            let mut at = 0..;
+            items.retain(|_| at.next().is_none_or(|at| !gone.contains(&at)));
         }
     }
 
@@ -1271,6 +1287,7 @@ impl Transfers {
             .find(|i| i.view.id == id && i.run == run)
         {
             f(&mut i.view);
+            i.note_end();
         }
     }
 
@@ -1346,6 +1363,7 @@ impl Transfers {
             i.pausing = None;
             i.run += 1;
             i.view.state = State::Running;
+            i.ended = None;
             i.view.error = None;
             i.view.reason = None;
             i.view.stalled = false;
@@ -1590,6 +1608,7 @@ impl Transfers {
                     && !into_saves(&i.view.dest)
                     && had > 0
                     && i.came_back.0 < COMES_BACK;
+                i.note_end();
                 // A transfer sent now that ended no longer goes ahead.
                 if i.view.state.ended() {
                     i.send_now_at = None;
@@ -2363,6 +2382,22 @@ mod tests {
         assert_eq!(ids.len(), MAX_ENDED + 2);
         assert_eq!(&ids[..2], ["t0", "t3"]);
         assert_eq!(ids.last().unwrap(), "t9999");
+        // A long upload ends after hundreds of others that started later.
+        let long = Transfers::default();
+        {
+            let mut items = long.items();
+            items.push(item(0, State::Running));
+            for n in 1..MAX_ENDED + 3 {
+                items.push(item(n, State::Done));
+            }
+        }
+        long.forget_old();
+        long.update("t0", 1, |v| v.state = State::Done);
+        long.items().push(item(9999, State::Done));
+        long.forget_old();
+        let ids: Vec<String> = long.list().into_iter().map(|v| v.id).collect();
+        assert_eq!(ids.len(), MAX_ENDED);
+        assert_eq!(&ids[..2], ["t0", "t5"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

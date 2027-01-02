@@ -216,7 +216,8 @@ pub async fn me_set(State(st): State<AppState>, Json(req): Json<MeSet>) -> Respo
             _ => Ok(()),
         }
     } else {
-        std::fs::write(&path, json!({ "name": n }).to_string())
+        let bytes = json!({ "name": n }).to_string();
+        crate::settings_store::write_atomic(&path, bytes.as_bytes())
     };
     if let Err(e) = r {
         return crate::json_err(
@@ -521,12 +522,18 @@ pub(crate) async fn others_busy(st: &AppState, addr: &str) -> Vec<Value> {
     }
 }
 
-/// [`others_busy`] for a caller that must know: why it can't be told, when it can't.
+/// [`others_busy`] for a caller that must know: why it can't be told, when it can't. With the device
+/// that holds the install lock too: it takes that at once, and shows its install only later, or not
+/// at all (a long list of its work is cut).
 pub(crate) async fn others_on(st: &AppState, addr: &str) -> Result<Vec<Value>, String> {
     let c = st.client.as_ref().ok_or("the engine has no key")?;
     let all = json!({});
     match text(c, addr, gen::METHOD_MESH_STATE, &all, OTHERS_WAIT).await {
-        Ok(Some(v)) => Ok(busy_in(&v)),
+        Ok(Some(v)) => {
+            let mut busy = busy_in(&v);
+            busy.extend(installer_in(&v));
+            Ok(busy)
+        }
         Ok(None) => Err("this helper does not say which devices use the PS4".into()),
         Err(Fail::Ava1(e)) => Err(classify(&e).message),
         Err(Fail::Said(why)) => Err(why),
@@ -543,6 +550,16 @@ pub(crate) fn windows_on(addr: &str) -> Vec<Value> {
             .flat_map(|(_, items)| items.clone())
             .collect()
     })
+}
+
+/// The other device that holds the install lock, as [`busy_in`] lists one.
+fn installer_in(state: &Value) -> Option<Value> {
+    let lock = state["locks"]
+        .as_array()?
+        .iter()
+        .find(|l| l["name"] == INSTALL_LOCK && l["by"] != state["you"])?;
+    let items = json!([{ "kind": "Install", "title": lock["label"] }]);
+    Some(json!({ "id": lock["by"], "name": lock["by_name"], "items": items }))
 }
 
 fn busy_in(state: &Value) -> Vec<Value> {

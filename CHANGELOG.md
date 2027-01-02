@@ -31,6 +31,39 @@ What's new in PS4Upload, written for humans.
 - **Keep the PS4 awake goes on without the app.** If the app is closed while a copy, move, unzip, backup or Minion install
   runs, the PS4 now stays awake until that is done. Only with that setting on. Not tested on a PS4 yet.
 
+### Links
+
+- **A list of links no longer takes an old file for the new one.** After a restart, a file of the same name and size
+  counted as downloaded. It is compared now, and the list says so when it is another one.
+- **An upload or download from a link that goes on later never mixes two files.** When another file of the same size had
+  taken the link's place and the server gave no date, the old start could stay. It starts again then; so does, once, an
+  upload from such a link that was stopped before this update. Not tested on a PS4 yet.
+
+### Transfers
+
+- **A long upload or install that just ended no longer vanishes from the list.** After hundreds of shorter ones it could
+  go at once, and the queue said it was interrupted.
+
+### Installs
+
+- **Windows: an install goes on after the computer slept.** The time asleep counted as the PS4's silence, so after hours
+  the package was no longer offered to it, and the install was given up. Not tested on a PS4 yet.
+
+### Automations
+
+- **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home
+  Assistant could still put the PS4 to rest. Not tested on a PS4 yet.
+
+### Cleanup and Health
+
+- **An unfinished upload that the PS4 cannot list right now is left alone.** It may be another computer's upload that
+  still runs, and could be offered for deletion. Not tested on a PS4 yet.
+
+### Settings
+
+- **More of what you set up survives a power cut.** Paired devices, friends, stream destinations, the PS4s this computer
+  trusts and the Tailscale setting could come back empty. They are on the disk now before they count as saved.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

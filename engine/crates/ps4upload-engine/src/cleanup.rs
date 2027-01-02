@@ -312,7 +312,8 @@ pub(crate) fn written_lately(mtime: u64, now: u64, age: u64) -> bool {
 }
 
 /// Whether the unfinished upload `path`, or anything in it, was written within `age` seconds of
-/// `now`. A big folder is looked through only so far.
+/// `now`, or the PS4 does not say: this is asked before it is deleted, and what cannot be read may
+/// be another engine's upload that runs. A big folder is looked through only so far.
 pub(crate) async fn part_is_new(
     c: &ps4upload_ava1::Client,
     addr: &str,
@@ -321,8 +322,9 @@ pub(crate) async fn part_is_new(
     age: u64,
 ) -> bool {
     const MOST_FOLDERS: usize = 64;
-    let Ok(s) = c.fs_stat(addr, path).await else {
-        return false;
+    let s = match c.fs_stat(addr, path).await {
+        Ok(s) => s,
+        Err(e) => return !crate::is_missing(&e),
     };
     if written_lately(s.mtime, now, age) {
         return true;
@@ -335,8 +337,10 @@ pub(crate) async fn part_is_new(
         let Some(dir) = folders.pop_front() else {
             break;
         };
-        let Ok(entries) = list_all(c, addr, &dir).await else {
-            continue;
+        let entries = match list_all(c, addr, &dir).await {
+            Ok(entries) => entries,
+            Err(e) if crate::is_missing(&e) => continue,
+            Err(_) => return true,
         };
         for e in entries {
             if written_lately(e.mtime, now, age) {
@@ -763,6 +767,25 @@ pub async fn delete(State(st): State<AppState>, Json(b): Json<CleanupDeleteBody>
 mod tests {
     use super::*;
     use crate::walk::Entry;
+
+    /// Another engine's upload is only known by its files' times: when they can't be read, it is not
+    /// taken for a leftover.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_unfinished_upload_that_cannot_be_read_is_not_old() {
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        let part = "/data/Game.ava-part";
+        node.put(&format!("{part}/a.bin"), b"x".to_vec());
+        let (c, addr) = (&node.client, node.console());
+        // A day from now, it is old.
+        let now = crate::logs::now_ms() / 1000 + 86_400;
+        let new = async |path| part_is_new(c, &addr, path, now, PART_AGE_S).await;
+        assert!(!new(part).await);
+        node.refuse(gen::METHOD_FS_LIST, 1, gen::ERR_IO);
+        assert!(new(part).await);
+        node.refuse(gen::METHOD_FS_STAT, 1, gen::ERR_IO);
+        assert!(new(part).await);
+        assert!(!new("/data/Gone.ava-part").await);
+    }
 
     fn file(name: &str, size: u64) -> Entry {
         Entry {
