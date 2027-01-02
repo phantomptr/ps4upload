@@ -75,7 +75,7 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   const chip = page.getByTestId("rp-kbm-chip");
   await expect(chip).toHaveText("Ctrl+Alt to release");
   await expect(chip).toHaveAttribute("aria-label", "Press Ctrl+Alt to release the keyboard & mouse");
-  expect(await stageHasKeys(page)).toBe(true);
+  await expect.poll(() => stageHasKeys(page)).toBe(true);
 
   // Enter is ✕ on the PS4; held through the chord, the chord lets go of it.
   await page.keyboard.down("Enter");
@@ -103,7 +103,7 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   await expect(card).toHaveCount(0); // the first card only once
   await page.keyboard.press("Control+Alt+KeyD");
   await expect(chip).toBeVisible();
-  expect(await stageHasKeys(page)).toBe(true);
+  await expect.poll(() => stageHasKeys(page)).toBe(true);
   // Released again before using the app's bar (a locked mouse's presses are the picture's).
   await chord(page);
   await expect(chip).toHaveCount(0);
@@ -148,7 +148,7 @@ test("the release key: shown while playing, gives the keyboard and mouse back, c
   await expect(release.getByTestId("rp-sc-release-keys")).toHaveText("CtrlAlt");
   await drawer.getByTestId("rp-settings-close").click();
   await stage.click({ position: { x: 40, y: 200 } });
-  expect(await stageHasKeys(page)).toBe(true);
+  await expect.poll(() => stageHasKeys(page)).toBe(true);
   await expect(chip).toHaveCount(0);
   // (With the chip off nothing says when the page is ready for the keys: pressed until it was.)
   await expect
