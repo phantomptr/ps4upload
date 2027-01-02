@@ -58,6 +58,7 @@ typedef struct {
                   size_t *resp_len);
     void *arg;
     size_t step;
+    int cut; /* the answer ends as an https connection that broke off does */
 } net_fetch_test_t;
 extern const net_fetch_test_t *net_fetch_test;
 extern int net_fetch_test_loopback;

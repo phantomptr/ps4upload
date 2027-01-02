@@ -58,6 +58,10 @@ int install_rpc(const char *b, size_t n, uint8_t *out, size_t cap, size_t *out_l
 }
 void apps_tick_carry(int busy) { (void)busy; }
 int ava1_payload_working(void) { return 0; }
+int ava1_recv_settle(const char *path, int all) {
+    (void)path, (void)all;
+    return 0;
+}
 int pkg_serve_reads(const char *path) {
     (void)path;
     return 0;

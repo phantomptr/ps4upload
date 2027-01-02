@@ -162,7 +162,7 @@ static int answer(void *arg, const char *host, uint16_t port, int tls, const cha
     return 0;
 }
 
-static net_fetch_test_t hook = { answer, NULL, 0 };
+static net_fetch_test_t hook = { answer, NULL, 0, 0 };
 
 static int cancel_cb(void *arg) {
     (void)arg;
@@ -231,6 +231,7 @@ static void test_bodies(void) {
           "HTTP/1.1 200 OK\r\nTransfer-Encoding: Chunked\r\n\r\n5\r\nhello\r\n6;ext=1\r\n world\r\n0\r\nX-T: 1\r\n\r\n", 0 },
         { "ex.com", "/chunkhex", 0, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nA \r\n0123456789\r\n0\r\n\r\n", 0 },
         { "ex.com", "/close", 0, "HTTP/1.0 200 OK\r\n\r\nuntil the end", 0 },
+        { "ex.com", "/close", 1, "HTTP/1.0 200 OK\r\n\r\nuntil the end", 0 },
         { "ex.com", "/lf", 0, "HTTP/1.1 200 OK\nContent-Length: 2\n\nok", 0 },
         { "ex.com", "/continue", 0, "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nyes", 0 },
         { "ex.com", "/nocontent", 0, "HTTP/1.1 204 No Content\r\n\r\n", 0 },
@@ -298,6 +299,11 @@ static void test_bodies(void) {
     expect("http://ex.com/chunked", 100, NULL, 0, "hello world");
     expect("http://ex.com/chunkhex", 100, NULL, 0, "0123456789");
     expect("http://ex.com/close", 100, NULL, 0, "until the end");
+    /* without a length, and the https connection broke off: a part is not the file */
+    expect("https://ex.com/close", 100, NULL, 0, "until the end");
+    hook.cut = 1;
+    expect("https://ex.com/close", 100, NULL, -1, "failed");
+    hook.cut = 0;
     expect("http://ex.com/lf", 100, NULL, 0, "ok");
     expect("http://ex.com/continue", 100, NULL, 0, "yes");
     expect("http://ex.com/nocontent", 100, NULL, 0, "");

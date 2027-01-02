@@ -12,6 +12,10 @@ What's new in PS4Upload, written for humans.
   once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
   game. Without the option nothing changes. Not tested on a PS4 yet.
 
+### Minion
+
+- **A download that broke off is never kept as a whole file**, also when its server doesn't say how long the file is.
+
 ### Files
 
 - **A folder that can't be read to its end is an error now.** With a failing or pulled-out drive, copies and save backups

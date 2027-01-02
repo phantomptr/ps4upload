@@ -248,6 +248,7 @@ typedef struct {
     int fd;
     int tls;
     int err; /* -E_* of the last low-level failure under TLS */
+    int cut; /* https: the connection ended without TLS's own goodbye */
     long long deadline;
     const net_fetch_opts_t *o;
     int redirected; /* this address came from a server's answer, not from the link itself */
@@ -678,6 +679,7 @@ static long conn_read(conn_t *c, void *buf, size_t len) {
         if (net_fetch_test->step && n > net_fetch_test->step) n = net_fetch_test->step;
         memcpy(buf, c->resp + c->resp_pos, n);
         c->resp_pos += n;
+        c->cut = !n && net_fetch_test->cut;
         return (long)n;
     }
     return plain_read(c, buf, len);
@@ -688,7 +690,10 @@ static long conn_read(conn_t *c, void *buf, size_t len) {
     n = br_sslio_read(&c->ioc, buf, len);
     if (n > 0) return n;
     /* The end of the stream: a close_notify, or (as browsers allow) a plain close. */
-    if (c->err == -E_CLOSED) return 0;
+    if (c->err == -E_CLOSED) {
+        c->cut = 1;
+        return 0;
+    }
     if (c->err) return c->err;
     return br_ssl_engine_last_error(&c->sc.eng) == BR_ERR_OK ? 0 : -E_TLS;
 #endif
@@ -914,7 +919,9 @@ static int body_next(rd_t *r, body_t *b, char *line, const unsigned char **p, si
         long f = rd_fill(r);
         if (f < 0) return (int)f;
         if (f == 0) {
-            if (b->mode != B_CLOSE) return -E_FAILED; /* cut short */
+            /* Cut short; also a body without a length, which ends with the connection, when that broke
+             * off: what came cannot be told from a part of it. */
+            if (b->mode != B_CLOSE || r->c->cut) return -E_FAILED;
             b->done = 1;
             return 1;
         }
@@ -1076,6 +1083,7 @@ static int run(job_t *j, const char *url, const net_fetch_opts_t *o, unsigned de
                      j->path, j->host, port_s, PS4UPLOAD_VERSION, extra);
         if (n < 0 || (size_t)n >= sizeof j->req) return E_BAD_URL;
         j->step = "connecting";
+        j->c.cut = 0;
         rc = conn_open(&j->c, j->host, port, tls);
         if (rc) return rc;
         j->step = "asking";
