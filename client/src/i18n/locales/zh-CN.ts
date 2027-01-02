@@ -380,6 +380,7 @@ const zhCN: Translations = {
   err_timeout: "没有及时响应。请重试。",
   err_bad_response: "引擎返回了应用无法读取的内容。",
   err_request_failed: "操作没有成功。请重试。",
+  action_failed: "“{action}”没有成功。",
   err_helper_not_running: "这台 PS4 上的助手没有运行。请在连接页面发送助手。",
   err_loader_closed: "PS4 的加载器端口没有响应，因此没有发送任何内容。请先在 PS4 上启动加载器（端口 9021 上的 ELF 加载器），然后重试。",
   err_not_a_console: "这个地址在所有端口上都有响应，所以它不是你的 PS4，很可能是 VPN。请输入 PS4 自己的 IP 地址（在 PS4 上：Settings › Network › View Connection Status）。",

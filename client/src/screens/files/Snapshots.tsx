@@ -8,7 +8,7 @@ import {
   type Snapshot,
   type SnapshotResult,
 } from "../../api/engine";
-import { Badge, Button, Callout, Card, EmptyState, ErrorCard, Input, Spinner, useConfirm } from "../../components";
+import { ActionFailed, Badge, Button, Callout, Card, EmptyState, ErrorCard, Input, Spinner, useConfirm, type FailedAction } from "../../components";
 import { formatBytes } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
 import { normalize } from "../../lib/ps4Path";
@@ -46,6 +46,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
   const [entries, setEntries] = useState<Snapshot[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [failed, setFailed] = useState<FailedAction | null>(null);
   const [path, setPath] = useState(one);
   const [tag, setTag] = useState(one ? snapshotName(one) : "");
   // Once the person names it, the name is theirs.
@@ -65,6 +66,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
   const refresh = useCallback(async () => {
     const id = ++seq.current;
     setLoading(true);
+    setError(null);
     try {
       const list = await listSnapshots(addr);
       if (!here.current || id !== seq.current) return;
@@ -90,17 +92,17 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
     setTag(one ? snapshotName(one) : "");
   }
 
-  /** One thing at a time; what went wrong is said. */
-  const run = async (job: () => Promise<void>) => {
+  /** One thing at a time; what went wrong is said, with the words of the button pressed. */
+  const run = async (action: string, job: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
     setSaid(null);
-    setError(null);
+    setFailed(null);
     try {
       await job();
     } catch (e) {
       // Said even when the screen was left meanwhile: it is kept, and shows again as it is.
-      setError(e);
+      setFailed({ action, error: e });
     } finally {
       setBusy(false);
       if (here.current) void refresh();
@@ -114,7 +116,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
     setSaid({ text: missed > 0 ? `${text} ${tr("snap_failed", { count: missed })}` : text, warn: missed > 0 });
 
   const createOne = () =>
-    run(async () => {
+    run(tr("snap_create"), async () => {
       const r = await make(tag.trim(), normalize(path.trim()));
       made(tr("snap_ok", { files: r.files, bytes: formatBytes(r.bytes) }), r.missed);
       setTag("");
@@ -123,7 +125,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
     });
 
   const createBatch = () =>
-    run(async () => {
+    run(tr("snap_batch_create", { count: batch.length }), async () => {
       const names = snapshotNames(batch);
       const sum: SnapshotResult = { files: 0, bytes: 0, missed: 0 };
       let done = 0;
@@ -151,7 +153,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
       danger: true,
     });
     if (!yes) return;
-    await run(async () => {
+    await run(tr("snap_restore"), async () => {
       const r = await track("snapshot_restore", s.tag, { addr }, () => restoreSnapshot(addr, s));
       setSaid(
         r.missed > 0
@@ -169,7 +171,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
       danger: true,
     });
     if (!yes) return;
-    await run(async () => {
+    await run(tr("delete"), async () => {
       await deleteSnapshot(addr, s);
       setSaid({ text: tr("snap_delete_ok"), warn: false });
     });
@@ -180,15 +182,8 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {dialog}
-      {error !== null && (
-        <ErrorCard
-          error={error}
-          onRetry={() => {
-            setError(null);
-            void refresh();
-          }}
-        />
-      )}
+      {failed && <ActionFailed failed={failed} onDismiss={() => setFailed(null)} />}
+      {error !== null && <ErrorCard error={error} onRetry={() => void refresh()} retrying={loading} />}
       {said && (
         <Callout tone={said.warn ? "warn" : "success"} title={said.text} onDismiss={() => setSaid(null)} />
       )}
@@ -292,10 +287,7 @@ export function SnapshotsPanel({ addr, prefill }: { addr: string; prefill: Snaps
             leftIcon={<RefreshCw size={16} aria-hidden />}
             aria-label={tr("refresh")}
             title={tr("refresh")}
-            onClick={() => {
-              setError(null);
-              void refresh();
-            }}
+            onClick={() => void refresh()}
           />
         }
       >

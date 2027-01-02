@@ -380,6 +380,7 @@ const id: Translations = {
   err_timeout: "Tidak ada jawaban tepat waktu. Coba lagi.",
   err_bad_response: "Mesin mengirim jawaban yang tidak bisa dibaca aplikasi.",
   err_request_failed: "Tidak berhasil. Coba lagi.",
+  action_failed: "“{action}” tidak berhasil.",
   err_helper_not_running: "Helper tidak berjalan di PS4 ini. Kirim dari layar Koneksi.",
   err_loader_closed: "Tidak ada yang menjawab di port pemuat PS4, jadi tidak ada yang dikirim. Jalankan pemuat di PS4 (pemuat ELF di port 9021), lalu coba lagi.",
   err_not_a_console: "Alamat ini menjawab di semua port, jadi itu bukan PS4 Anda. Kemungkinan itu VPN. Masukkan alamat IP PS4 Anda sendiri (di PS4: Settings › Network › View Connection Status).",

@@ -380,6 +380,7 @@ const tr: Translations = {
   err_timeout: "Zamanında yanıt gelmedi. Yeniden deneyin.",
   err_bad_response: "Motor, uygulamanın okuyamadığı bir yanıt gönderdi.",
   err_request_failed: "Olmadı. Yeniden deneyin.",
+  action_failed: "“{action}” işe yaramadı.",
   err_helper_not_running: "Bu PS4'te yardımcı çalışmıyor. Bağlantı ekranından gönderin.",
   err_loader_closed: "PS4'ün yükleyici bağlantı noktasında yanıt veren olmadı, bu yüzden hiçbir şey gönderilmedi. PS4'te yükleyiciyi başlatın (9021 numaralı bağlantı noktasındaki ELF yükleyici), sonra yeniden deneyin.",
   err_not_a_console: "Bu adres her bağlantı noktasında yanıt veriyor, yani PS4'ünüz değil. Büyük olasılıkla bir VPN. PS4'ünüzün kendi IP adresini girin (PS4'te: Settings › Network › View Connection Status).",

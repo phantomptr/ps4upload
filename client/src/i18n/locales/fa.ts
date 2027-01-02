@@ -380,6 +380,7 @@ const fa: Translations = {
   err_timeout: "پاسخی به‌موقع نرسید. دوباره تلاش کنید.",
   err_bad_response: "موتور پاسخی فرستاد که برنامه نمی‌تواند آن را بخواند.",
   err_request_failed: "انجام نشد. دوباره تلاش کنید.",
+  action_failed: "«{action}» انجام نشد.",
   err_helper_not_running: "دستیار روی این PS4 اجرا نمی‌شود. آن را از صفحه اتصال بفرستید.",
   err_loader_closed: "از پورت بارگذار PS4 هیچ پاسخی نیامد، پس چیزی ارسال نشد. بارگذار را روی PS4 اجرا کنید (بارگذار ELF روی پورت 9021)، سپس دوباره امتحان کنید.",
   err_not_a_console: "این آدرس روی همهٔ پورت‌ها پاسخ می‌دهد، پس PS4 شما نیست. احتمالاً یک VPN است. آدرس IP خود PS4 را وارد کنید (روی PS4: Settings › Network › View Connection Status).",

@@ -380,6 +380,7 @@ const vi: Translations = {
   err_timeout: "Không có phản hồi kịp thời. Hãy thử lại.",
   err_bad_response: "Bộ máy gửi về một phản hồi mà ứng dụng không đọc được.",
   err_request_failed: "Không thành công. Hãy thử lại.",
+  action_failed: "“{action}” không thực hiện được.",
   err_helper_not_running: "Trình hỗ trợ chưa chạy trên PS4 này. Hãy gửi nó từ màn hình Kết nối.",
   err_loader_closed: "Không có gì phản hồi ở cổng trình nạp của PS4, nên chưa có gì được gửi. Hãy mở trình nạp trên PS4 (trình nạp ELF ở cổng 9021), rồi thử lại.",
   err_not_a_console: "Địa chỉ này trả lời trên mọi cổng nên không phải là PS4 của bạn. Có lẽ đó là VPN. Hãy nhập địa chỉ IP của chính PS4 (trên PS4: Settings › Network › View Connection Status).",

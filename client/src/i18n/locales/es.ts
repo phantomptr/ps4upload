@@ -380,6 +380,7 @@ const es: Translations = {
   err_timeout: "No hubo respuesta a tiempo. Inténtalo de nuevo.",
   err_bad_response: "El motor envió una respuesta que la app no puede leer.",
   err_request_failed: "No funcionó. Inténtalo de nuevo.",
+  action_failed: "«{action}» no funcionó.",
   err_helper_not_running: "El asistente no está en marcha en esta PS4. Envíalo desde la pantalla Conexión.",
   err_loader_closed: "Nada respondió en el puerto del cargador de la PS4, así que no se envió nada. Abre el cargador en la PS4 (el cargador ELF en el puerto 9021) y vuelve a intentarlo.",
   err_not_a_console: "Esta dirección responde en todos los puertos, así que no es tu PS4. Probablemente sea una VPN. Escribe la dirección IP de tu PS4 (en la PS4: Ajustes › Red › Ver estado de la conexión).",

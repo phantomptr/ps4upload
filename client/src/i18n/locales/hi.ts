@@ -380,6 +380,7 @@ const hi: Translations = {
   err_timeout: "समय पर जवाब नहीं मिला। फिर से कोशिश करें।",
   err_bad_response: "इंजन ने ऐसा जवाब भेजा जिसे ऐप पढ़ नहीं सकता।",
   err_request_failed: "यह नहीं हो पाया। फिर से कोशिश करें।",
+  action_failed: "“{action}” नहीं हो पाया।",
   err_helper_not_running: "इस PS4 पर हेल्पर नहीं चल रहा। उसे कनेक्शन स्क्रीन से भेजें।",
   err_loader_closed: "PS4 के लोडर पोर्ट पर किसी ने जवाब नहीं दिया, इसलिए कुछ नहीं भेजा गया। PS4 पर लोडर शुरू करें (पोर्ट 9021 पर ELF लोडर), फिर दोबारा कोशिश करें।",
   err_not_a_console: "यह पता हर पोर्ट पर जवाब देता है, इसलिए यह आपका PS4 नहीं है। शायद यह VPN है। अपने PS4 का अपना IP पता डालें (PS4 पर: Settings › Network › View Connection Status)।",

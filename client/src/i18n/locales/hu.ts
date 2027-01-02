@@ -380,6 +380,7 @@ const hu: Translations = {
   err_timeout: "Nem jött válasz időben. Próbáld újra.",
   err_bad_response: "A motor olyan választ küldött, amelyet az alkalmazás nem tud olvasni.",
   err_request_failed: "Nem sikerült. Próbáld újra.",
+  action_failed: "Ez nem sikerült: „{action}”.",
   err_helper_not_running: "A segéd nem fut ezen a PS4-en. Küldd el a Kapcsolat képernyőről.",
   err_loader_closed: "A PS4 betöltőportján semmi sem válaszolt, ezért semmi sem lett elküldve. Indítsd el a betöltőt a PS4-en (az ELF-betöltőt a 9021-es porton), majd próbáld újra.",
   err_not_a_console: "Ez a cím minden porton válaszol, tehát nem a PS4-ed. Valószínűleg egy VPN. Add meg a PS4-ed saját IP-címét (a PS4-en: Beállítások › Hálózat › Kapcsolat állapotának megtekintése).",

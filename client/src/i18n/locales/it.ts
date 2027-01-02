@@ -380,6 +380,7 @@ const it: Translations = {
   err_timeout: "Nessuna risposta in tempo. Riprova.",
   err_bad_response: "Il motore ha inviato una risposta che l'app non riesce a leggere.",
   err_request_failed: "Non ha funzionato. Riprova.",
+  action_failed: "«{action}» non è riuscito.",
   err_helper_not_running: "L'assistente non è attivo su questa PS4. Invialo dalla schermata Connessione.",
   err_loader_closed: "Nessuna risposta dalla porta del caricatore della PS4, quindi non è stato inviato nulla. Avvia il caricatore sulla PS4 (il caricatore ELF sulla porta 9021), poi riprova.",
   err_not_a_console: "Questo indirizzo risponde su tutte le porte, quindi non è la tua PS4. Probabilmente è una VPN. Inserisci l'indirizzo IP della tua PS4 (sulla PS4: Impostazioni › Rete › Visualizza stato connessione).",

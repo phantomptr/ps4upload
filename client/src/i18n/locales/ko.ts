@@ -380,6 +380,7 @@ const ko: Translations = {
   err_timeout: "제때 응답이 없습니다. 다시 시도하세요.",
   err_bad_response: "엔진이 앱에서 읽을 수 없는 응답을 보냈습니다.",
   err_request_failed: "실패했습니다. 다시 시도하세요.",
+  action_failed: "“{action}” 작업을 하지 못했습니다.",
   err_helper_not_running: "이 PS4에서 헬퍼가 실행되고 있지 않습니다. 연결 화면에서 헬퍼를 보내세요.",
   err_loader_closed: "PS4의 로더 포트에서 응답이 없어 아무것도 보내지 않았습니다. PS4에서 로더(포트 9021의 ELF 로더)를 시작한 다음 다시 시도하세요.",
   err_not_a_console: "이 주소는 모든 포트에서 응답하므로 PS4가 아닙니다. VPN일 가능성이 큽니다. PS4의 IP 주소를 입력하세요(PS4의 설정 › 네트워크 › 연결 상태 보기).",

@@ -380,6 +380,7 @@ const zhTW: Translations = {
   err_timeout: "沒有及時回應。請再試一次。",
   err_bad_response: "引擎傳回了應用程式無法讀取的內容。",
   err_request_failed: "沒有成功。請再試一次。",
+  action_failed: "「{action}」沒有成功。",
   err_helper_not_running: "這台 PS4 上的小幫手沒有執行。請在連線畫面傳送小幫手。",
   err_loader_closed: "PS4 的載入器連接埠沒有回應，因此沒有傳送任何內容。請先在 PS4 上啟動載入器（連接埠 9021 上的 ELF 載入器），然後再試一次。",
   err_not_a_console: "這個位址在所有連接埠上都有回應，所以它不是你的 PS4，很可能是 VPN。請輸入 PS4 自己的 IP 位址（在 PS4 上：Settings › Network › View Connection Status）。",

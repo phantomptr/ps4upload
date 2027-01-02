@@ -382,6 +382,7 @@ const en: Translations = {
   err_timeout: "No answer in time. Try again.",
   err_bad_response: "The engine sent an answer the app can't read.",
   err_request_failed: "That didn't work. Try again.",
+  action_failed: "“{action}” didn't work.",
   err_helper_not_running: "The helper isn't running on this PS4. Send it from the Connection screen.",
   err_loader_closed: "Nothing answered on the PS4's loader port, so nothing was sent. Start the loader on the PS4 (the ELF loader on port 9021), then try again.",
   err_not_a_console: "This address answers on every port, so it isn't your PS4. It is probably a VPN. Enter your PS4's own IP address: on the PS4, open Settings › Network › View Connection Status.",

@@ -10,7 +10,7 @@ import {
   type AccountBackup,
   type Ps4User,
 } from "../api/engine";
-import { Button, ErrorCard, OpenConnectionLink, Spinner } from "../components";
+import { ActionFailed, Button, ErrorCard, OpenConnectionLink, Spinner, type FailedAction } from "../components";
 import { RemotePlaySection } from "./AccountsRemotePlay";
 import { NpSigninCard } from "../components/NpSignin";
 import { AvatarBackups, UserActions } from "../components/UserManage";
@@ -64,6 +64,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const [users, setUsers] = useState<Ps4User[] | null>(null);
   const [backups, setBackups] = useState<AccountBackup[]>([]);
   const [error, setError] = useState<Failure | null>(null);
+  const [failed, setFailed] = useState<FailedAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [unsupported, setUnsupported] = useState(false);
   const [ask, setAsk] = useState<Ps4User | null>(null);
@@ -71,9 +72,8 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
   const [pictures, setPictures] = useState(0);
   const [loading, setLoading] = useState(false);
 
-  /** `keepError`: read again after something failed, with its reason still on screen. */
-  const load = useCallback(async (keepError = false) => {
-    if (!keepError) setError(null);
+  const load = useCallback(async () => {
+    setError(null);
     setLoading(true);
     try {
       setUsers(await listUsers(ps4.addr));
@@ -112,6 +112,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
             <p className="text-[var(--color-muted)]">{tr("users_hint")}</p>
             <p className="text-[var(--color-muted)]">{tr("um_add_hint")}</p>
             {notice && <p className="text-[var(--color-good)]">{notice}</p>}
+            {failed && <ActionFailed failed={failed} onDismiss={() => setFailed(null)} />}
             {error && (
               <ErrorCard
                 error={error.error}
@@ -249,6 +250,7 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
               onClick={() => {
                 const b = undo;
                 setUndo(null);
+                setFailed(null);
                 logAction(`users: undo ${b.name}`);
                 const { start, finish } = useActivity.getState();
                 const act = start("account_restore", b.user || `slot ${b.slot}`, { addr: ps4.addr });
@@ -263,8 +265,8 @@ function UsersView({ ps4 }: { ps4: SavedConsole }) {
                   .catch((e) => {
                     finish(act, "failed", { error: errorWords(e) });
                     setNotice(null);
-                    setError({ error: e, connection: needsConnection(e) });
-                    void load(true);
+                    setFailed({ action: tr("users_undo"), error: e });
+                    void load();
                   });
               }}
             >
