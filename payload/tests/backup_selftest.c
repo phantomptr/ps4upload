@@ -1,6 +1,7 @@
 /* Host self-test for backup.c: snapshots made, kept apart, pruned, restored and deleted, and what
  * a snapshot or a hand-edited manifest may not reach. */
 #include "backup.h"
+#include "path_hold.h"
 #include "path_policy.h"
 
 #include <limits.h>
@@ -62,6 +63,19 @@ static int count(const char *tag, int *partial) {
         *partial += access(mark, F_OK) == 0;
     }
     return n;
+}
+
+/* While a snapshot or a restore copies: whether `g_ask` can be taken away. */
+static const char *g_ask;
+static int g_taken;
+static void ask_taken(void *ctx, uint64_t files, uint64_t bytes) {
+    int id = path_hold(g_ask, HOLD_TAKE);
+    (void)ctx;
+    (void)files;
+    (void)bytes;
+    CHECK(id == 0);
+    path_let_go(id);
+    g_taken++;
 }
 
 int main(void) {
@@ -134,6 +148,24 @@ int main(void) {
     CHECK(backup_snapshot("t", "/data/ps4upload", NULL, &r2) == BACKUP_REFUSED);
     CHECK(backup_snapshot("t", "/etc", NULL, &r2) == BACKUP_REFUSED);
     CHECK(backup_snapshot("new", at("gone"), NULL, &r2) == BACKUP_FAILED);
+    /* Of what is being deleted, and over it: neither. And nobody takes it away meanwhile. */
+    {
+        int id = path_hold(at("src"), HOLD_TAKE);
+        CHECK(id > 0 && backup_snapshot("held", at("src"), NULL, &r2) == BACKUP_BUSY && access(at("backups/held"), F_OK) != 0);
+        path_let_go(id);
+        g_ask = at("src");
+        g_taken = 0;
+        {
+            backup_hooks_t ask = { NULL, ask_taken, NULL };
+            CHECK(backup_snapshot("held", at("src"), &ask, &r2) == BACKUP_OK && g_taken > 0);
+            g_taken = 0;
+            CHECK(backup_restore("held", r2.timestamp, &ask, &r2) == BACKUP_OK && g_taken > 0);
+        }
+        id = path_hold(at("src"), HOLD_TAKE);
+        CHECK(id > 0 && backup_restore("held", r2.timestamp, NULL, &r2) == BACKUP_BUSY);
+        path_let_go(id);
+        CHECK(backup_delete("held", r2.timestamp) == 0);
+    }
     /* An empty folder is no snapshot. */
     mkdir(at("empty"), 0777);
     CHECK(backup_snapshot("empty", at("empty"), NULL, &r2) == BACKUP_FAILED);

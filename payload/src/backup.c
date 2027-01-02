@@ -16,7 +16,9 @@
 #include <unistd.h>
 
 #include "config.h"
+#include "path_hold.h"
 #include "path_policy.h"
+#include "room.h"
 
 #define BK_PATH 1024
 #define BK_BUF 65536u
@@ -25,6 +27,7 @@
 #define BK_NAME_TRIES 100000
 #define BK_FOLDER_TRIES 120 /* snapshots of one tag within a second take the next free one */
 #define BK_LINE_CAP 4096
+#define BK_MEASURE_MS 30000u /* a source that takes longer to measure is copied without */
 
 static const char *g_root = PS4UPLOAD_ROOT "/backups";
 /* In a snapshot's folder until all of it is kept: one with files that failed, or that was cut off,
@@ -315,7 +318,8 @@ int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, b
     char tagdir[BK_PATH], snap[BK_PATH + 32], mark[BK_PATH + 64], real[PATH_MAX], real_root[PATH_MAX];
     struct stat st;
     long long stamp;
-    int i, fd, rc = BACKUP_FAILED;
+    uint64_t need, total, avail;
+    int i, fd, held = 0, rc = BACKUP_FAILED;
     memset(out, 0, sizeof *out);
     if (backup_validate_tag(tag) != 0 || !may_change(src)) return BACKUP_REFUSED;
     if (lstat(src, &st) != 0 || (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode))) return BACKUP_FAILED;
@@ -329,6 +333,16 @@ int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, b
     if (!realpath(src, real) || !realpath(g_root, real_root) || under(real, real_root) || under(real_root, real)) {
         rmdir(tagdir);
         rc = BACKUP_REFUSED;
+        goto unlock;
+    }
+    if ((held = path_hold(src, HOLD_USE)) == 0) {
+        rmdir(tagdir);
+        rc = BACKUP_BUSY;
+        goto unlock;
+    }
+    if (room_of(src, BK_MEASURE_MS, &need) == 0 && room_on(tagdir, &total, &avail) == 0 && !room_fits(need, total, avail)) {
+        rmdir(tagdir);
+        rc = BACKUP_NO_SPACE;
         goto unlock;
     }
     /* A folder this call made: what a stop removes below can only be this snapshot. */
@@ -362,14 +376,41 @@ int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, b
         (void)rmdir(tagdir);
     }
 unlock:
+    path_let_go(held);
     pthread_mutex_unlock(&g_lock);
     return rc;
+}
+
+/* The folder all of a manifest's files go into, for the time of a restore: 0, or -1 when it names none. */
+static int all_into(FILE *f, char *line, char *dir, size_t cap) {
+    size_t n = 0;
+    int first = 1;
+    while (fgets(line, BK_LINE_CAP, f)) {
+        char *p = strchr(line, '\t'), *slash;
+        size_t i = 0;
+        if (!p || *++p != '/' || !(slash = strrchr(p, '/')) || (size_t)(slash - p) >= cap) continue;
+        *slash = 0;
+        if (first) {
+            n = strlen(p);
+            memcpy(dir, p, n + 1);
+            first = 0;
+            continue;
+        }
+        while (i < n && p[i] == dir[i]) i++;
+        if (i == n && (p[i] == 0 || p[i] == '/')) continue;
+        if (!(p[i] == 0 && dir[i] == '/'))
+            while (i > 0 && dir[i] != '/') i--; /* back to a whole name */
+        n = i;
+        dir[n] = 0;
+    }
+    rewind(f);
+    return n > 0 ? 0 : -1;
 }
 
 int backup_restore(const char *tag, int64_t timestamp, const backup_hooks_t *h, backup_result_t *out) {
     char snap[BK_PATH], path[BK_PATH + 512], parent[BK_PATH], *line;
     FILE *f;
-    int rc = BACKUP_OK;
+    int rc = BACKUP_OK, held = 0;
     memset(out, 0, sizeof *out);
     if (backup_validate_tag(tag) != 0 || timestamp <= 0) return BACKUP_REFUSED;
     if (!(line = malloc(BK_LINE_CAP))) return BACKUP_FAILED;
@@ -381,6 +422,9 @@ int backup_restore(const char *tag, int64_t timestamp, const backup_hooks_t *h, 
         rc = BACKUP_FAILED;
         goto unlock;
     }
+    /* Not moved, deleted or ejected meanwhile: files put back on a drive that has just gone would land in
+     * the empty folder it leaves. */
+    if (all_into(f, line, parent, sizeof parent) == 0 && (held = path_hold(parent, HOLD_INTO)) == 0) rc = BACKUP_BUSY;
     while (rc == BACKUP_OK && fgets(line, BK_LINE_CAP, f)) {
         size_t len = strlen(line);
         char *orig, *slash;
@@ -422,6 +466,7 @@ int backup_restore(const char *tag, int64_t timestamp, const backup_hooks_t *h, 
         default: out->failed++;
         }
     }
+    path_let_go(held);
     fclose(f);
 unlock:
     pthread_mutex_unlock(&g_lock);
@@ -548,6 +593,7 @@ static int op_backup(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     case BACKUP_OK: break;
     case BACKUP_CANCELLED: ava1_op_message(c, "cancelled"); return AVA1_ERR_CANCELLED;
     case BACKUP_NO_SPACE: ava1_op_message(c, "backup_no_space"); return AVA1_ERR_NO_SPACE;
+    case BACKUP_BUSY: ava1_op_message(c, "backup_in_use_errno_%d", EBUSY); return AVA1_ERR_BUSY;
     case BACKUP_REFUSED: ava1_op_message(c, "backup_path_not_allowed"); return AVA1_ERR_PATH;
     default: ava1_op_message(c, "%s", arg ? "backup_not_found" : "backup_nothing_copied"); return AVA1_ERR_IO;
     }

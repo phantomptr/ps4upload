@@ -20,6 +20,7 @@
 #include "ava1_app_gen.h"
 #include "ava1_op.h"
 #include "dir_next.h"
+#include "path_hold.h"
 #include "path_policy.h"
 #include "settle.h"
 #include "text_name.h"
@@ -139,7 +140,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
     char parent[DEL_PATH_MAX];
     size_t len;
     char *slash;
-    int rc = AVA1_STATUS_OK, capture = 0;
+    int rc = AVA1_STATUS_OK, capture = 0, held = 0;
     (void)arg;
     if (!(d = calloc(1, sizeof *d))) {
         ava1_op_message(c, "fs_delete_oom");
@@ -187,6 +188,11 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         goto out;
     }
     d->dev = st.st_dev;
+    if ((held = path_hold(d->path, HOLD_TAKE)) == 0) {
+        ava1_op_message(c, "fs_delete_in_use_errno_%d", EBUSY);
+        rc = AVA1_ERR_BUSY;
+        goto out;
+    }
     ava1_op_message(c, "deleting");
     (void)settle_uploads(d->path);
     remove_tree(d, &st, 0);
@@ -199,6 +205,7 @@ static int op_delete(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n)
         rc = AVA1_ERR_IO;
     }
 out:
+    path_let_go(held);
     if (rc != AVA1_STATUS_OK && rc != AVA1_ERR_CANCELLED)
         fprintf(stderr, "[files] delete %.300s: status %d, %llu left%s%s%s%s\n", d->path, rc, (unsigned long long)d->failed,
                 d->failed ? ", first " : "", d->failed ? d->first : "", d->failed ? ": " : "",

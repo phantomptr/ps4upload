@@ -19,6 +19,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "path_hold.h"
 #include "pkg_parts.h"
 
 #define PKG_SERVE_MAX 4 /* packages at once */
@@ -37,6 +38,9 @@ void pkg_serve_whole(const char *path, int task);
 /* 1 while an install may still read the file at `path`: a part of a package served here, or a whole one
  * whose task is not known to be over. Asks about the task (the set_state call), so never under a lock. */
 int pkg_serve_reads(const char *path);
+/* Tells `use` about every package file an install that goes on reads from a drive here (HOLD_USE). Asks
+ * about the tasks as pkg_serve_reads does, so never under a lock. */
+void pkg_serve_each(path_hold_use_fn use, void *ctx);
 /* How many packages are served now. */
 int pkg_serve_open(void);
 /* The helper stops: every session ends; waits up to `wait_ms` for the thread. 1 when it is gone. */

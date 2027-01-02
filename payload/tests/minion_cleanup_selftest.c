@@ -10,6 +10,7 @@
 
 #include "dir_next.h"
 #include "minion_power.h"
+#include "path_hold.h"
 #include "path_policy.h"
 
 static int fails;
@@ -190,6 +191,18 @@ int main(void) {
         CHECK(mc_delete(&one, &freed, why, sizeof why) == -1 && !strcmp(why, "busy") && exists("game.pkg"));
     }
     g_installing = "";
+    {
+        /* one a job here reads (an unzip, a copy) */
+        int id = path_hold(MC_ROOT "/game.pkg", HOLD_USE);
+        mc_item_t one;
+        uint64_t freed;
+        char why[200];
+        memset(&one, 0, sizeof one);
+        snprintf(one.path, sizeof one.path, MC_ROOT "/game.pkg");
+        one.kind = MC_PACKAGE;
+        CHECK(mc_delete(&one, &freed, why, sizeof why) == -1 && !strcmp(why, "busy") && exists("game.pkg"));
+        path_let_go(id);
+    }
 
     /* deletes, each checked again */
     n = mc_scan(it, 64, &st);

@@ -9,6 +9,7 @@
 
 #include "dir_next.h"
 #include "minion_saves.h"
+#include "path_hold.h"
 
 static int fails;
 int dir_next_test_after = -1;
@@ -107,6 +108,13 @@ static void test_torn(void) {
         CHECK(ms_restore(TID, w.at, w.stamp, &r) == MS_ERR && r.files == 0);
     }
     dir_next_test_after = -1;
+    i = path_hold(MS_BACKUPS, HOLD_TAKE); /* its drive is being ejected */
+    CHECK(i > 0 && ms_backup(TID, NULL, &r) == MS_ERR && ms_restore(TID, w.at, w.stamp, &r) == MS_ERR && r.files == 0);
+    path_let_go(i);
+    CHECK(ms_restore(TID, w.at, w.stamp, &r) == MS_OK && !path_hold_taken(MS_BACKUPS));
+    i = path_hold(MS_BACKUPS, HOLD_TAKE); /* nothing of it is held any more */
+    CHECK(i > 0);
+    path_let_go(i);
     snprintf(p, sizeof p, "rm -rf '%s' '%s'", MS_BACKUPS, tb);
     if (system(p) != 0) fails++;
 }

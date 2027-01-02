@@ -652,6 +652,30 @@ int pkg_serve_reads(const char *path) {
     return st > 0 || (st < 0 && mono_ms() - at < WHOLE_UNKNOWN_MS);
 }
 
+void pkg_serve_each(path_hold_use_fn use, void *ctx) {
+    char part[PKG_PARTS_PATH_MAX];
+    unsigned k;
+    int i, n, task, got;
+    int (*state)(int);
+    for (i = 0; i < PKG_SERVE_MAX; i++) {
+        for (k = 0, got = 1; got; k++) {
+            pthread_mutex_lock(&g_mu);
+            got = g_s[i].id && k < pkg_parts_count(g_s[i].set) && pkg_parts_path(g_s[i].set, k, part, sizeof part) == 0;
+            pthread_mutex_unlock(&g_mu);
+            if (got) use(ctx, part, HOLD_USE);
+        }
+    }
+    for (n = 0; n < WHOLE_MAX; n++) {
+        pthread_mutex_lock(&g_mu);
+        task = g_w ? g_w[n].task : -1;
+        if (task >= 0) snprintf(part, sizeof part, "%s", g_w[n].path);
+        state = g_state;
+        pthread_mutex_unlock(&g_mu);
+        /* (one the PS4 does not know any more is not taken for a running one here) */
+        if (task >= 0 && state && state(task) > 0) use(ctx, part, HOLD_USE);
+    }
+}
+
 void pkg_serve_task_over(int task) {
     int i;
     pthread_mutex_lock(&g_mu);

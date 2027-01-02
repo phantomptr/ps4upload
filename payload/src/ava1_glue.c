@@ -66,8 +66,10 @@
 #include "net_probe.h"
 #include "monocypher.h"
 #include "notify.h"
+#include "path_hold.h"
 #include "path_policy.h"
 #include "pkg_serve.h"
+#include "room.h"
 #include "start_trace.h"
 #include "tailnet_node.h"
 
@@ -83,6 +85,10 @@ static uint64_t mono_ms_u(void) {
 
 static int may_write(const char *p) {
     int ok = path_may_write(p) && !path_tree_op_refused(p);
+    if (ok && path_hold_taken(p)) { /* a delete or an eject would take what is written along */
+        fprintf(stderr, "[ava1] write refused, it is being deleted, moved or ejected: %s\n", p);
+        return 0;
+    }
     if (!ok) fprintf(stderr, "[ava1] write refused: %s\n", p);
     return ok;
 }
@@ -94,6 +100,97 @@ static int same_device(const char *from, const char *to_dir) {
     struct stat a, b;
     if (lstat(from, &a) != 0 || stat(to_dir, &b) != 0) return -1;
     return a.st_dev == b.st_dev ? 1 : 0;
+}
+
+/* The paths a listed job uses, copied: nothing is looked up on a drive under the table's lock. */
+typedef struct {
+    struct {
+        char *path;
+        int mode;
+    } use[3 * AVA1_MAX_JOBS];
+    unsigned n;
+} used_t;
+
+static void used_add(used_t *u, const char *path, int mode) {
+    if (!path[0] || u->n >= sizeof u->use / sizeof u->use[0] || !(u->use[u->n].path = strdup(path))) return;
+    u->use[u->n++].mode = mode;
+}
+
+static void used_each(ava1_job_t *j, void *ctx) {
+    const int kind = j->kind, into = j->staged || (j->flags & AVA1_JF_SINGLE_FILE) ? HOLD_USE : HOLD_INTO;
+    if (kind == AVA1_JOB_COPY) {
+        if (j->finished && !ava1_copy_ending(j)) return;
+        used_add(ctx, j->src, j->copy_move ? HOLD_TAKE : HOLD_USE);
+        used_add(ctx, j->root, into);
+    } else if (kind == AVA1_JOB_UPLOAD && j->attached && !j->finished && !j->stopping) {
+        used_add(ctx, j->root, into); /* (one nobody sends any more may be deleted: that is how it is cleared) */
+    } else {
+        return;
+    }
+    if (j->staged) used_add(ctx, j->base, HOLD_USE); /* <root>.ava-part, where it is until it is whole */
+}
+
+static void each_use(path_hold_use_fn use, void *ctx) {
+    used_t *u = calloc(1, sizeof *u);
+    unsigned i;
+    if (u) {
+        ava1_job_foreach(used_each, u);
+        for (i = 0; i < u->n; i++) {
+            use(ctx, u->use[i].path, u->use[i].mode);
+            free(u->use[i].path);
+        }
+        free(u);
+    }
+    pkg_serve_each(use, ctx);
+}
+
+/* How long a copy's size may be measured before it begins without (the same folders are listed again for
+ * the copy right after, and the app waits). */
+#define COPY_MEASURE_MS 5000u
+
+/* job.copy: what it copies and where stay there until it is listed, when used_each tells of it; and the
+ * drive keeps its reserve. */
+static int job_copy(const uint8_t *body, uint32_t len, uint8_t *out, size_t cap, size_t *out_len) {
+    ava1_job_copy_t c;
+    ava1_job_t *j;
+    struct stat st;
+    char *src, *dest, dir[512];
+    uint64_t need, total, avail;
+    int rc, from = 0, to = 0;
+    if (ava1_job_copy_decode(body, len, &c) != 0 || !c.src_len || !c.dest_len || c.src_len > AVA1_MAX_PATH ||
+        c.dest_len > AVA1_MAX_PATH)
+        return ava1_data_rpc(AVA1_METHOD_JOB_COPY, body, len, out, cap, out_len);
+    /* One that is there already, or that goes on after a restart: it has its place. */
+    ava1_job_dir(PS4UPLOAD_JOBS_DIR, c.job_id, dir, sizeof dir);
+    if ((j = ava1_job_find(c.job_id)) != NULL || stat(dir, &st) == 0) {
+        if (j) ava1_job_put(j);
+        return ava1_data_rpc(AVA1_METHOD_JOB_COPY, body, len, out, cap, out_len);
+    }
+    src = calloc(1, (size_t)c.src_len + 1);
+    dest = calloc(1, (size_t)c.dest_len + 1);
+    if (!src || !dest) {
+        rc = mgmt_error(out, cap, out_len, AVA1_ERR_INTERNAL, "out of memory");
+        goto done;
+    }
+    memcpy(src, c.src, c.src_len);
+    memcpy(dest, c.dest, c.dest_len);
+    if ((to = path_hold(dest, HOLD_USE)) == 0 ||
+        (from = path_hold_quiet(src, c.flags & AVA1_JF_MOVE ? HOLD_TAKE : HOLD_USE)) == 0) {
+        rc = mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "fs_copy_in_use");
+        goto done;
+    }
+    if (may_read(src, 0) && room_of(src, COPY_MEASURE_MS, &need) == 0 && room_on(dest, &total, &avail) == 0 &&
+        !room_fits(need, total, avail)) {
+        rc = mgmt_error(out, cap, out_len, AVA1_ERR_NO_SPACE, "fs_copy_no_space");
+        goto done;
+    }
+    rc = ava1_data_rpc(AVA1_METHOD_JOB_COPY, body, len, out, cap, out_len);
+done:
+    path_let_go(from);
+    path_let_go(to);
+    free(src);
+    free(dest);
+    return rc;
 }
 
 static void on_pair_request(const char *peer_name, uint32_t code) {
@@ -382,7 +479,8 @@ static int rpc(uint16_t method, const uint8_t *body, uint32_t body_len, uint8_t 
     }
     /* The data plane first: its methods (job.*, disk.calibrate, c2c.*) win. -1: not one of them. */
     if (g_data_on) {
-        int rc = ava1_data_rpc(method, body, body_len, out, cap, out_len);
+        int rc = method == AVA1_METHOD_JOB_COPY ? job_copy(body, body_len, out, cap, out_len)
+                                                : ava1_data_rpc(method, body, body_len, out, cap, out_len);
         if (rc != -1) return rc;
     }
     switch (method) {
@@ -564,6 +662,7 @@ static void start_data_layer(ava1_server_cfg_t *cfg) {
     cfg->data = ava1_data_hooks();
     cfg->caps = AVA1_CAP_DATA_PLANE | AVA1_CAP_SHARED_JOBS | AVA1_CAP_READBACK | AVA1_CAP_JOB_RECOVERY;
     g_data_on = 1;
+    path_hold_set_jobs(each_use);
     fs_delete_register(); /* job.run DELETE */
     backup_register();      /* job.run BACKUP_SNAPSHOT, BACKUP_RESTORE (backup.h) */
     zip_extract_register(); /* job.run ARCHIVE_EXTRACT (a .zip on the PS4) */

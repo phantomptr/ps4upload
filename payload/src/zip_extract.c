@@ -8,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -17,7 +16,9 @@
 #include "ava1_op.h"
 #include "inflate.h"
 #include "json_lite.h"
+#include "path_hold.h"
 #include "path_policy.h"
+#include "room.h"
 #include "zip_index.h"
 
 #define X_PATH_MAX 1024
@@ -26,7 +27,6 @@
  * name are checked against it before anything is written. */
 #define X_SYS_PATH_MAX 1024
 #define PART_TRIES 8
-#define RESERVE_CAP (1024ull * 1024ull * 1024ull)
 
 typedef struct {
     ava1_op_ctx_t *c;
@@ -262,10 +262,9 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
     char zpath[X_PATH_MAX], ow[8];
     zip_dir_t dir;
     struct stat st;
-    struct statvfs vfs;
-    uint64_t files, bytes, pos, end, i, room, reserve, left, done = 0;
+    uint64_t files, bytes, pos, end, i, room, total, left, done = 0;
     zip_entry_t e;
-    int rc = AVA1_STATUS_OK, r;
+    int rc = AVA1_STATUS_OK, r, held = 0, held_zip = 0;
     size_t len;
     (void)arg;
     if (!(x = calloc(1, sizeof *x))) {
@@ -297,6 +296,12 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         rc = AVA1_ERR_PATH;
         goto out;
     }
+    /* Neither is deleted, moved or ejected before this is done. */
+    if ((held_zip = path_hold(zpath, HOLD_USE)) == 0 || (held = path_hold(x->dest, lstat(x->dest, &st) == 0 ? HOLD_INTO : HOLD_USE)) == 0) {
+        ava1_op_message(c, "zip_in_use_errno_%d", EBUSY);
+        rc = AVA1_ERR_BUSY;
+        goto out;
+    }
     x->zfd = open(zpath, O_RDONLY | O_NONBLOCK);
     if (x->zfd < 0 || fstat(x->zfd, &st) != 0 || !S_ISREG(st.st_mode)) {
         ava1_op_message(c, "zip_open_failed: %s", strerror(errno ? errno : EINVAL));
@@ -322,17 +327,10 @@ static int op_extract(void *arg, ava1_op_ctx_t *c, const uint8_t *args, size_t n
         rc = AVA1_ERR_PATH;
         goto out;
     }
-    if (statvfs(x->dest, &vfs) == 0) {
-        uint64_t bs = (uint64_t)(vfs.f_frsize ? vfs.f_frsize : vfs.f_bsize);
-        uint64_t total = (uint64_t)vfs.f_blocks * bs;
-        room = (int64_t)vfs.f_bavail > 0 ? (uint64_t)vfs.f_bavail * bs : 0;
-        reserve = total / 64 < RESERVE_CAP ? total / 64 : RESERVE_CAP;
-        if (reserve > room || bytes > room - reserve) {
-            ava1_op_message(c, "zip_no_space: needs %llu bytes, %llu free", (unsigned long long)bytes,
-                            (unsigned long long)room);
-            rc = AVA1_ERR_NO_SPACE;
-            goto out;
-        }
+    if (room_on(x->dest, &total, &room) == 0 && !room_fits(bytes, total, room)) {
+        ava1_op_message(c, "zip_no_space: needs %llu bytes, %llu free", (unsigned long long)bytes, (unsigned long long)room);
+        rc = AVA1_ERR_NO_SPACE;
+        goto out;
     }
     ava1_op_set_total(c, files, bytes);
     ava1_op_message(c, "extracting");
@@ -378,6 +376,8 @@ out:
         fprintf(stderr, "[files] unzip into %.300s: status %d, %llu files done\n", x->dest, rc, (unsigned long long)done);
     if (x->zfd >= 0) close(x->zfd);
     if (x->out_fd >= 0) close(x->out_fd);
+    path_let_go(held);
+    path_let_go(held_zip);
     free(x);
     (void)__atomic_sub_fetch(&g_live, 1, __ATOMIC_ACQ_REL);
     return rc;

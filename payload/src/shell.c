@@ -24,8 +24,10 @@
 #include "json_lite.h"
 #include "mounts.h"
 #include "notify.h"
+#include "path_hold.h"
 #include "path_policy.h"
 #include "proc_list.h"
+#include "room.h"
 #include "settle.h"
 #include "sys_log.h"
 
@@ -1201,7 +1203,7 @@ static int v_rm(walk_t *w, const struct stat *st, int post) {
 }
 
 static int c_rm(sh_t *s) {
-    int rec = 0, force = 0, i = 1, bad = 0;
+    int rec = 0, force = 0, i = 1, bad = 0, held;
     for (; i < s->argc && s->argv[i][0] == '-' && s->argv[i][1]; i++) {
         rec |= strchr(s->argv[i], 'r') || strchr(s->argv[i], 'R');
         force |= strchr(s->argv[i], 'f') != NULL;
@@ -1233,12 +1235,19 @@ static int c_rm(sh_t *s) {
             continue;
         }
         if (!(w = calloc(1, sizeof *w))) return 1;
+        if ((held = path_hold(path, HOLD_TAKE)) == 0) {
+            say(&s->b, "rm: %s: %s\n", s->argv[i], strerror(EBUSY));
+            bad = 1;
+            free(w);
+            continue;
+        }
         (void)settle_uploads(path);
         w->visit = v_rm;
         w->out = &s->b;
         w->cmd = "rm";
         w->one_device = 1;
         walk(w, path);
+        path_let_go(held);
         bad |= w->errors != 0;
         free(w);
     }
@@ -1256,6 +1265,7 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
     char *v;
     ssize_t r = -1;
     long long copied = 0;
+    uint64_t total, avail;
     int in = open_file(from, &why), out = -1, ok = 0, tries;
     if (in < 0) {
         say(b, "%s: %s: %s\n", cmd, from, why);
@@ -1278,6 +1288,12 @@ static int copy_file(buf_t *b, const char *cmd, const char *from, const char *to
     if (stat(to, &t) == 0 && a.st_dev == t.st_dev && a.st_ino == t.st_ino) {
         close(in);
         say(b, "%s: %s and %s are the same file\n", cmd, from, to);
+        return -1;
+    }
+    /* The drive keeps its reserve (room.h). */
+    if (room_on(to, &total, &avail) == 0 && !room_fits((uint64_t)a.st_size, total, avail)) {
+        close(in);
+        say(b, "%s: %s: %s\n", cmd, to, strerror(ENOSPC));
         return -1;
     }
     /* (A link is written through, as ever: only its own file is replaced.) */
@@ -1351,6 +1367,40 @@ static int is_dir(const char *cwd, const char *arg) {
     return shell_path(cwd, arg, path, sizeof path) == 0 && stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+/* One file or folder of `mv`: 0, or 1 with a line printed. Nothing here uses it meanwhile. */
+static int move_one(sh_t *s, const char *arg, const char *from, const char *to) {
+    char from_up[SH_PATH], to_up[SH_PATH];
+    struct stat a, au, tu, t;
+    if (lstat(from, &a) != 0) {
+        say(&s->b, "mv: %s: %s\n", arg, strerror(errno));
+        return 1;
+    }
+    /* A rename only inside one drive, as fs.rename: never over or of a mount point. */
+    if (shell_path(from, "..", from_up, sizeof from_up) == 0 && shell_path(to, "..", to_up, sizeof to_up) == 0 &&
+        stat(from_up, &au) == 0 && stat(to_up, &tu) == 0 && au.st_dev == a.st_dev && tu.st_dev == a.st_dev &&
+        (lstat(to, &t) != 0 || t.st_dev == a.st_dev)) {
+        if (settle_uploads(from) != 0) {
+            say(&s->b, "mv: %s: files of an upload there are not finished yet, try again\n", arg);
+            return 1;
+        }
+        if (rename(from, to) == 0) return 0;
+        if (errno != EXDEV) {
+            say(&s->b, "mv: %s -> %s: %s\n", arg, to, strerror(errno));
+            return 1;
+        }
+    }
+    if (!S_ISREG(a.st_mode)) {
+        say(&s->b, "mv: %s -> %s: to another drive, only files\n", arg, to);
+        return 1;
+    }
+    if (copy_file(&s->b, "mv", from, to) != 0) return 1;
+    if (unlink(from) != 0) {
+        say(&s->b, "mv: %s: copied but not removed: %s\n", arg, strerror(errno));
+        return 1;
+    }
+    return 0;
+}
+
 static int c_mv(sh_t *s) {
     const char *dst;
     int into, i, bad = 0;
@@ -1365,44 +1415,19 @@ static int c_mv(sh_t *s) {
         return 1;
     }
     for (i = 1; i < s->argc - 1; i++) {
-        char from[SH_PATH], to[SH_PATH], from_up[SH_PATH], to_up[SH_PATH];
-        struct stat a, au, tu, t;
+        char from[SH_PATH], to[SH_PATH];
+        int held;
         if (to_change(&s->b, "mv", s->cwd, s->argv[i], from) != 0 || target_of(s, "mv", dst, into, from, to) != 0) {
             bad = 1;
             continue;
         }
-        if (lstat(from, &a) != 0) {
-            say(&s->b, "mv: %s: %s\n", s->argv[i], strerror(errno));
+        if (path_hold_taken(to) || (held = path_hold(from, HOLD_TAKE)) == 0) {
+            say(&s->b, "mv: %s: %s\n", s->argv[i], strerror(EBUSY));
             bad = 1;
             continue;
         }
-        /* A rename only inside one drive, as fs.rename: never over or of a mount point. */
-        if (shell_path(from, "..", from_up, sizeof from_up) == 0 && shell_path(to, "..", to_up, sizeof to_up) == 0 &&
-            stat(from_up, &au) == 0 && stat(to_up, &tu) == 0 && au.st_dev == a.st_dev && tu.st_dev == a.st_dev &&
-            (lstat(to, &t) != 0 || t.st_dev == a.st_dev)) {
-            if (settle_uploads(from) != 0) {
-                say(&s->b, "mv: %s: files of an upload there are not finished yet, try again\n", s->argv[i]);
-                bad = 1;
-                continue;
-            }
-            if (rename(from, to) == 0) continue;
-            if (errno != EXDEV) {
-                say(&s->b, "mv: %s -> %s: %s\n", s->argv[i], to, strerror(errno));
-                bad = 1;
-                continue;
-            }
-        }
-        if (!S_ISREG(a.st_mode)) {
-            say(&s->b, "mv: %s -> %s: to another drive, only files\n", s->argv[i], to);
-            bad = 1;
-            continue;
-        }
-        if (copy_file(&s->b, "mv", from, to) != 0) {
-            bad = 1;
-        } else if (unlink(from) != 0) {
-            say(&s->b, "mv: %s: copied but not removed: %s\n", s->argv[i], strerror(errno));
-            bad = 1;
-        }
+        bad |= move_one(s, s->argv[i], from, to);
+        path_let_go(held);
     }
     return bad;
 }
@@ -1456,6 +1481,7 @@ static int c_cp(sh_t *s) {
         struct stat st;
         cp_t c;
         walk_t *w;
+        int held, held_to;
         if (to_read(&s->b, "cp", s->cwd, s->argv[i], from) != 0 || target_of(s, "cp", dst, into, from, to) != 0) {
             bad = 1;
             continue;
@@ -1466,7 +1492,12 @@ static int c_cp(sh_t *s) {
             continue;
         }
         if (!S_ISDIR(st.st_mode)) {
-            if (copy_file(&s->b, "cp", from, to) != 0) bad = 1;
+            if (path_hold_taken(from) || path_hold_taken(to)) {
+                say(&s->b, "cp: %s: %s\n", s->argv[i], strerror(EBUSY));
+                bad = 1;
+            } else if (copy_file(&s->b, "cp", from, to) != 0) {
+                bad = 1;
+            }
             continue;
         }
         if (!rec) {
@@ -1496,7 +1527,16 @@ static int c_cp(sh_t *s) {
         w->ctx = &c;
         w->out = &s->b;
         w->cmd = "cp";
-        walk(w, real_from);
+        held = path_hold(real_from, HOLD_USE);
+        held_to = held ? path_hold(to, HOLD_USE) : 0;
+        if (held_to) {
+            walk(w, real_from);
+        } else {
+            say(&s->b, "cp: %s: %s\n", s->argv[i], strerror(EBUSY));
+            bad = 1;
+        }
+        path_let_go(held);
+        path_let_go(held_to);
         bad |= w->errors != 0;
         free(w);
     }

@@ -35,6 +35,7 @@
 
 #include "dir_next.h"
 #include "minion_games.h"
+#include "path_hold.h"
 
 #ifndef MS_HOST_TEST
 #include "accounts.h"
@@ -769,7 +770,8 @@ out:
 }
 
 int ms_backup(const char *tid, const char *label, ms_result_t *r) {
-    int rc;
+    char root[PATH_MAX];
+    int rc, at, held;
     memset(r, 0, sizeof *r);
     if (!mg_title_id_ok(tid)) {
         snprintf(r->why, sizeof r->why, "not a title ID");
@@ -781,7 +783,12 @@ int ms_backup(const char *tid, const char *label, ms_result_t *r) {
         snprintf(r->why, sizeof r->why, "the name can't be used");
         return MS_ERR;
     }
-    rc = backup_locked(tid, ms_where(), label, "", NULL, 0, r);
+    at = ms_where();
+    /* (a USB drive is not ejected between two files) */
+    held = ms_root(at, root, sizeof root) ? path_hold(root, HOLD_INTO) : HOLD_NONE;
+    if (held == 0) set_why(r, "%s is being ejected, moved or deleted", root), rc = MS_ERR;
+    else rc = backup_locked(tid, at, label, "", NULL, 0, r);
+    path_let_go(held);
     let_go();
     return rc;
 }
@@ -866,7 +873,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
     struct stat st;
     DIR *d;
     struct dirent *e;
-    int nu = 0, i, k, stopped = 0, err = 0, rc = MS_ERR;
+    int nu = 0, i, k, stopped = 0, err = 0, held, rc = MS_ERR;
     long seq;
     uint64_t need = 0;
     files_t *f = NULL;
@@ -881,6 +888,10 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
     }
     if (!take()) return MS_BUSY;
     r->at = at;
+    if ((held = path_hold(bdir, HOLD_USE)) == 0) {
+        set_why(r, "%s is being ejected, moved or deleted", bdir);
+        goto out;
+    }
     if (!read_meta(bdir, label, sizeof label, &seq)) {
         set_why(r, "this backup was cut off before it was finished, so it can't be put back");
         goto out;
@@ -1005,6 +1016,7 @@ int ms_restore(const char *tid, int at, const char *stamp, ms_result_t *r) {
         rc = MS_ERR;
     }
 out:
+    path_let_go(held);
     let_go();
     free(f);
     free(buf);

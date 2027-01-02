@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "dir_next.h"
+#include "path_hold.h"
 #include "path_policy.h"
 
 static int failures;
@@ -283,6 +284,11 @@ static void torn(const char *root) {
         CHECK(ran("rm -rf t2", 0, ""));
     }
     CHECK(whole > 0 && whole < 20);
+    /* what a job here uses is not removed or moved under it */
+    snprintf(cmd, sizeof cmd, "%s/t/in", root);
+    i = path_hold(cmd, HOLD_USE);
+    CHECK(ran("rm -rf t", 1, strerror(EBUSY)) && ran("mv t t3", 1, strerror(EBUSY)) && ran("ls t/in", 0, "b\n"));
+    path_let_go(i);
     /* a link is not copied: said, not left out without a word */
     CHECK(ran("ln -s a t/link", 0, "") && ran("cp -r t t2", 1, "t/link: not a file or folder"));
     dir_next_test_after = 0;

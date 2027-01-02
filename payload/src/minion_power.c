@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "dir_next.h"
+#include "path_hold.h"
 #include "path_policy.h"
 #include "pkg_serve.h"
 #include "settle.h"
@@ -276,7 +277,7 @@ static void remove_tree(del_t *d, const char *path, const struct stat *st, int d
     else if (rmdir(path) != 0) del_fail(d, path, errno);
 }
 
-int mc_delete(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {
+static int delete_held(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {
     struct stat st, ps;
     char parent[512], *slash;
     *freed = 0;
@@ -358,6 +359,18 @@ int mc_delete(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {
         snprintf(why, cap, "not_allowed");
         return -1;
     }
+}
+
+int mc_delete(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {
+    int held = path_hold(it->path, HOLD_TAKE), rc;
+    if (held == 0) { /* something here reads or writes it */
+        *freed = 0;
+        snprintf(why, cap, "busy");
+        return -1;
+    }
+    rc = delete_held(it, freed, why, cap);
+    path_let_go(held);
+    return rc;
 }
 
 /* ---- pages ---- */

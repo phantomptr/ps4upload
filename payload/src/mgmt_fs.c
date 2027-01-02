@@ -17,7 +17,9 @@
 #include "ava1_wire.h"
 #include "dir_next.h"
 #include "fs_commit.h"
+#include "path_hold.h"
 #include "path_policy.h"
+#include "room.h"
 #include "settle.h"
 #include "text_name.h"
 
@@ -25,7 +27,6 @@
 #define FS_LIST_MAX 256u                   /* entries per call */
 #define FS_LIST_BLOB_MAX (192u * 1024u)    /* room an entry list may take in a reply */
 #define FS_DIR_MODE 0777u
-#define FS_RESERVE_CAP (1024ull * 1024ull * 1024ull)
 
 int mgmt_error(uint8_t *out, size_t cap, size_t *out_len, int status, const char *cause) {
     size_t n = cause ? strlen(cause) : 0, i;
@@ -214,7 +215,7 @@ int mgmt_fs_freespace(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, 
     struct statvfs vfs;
     struct stat st;
     char path[FS_PATH_MAX];
-    uint64_t bs, scaled;
+    uint64_t bs;
     if (ava1_fs_path_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsPath request");
     if (take_path(q.path, q.path_len, path) != 0 || !path_is_clean(path))
         return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_freespace_bad_path");
@@ -234,8 +235,7 @@ int mgmt_fs_freespace(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, 
     r.total = (uint64_t)vfs.f_blocks * bs;
     /* f_bavail goes below zero once a drive eats into its root reserve */
     r.free = (int64_t)vfs.f_bavail > 0 ? (uint64_t)vfs.f_bavail * bs : 0;
-    scaled = r.total / 64u;
-    r.reserve = scaled < FS_RESERVE_CAP ? scaled : FS_RESERVE_CAP;
+    r.reserve = room_reserve(r.total);
     r.usable = r.free > r.reserve ? r.free - r.reserve : 0;
     r.dev = (uint64_t)st.st_dev;
     ava1_w_init(&w, out, cap);
@@ -262,6 +262,7 @@ int mgmt_fs_rename(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, siz
     char from[FS_PATH_MAX], to[FS_PATH_MAX], to_dir[FS_PATH_MAX];
     struct stat src, dir, dst;
     size_t len;
+    int held, rc, err;
     if (ava1_fs_rename_decode(req, n, &q) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_PROTOCOL, "bad FsRename request");
     if (take_path(q.from, q.from_len, from) != 0 || take_path(q.to, q.to_len, to) != 0)
         return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_path_not_allowed");
@@ -292,8 +293,18 @@ int mgmt_fs_rename(const uint8_t *req, uint32_t n, uint8_t *out, size_t cap, siz
             return mgmt_error(out, cap, out_len, AVA1_ERR_PATH, "fs_move_source_is_mount_point");
     }
     if (src.st_dev != dir.st_dev) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
-    if (settle_uploads(from) != 0) return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "fs_move_upload_not_finished");
-    if (rename(from, to) != 0) {
+    /* Nothing is renamed under a job that reads or writes it, nor into a folder that is being deleted. */
+    if (path_hold_taken(to) || (held = path_hold(from, HOLD_TAKE)) == 0)
+        return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "fs_move_in_use");
+    if (settle_uploads(from) != 0) {
+        path_let_go(held);
+        return mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "fs_move_upload_not_finished");
+    }
+    rc = rename(from, to);
+    err = errno;
+    path_let_go(held);
+    errno = err;
+    if (rc != 0) {
         if (errno == EXDEV) return mgmt_error(out, cap, out_len, AVA1_ERR_CROSS_DEVICE, "fs_move_cross_mount");
         return errno_error(out, cap, out_len, "fs_move_failed", errno);
     }

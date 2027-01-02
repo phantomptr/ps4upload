@@ -156,6 +156,8 @@ static int canonical_of(const char *p, char *out, size_t cap) {
     return w < 0 || (size_t)w >= cap ? -1 : 0;
 }
 
+int path_really(const char *p, char *out, size_t cap) { return canonical_of(p, out, cap); }
+
 /* The trust store reached through a link: the real path lies inside it. */
 static int real_inside_store(const char *p) {
     char real[PATH_MAX];

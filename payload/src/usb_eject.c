@@ -20,6 +20,7 @@ int usb_mount_point_ok(const char *mp) {
 #include "apps.h"
 #include "mounts.h"
 #include "notify.h"
+#include "path_hold.h"
 #include "start_trace.h"
 
 static int reply(uint8_t *out, size_t cap, size_t *out_len, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
@@ -44,14 +45,20 @@ static int mounted(const char *mp) {
 
 int usb_eject_rpc(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len) {
     char mp[32];
-    int rc, e;
+    int rc, e, held;
     if (apps_json_str(body, len, "mount_point", mp, sizeof mp) != 0 || !usb_mount_point_ok(mp))
         return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"bad_request\"}");
     if (!mounted(mp)) return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_mounted\"}");
+    /* Not under work of ours: between two files nothing on the drive is open, and the PS4 would let it go. */
+    if ((held = path_hold(mp, HOLD_TAKE)) == 0) {
+        start_tracef("USB eject %s refused: work here uses it", mp);
+        return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"busy\"}");
+    }
     sync();
     start_tracef("USB eject %s begin", mp);
     rc = unmount(mp, 0); /* never forced: a drive in use stays mounted (EBUSY) */
     e = rc ? errno : 0;
+    path_let_go(held);
     start_tracef("USB eject %s end rc=%d errno=%d", mp, rc, e);
     fprintf(stderr, "[usb] eject %s: rc=%d errno=%d\n", mp, rc, e);
     if (rc != 0) {

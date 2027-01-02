@@ -221,6 +221,9 @@ static int whole_state(int task) {
     return __atomic_load_n(&g_state, __ATOMIC_ACQUIRE);
 }
 
+static int g_said;
+static void said(void *ctx, const char *path, int mode) { g_said += mode == HOLD_USE && !strcmp(path, ctx); }
+
 /* Which files an install may still read: Clean Up leaves them alone. */
 static void test_reads(void) {
     char url[128], p[600], name[64];
@@ -234,6 +237,9 @@ static void test_reads(void) {
     CHECK(!pkg_serve_reads(p));
     id = pkg_serve_start(find("Game_0.pkg"), "A", url, sizeof url, &err);
     CHECK(id && pkg_serve_reads(p)); /* a later part too */
+    g_said = 0;
+    pkg_serve_each(said, p);
+    CHECK(g_said == 1);
     snprintf(p, sizeof p, "%s/Other.pkg", g_dir);
     CHECK(!pkg_serve_reads(p));
     pkg_serve_stop(id);
@@ -244,8 +250,14 @@ static void test_reads(void) {
     pkg_serve_whole("/data/pkg/a.pkg", 21);
     __atomic_store_n(&g_state, 1, __ATOMIC_RELEASE);
     CHECK(pkg_serve_reads("/data/pkg/a.pkg") && pkg_serve_reads("/user/data/pkg/a.pkg") && !pkg_serve_reads("/data/pkg/b.pkg"));
+    g_said = 0;
+    pkg_serve_each(said, "/data/pkg/a.pkg");
+    CHECK(g_said == 1);
     __atomic_store_n(&g_state, -1, __ATOMIC_RELEASE);
     CHECK(pkg_serve_reads("/data/pkg/a.pkg"));
+    g_said = 0;
+    pkg_serve_each(said, "/data/pkg/a.pkg");
+    CHECK(g_said == 0);
     __atomic_store_n(&g_state, 0, __ATOMIC_RELEASE);
     CHECK(!pkg_serve_reads("/data/pkg/a.pkg"));
     __atomic_store_n(&g_state, 1, __ATOMIC_RELEASE);

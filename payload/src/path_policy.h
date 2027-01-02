@@ -16,6 +16,8 @@
 #ifndef PS4UPLOAD_PATH_POLICY_H
 #define PS4UPLOAD_PATH_POLICY_H
 
+#include <stddef.h>
+
 /* 1 when `p` is absolute, has no "." or ".." component and no empty name beyond slashes. */
 int path_is_clean(const char *p);
 /* 1 when `p` lies inside a key folder (or is one). */
@@ -38,6 +40,10 @@ int path_may_read(const char *p, int unsafe_read);
  * that really leads there too (no link out). Only the name is judged here: the delete itself takes
  * a regular file only (fs_delete.c), never a folder. */
 int path_capture_delete_ok(const char *p);
+
+/* Where `p` really leads, links resolved (for a name that is not there yet: its deepest existing folder's
+ * real path, and the rest): 0, or -1 when that can't be told. */
+int path_really(const char *p, char *out, size_t cap);
 
 #ifdef PATH_POLICY_HOST_TEST
 /* The host test's own writable root (a temporary folder), besides the console's; `<root>/cap`

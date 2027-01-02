@@ -26,7 +26,8 @@ enum {
     BACKUP_FAILED = -1, /* nothing there, or nothing could be copied */
     BACKUP_CANCELLED = -2,
     BACKUP_NO_SPACE = -3,
-    BACKUP_REFUSED = -4 /* a bad tag, or a path that is not snapshotted */
+    BACKUP_REFUSED = -4, /* a bad tag, or a path that is not snapshotted */
+    BACKUP_BUSY = -5     /* it is being deleted or moved now */
 };
 
 typedef struct {
