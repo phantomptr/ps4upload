@@ -29,6 +29,9 @@ int apps_launch(const char *body, size_t len, uint8_t *out, size_t cap, size_t *
 int apps_lifecycle(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 int apps_volumes(uint8_t *out, size_t cap, size_t *out_len);
 int apps_power(const char *body, size_t len, uint8_t *out, size_t cap, size_t *out_len);
+/* Every second or so, from a thread that may wait for a Sony call: while `busy` (work runs here) the
+ * helper keeps the PS4 awake itself, once an app has asked for that (power_tick.h). */
+void apps_tick_carry(int busy);
 /* hw.temps {} -> {ok, cpu, soc, cpu_usage_pct} (Celsius and percent, null when unknown). */
 int apps_temps(uint8_t *out, size_t cap, size_t *out_len);
 /* hw.info {} -> {ok, model, cpus, memory, sdk_version, uptime_s, load:[1m, 5m, 15m]} from sysctl (null when the PS4

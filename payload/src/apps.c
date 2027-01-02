@@ -331,16 +331,35 @@ static int64_t tick_now_s(void) {
 
 /* power.control {op:"tick"} (power_tick.h). A Sony call that takes its time is not waited for: the
  * next ask comes soon enough. */
-static int apps_tick(uint8_t *out, size_t cap, size_t *out_len) {
+static power_tick_result_t tick_once(int *code) {
     static const power_tick_ops_t ops = { tick_find, tick_now_s, PS4UPLOAD_ROOT "/power-tick-first" };
     static power_tick_state_t st; /* under g_sony */
     power_tick_result_t r = TICK_SKIPPED;
-    int code = 0;
+    *code = 0;
     if (pthread_mutex_trylock(&g_sony) == 0) {
-        r = power_tick(&st, &ops, &code);
+        r = power_tick(&st, &ops, code);
         pthread_mutex_unlock(&g_sony);
     }
-    switch (r) {
+    return r;
+}
+
+static pthread_mutex_t g_carry_mu = PTHREAD_MUTEX_INITIALIZER;
+static tick_carry_t g_carry;
+
+void apps_tick_carry(int busy) {
+    int due, code;
+    pthread_mutex_lock(&g_carry_mu);
+    due = tick_carry_due(&g_carry, tick_now_s(), busy, wake_falling_asleep());
+    pthread_mutex_unlock(&g_carry_mu);
+    if (due) (void)tick_once(&code);
+}
+
+static int apps_tick(uint8_t *out, size_t cap, size_t *out_len) {
+    int code;
+    pthread_mutex_lock(&g_carry_mu);
+    tick_carry_asked(&g_carry, tick_now_s());
+    pthread_mutex_unlock(&g_carry_mu);
+    switch (tick_once(&code)) {
     case TICK_DONE: return reply(out, cap, out_len, "{\"ok\":true,\"ticked\":true}");
     case TICK_SKIPPED: return reply(out, cap, out_len, "{\"ok\":true,\"ticked\":false}");
     case TICK_NOT_AVAILABLE: return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_available\"}");

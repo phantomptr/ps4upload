@@ -47,6 +47,7 @@
 #include <unistd.h>
 
 #include "ava1_app_gen.h"
+#include "ava1_copy.h"
 #include "ava1_data.h"
 #include "ava1_events.h"
 #include "ava1_job.h"
@@ -613,6 +614,20 @@ static long long mono_ms(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void working_each(ava1_job_t *j, void *ctx) {
+    const int kind = j->kind;
+    if (kind == AVA1_JOB_COPY ? j->finished && !ava1_copy_ending(j) : j->finished || j->stopping) return;
+    /* an upload or download nobody sends any more waits to be taken up again: no work */
+    if ((kind == AVA1_JOB_UPLOAD || kind == AVA1_JOB_DOWNLOAD) && !j->attached) return;
+    *(int *)ctx = 1;
+}
+
+int ava1_payload_working(void) {
+    int yes = mq_needs_helper() || pkg_serve_open() > 0 || ms_busy();
+    if (!yes && g_data_on) ava1_job_foreach(working_each, &yes);
+    return yes;
 }
 
 int ava1_payload_sony_busy(void) { return apps_sony_busy() || install_sony_busy(); }

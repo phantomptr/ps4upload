@@ -50,3 +50,21 @@ power_tick_result_t power_tick(power_tick_state_t *st, const power_tick_ops_t *o
     *code = rc;
     return rc == 0 ? TICK_DONE : TICK_REFUSED;
 }
+
+void tick_carry_asked(tick_carry_t *c, int64_t now_s) {
+    c->on = 1;
+    c->seen_s = c->ticked_s = now_s;
+}
+
+int tick_carry_due(tick_carry_t *c, int64_t now_s, int busy, int resting) {
+    if (!c->on) return 0;
+    if (resting || (!busy && now_s - c->seen_s > TICK_CARRY_GAP_S)) {
+        c->on = 0;
+        return 0;
+    }
+    if (!busy) return 0;
+    c->seen_s = now_s;
+    if (now_s - c->ticked_s < TICK_CARRY_EVERY_S) return 0;
+    c->ticked_s = now_s;
+    return 1;
+}

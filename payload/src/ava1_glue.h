@@ -25,6 +25,9 @@ int ava1_payload_start(const glue_cfg_t *cfg);
 #define STOP_SONY_WAIT_MS 60000
 /* Whether such a call runs right now. */
 int ava1_payload_sony_busy(void);
+/* Whether work goes on here that a PS4 at rest would stop: a transfer, a copy, a job of job.run, a package
+ * served to the installer, Minion's save backups. */
+int ava1_payload_working(void);
 /* Stops accepting, lets sessions and RPC workers finish (wait_ms, and up to STOP_SONY_WAIT_MS for
  * one in a console call), flushes and stops the data layer. Safe to call once. */
 void ava1_payload_stop(int wait_ms);

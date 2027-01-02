@@ -28,6 +28,9 @@
 #include <unistd.h>
 
 #include "apps.h"
+#ifndef MINION_QUEUE_HOST_TEST
+#include "ava1_glue.h"
+#endif
 #include "install.h"
 #include "minion_conf.h"
 #include "minion_games.h"
@@ -450,7 +453,23 @@ void mq_sig(char out[24]) {
 
 /* ---- the thread ---- */
 
+#ifndef MINION_QUEUE_HOST_TEST
+static int g_installing_now; /* the thread's own: it is in run() */
+static void keep_awake(void) {
+    static int64_t last; /* the thread's own */
+    if (now_ms() - last < 1000) return;
+    last = now_ms();
+    apps_tick_carry(g_installing_now || ava1_payload_working());
+}
+#else
+static int g_installing_now;
+static void keep_awake(void) { (void)g_installing_now; }
+#endif
+
+/* This thread is the one that looks whether the PS4 is to be kept awake: it waits for console calls
+ * anyway, and it runs also with Minion turned off. */
 static void nap(unsigned ms) {
+    keep_awake();
     while (ms && !quit_now()) {
         unsigned s = ms > 50 ? 50 : ms;
         usleep(s * 1000);
@@ -809,7 +828,9 @@ static void *worker(void *arg) {
             nap(g_tick < 500 ? g_tick : 500);
             continue;
         }
+        g_installing_now = 1;
         run(it);
+        g_installing_now = 0;
     }
     free(it);
     __atomic_store_n(&g_running, 0, __ATOMIC_RELEASE);

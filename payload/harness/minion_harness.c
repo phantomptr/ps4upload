@@ -56,6 +56,8 @@ int install_rpc(const char *b, size_t n, uint8_t *out, size_t cap, size_t *out_l
     (void)b, (void)n;
     return reply(out, cap, out_len, "{\"ok\":false,\"err\":\"not_a_ps4\",\"code\":0}");
 }
+void apps_tick_carry(int busy) { (void)busy; }
+int ava1_payload_working(void) { return 0; }
 int pkg_serve_reads(const char *path) {
     (void)path;
     return 0;

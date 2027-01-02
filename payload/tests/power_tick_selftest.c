@@ -69,6 +69,25 @@ int main(void) {
     CHECK(power_tick(&st3, &ops, &code) == TICK_NOT_AVAILABLE && calls == 0);
     CHECK(access(marker, F_OK) == 0);
 
+    /* The helper goes on by itself for an app that went away, as long as its work lasts. */
+    {
+        tick_carry_t c = { 0 };
+        int64_t t = 5000;
+        int n = 0, i;
+        for (i = 0; i < 600; i++) n += tick_carry_due(&c, t + i, 1, 0);
+        CHECK(n == 0); /* nobody asked for it: never */
+        tick_carry_asked(&c, t);
+        for (i = 0; i < 6 * 3600; i++) n += tick_carry_due(&c, t + i, 1, 0); /* six hours of a copy, no app */
+        CHECK(n >= 6 * 59 && n <= 6 * 60);
+        t += i;
+        CHECK(!tick_carry_due(&c, t + 100, 0, 0) && tick_carry_due(&c, t + 200, 1, 0)); /* the next job soon after */
+        t += 200;
+        CHECK(!tick_carry_due(&c, t + TICK_CARRY_GAP_S + 1, 0, 0)); /* the work is over, and so is the wish */
+        CHECK(!tick_carry_due(&c, t + TICK_CARRY_GAP_S + 100, 1, 0));
+        tick_carry_asked(&c, t);
+        CHECK(!tick_carry_due(&c, t + 100, 1, 1) && !tick_carry_due(&c, t + 200, 1, 0)); /* rest was asked for */
+    }
+
     (void)unlink(marker);
     if (failures) return 1;
     printf("power_tick_selftest: OK\n");

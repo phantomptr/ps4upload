@@ -9,7 +9,12 @@
  *   - it runs at most once in TICK_EVERY_S;
  *   - a file marks the first call of a helper's run while it lasts. Found at the next start's first
  *     ask, that call ended the helper (or the PS4): the tick then stays off, and the log says so.
- * The caller holds the helper's one lock for Sony calls (apps.c). */
+ * The caller holds the helper's one lock for Sony calls (apps.c).
+ *
+ * The app that asked can go away (its window is closed, the computer sleeps) while a job goes on here
+ * by itself: a copy, a move, an unzip, a backup, Minion's installs, an upload the engine sends. So the
+ * helper asks itself from then on, until its work is over (tick_carry_t). Only for an owner who chose
+ * to keep this PS4 awake: nobody asked, nothing is carried on. */
 #ifndef PS4UPLOAD_POWER_TICK_H
 #define PS4UPLOAD_POWER_TICK_H
 
@@ -36,5 +41,21 @@ typedef enum { TICK_DONE, TICK_SKIPPED, TICK_NOT_AVAILABLE, TICK_REFUSED } power
 
 /* `code`: what the PS4 answered (TICK_REFUSED only). */
 power_tick_result_t power_tick(power_tick_state_t *st, const power_tick_ops_t *ops, int *code);
+
+#define TICK_CARRY_EVERY_S 60
+/* This long without an ask and without work, and the wish is over. (The app asks every 2 minutes.) */
+#define TICK_CARRY_GAP_S 300
+
+typedef struct tick_carry {
+    int on;
+    int64_t seen_s;   /* the last ask, or the last look that found work */
+    int64_t ticked_s;
+} tick_carry_t;
+
+/* An app asked for a tick. */
+void tick_carry_asked(tick_carry_t *c, int64_t now_s);
+/* Looked at every now and then: 1 when the helper should tick by itself now. `busy`: work runs here;
+ * `resting`: the PS4 is on its way to rest or off, which is never held up. */
+int tick_carry_due(tick_carry_t *c, int64_t now_s, int busy, int resting);
 
 #endif

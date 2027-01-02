@@ -17,6 +17,11 @@ What's new in PS4Upload, written for humans.
 - **A folder that can't be read to its end is an error now.** With a failing or pulled-out drive, copies and save backups
   could miss files and still look complete. Not tested on a PS4 yet.
 
+### This PS4
+
+- **Keep the PS4 awake goes on without the app.** If the app is closed while a copy, move, unzip, backup or Minion install
+  runs, the PS4 now stays awake until that is done. Only with that setting on. Not tested on a PS4 yet.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test
