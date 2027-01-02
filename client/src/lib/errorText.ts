@@ -362,6 +362,46 @@ function refusalKey(message: string): string | null {
   return null;
 }
 
+// Whose disk it was. A full or locked one of this computer or of a server says the same words as the
+// PS4's, and the person would free space in the wrong place. Who worded it tells: the helper writes
+// `_errno_28` and never "(os error 28)", which is how the engine and the app end an error about a
+// file on their own computer; a server's has its address in front, or a `source_` reason.
+const OF_THE_PS4 = /_errno_\d|\brefused \(\d+\)|\bthe PS4 (?:refused|could not)\b/i;
+const OF_A_SERVER = /\b(?:smb|s?ftps?|webdavs?|davs?|nfs|https?):\/\//i;
+const OF_THIS_COMPUTER = /\(os error \d+\)|\bon this computer\b|\bon the computer running\b/i;
+
+/** Windows words these in its own language, so its numbers count too; 112 is "Host is down" on Linux. */
+function saysFull(message: string): boolean {
+  if (/no space left|not enough (?:free )?space|disk (?:is )?full|DISK_FULL|quota exceeded|\(os error 28\)/i.test(message)) return true;
+  return /\(os error 112\)/.test(message) && !/host is down/i.test(message);
+}
+
+/** The drive lets itself only be read (19 on Windows: write-protected). */
+function saysReadOnly(message: string): boolean {
+  return /read-only file ?system|write[- ]protected|\(os error 30\)/i.test(message) || (/\(os error 19\)/.test(message) && !/no such device|not supported by device/i.test(message));
+}
+
+/** Not allowed to open or write it (5 on Windows, where Linux means an input/output error). */
+function saysDenied(message: string): boolean {
+  return /permission denied|operation not permitted|access is denied|\(os error 13\)/i.test(message) || (/\(os error 5\)/.test(message) && !/input\/output/i.test(message));
+}
+
+/** Reasons that say nothing about whose disk it was. `unreachable` is also how the engine reports a
+ *  copy from the PS4 that it could not write down here. */
+const VAGUE_REASONS: ReadonlySet<string | undefined> = new Set([undefined, "", "internal", "io", "refused", "unreachable", "source_error"]);
+
+/** The sentence for a full or locked disk that is not the PS4's, or null. */
+function otherDiskKey(reason: string | undefined, message: string): string | null {
+  if (!VAGUE_REASONS.has(reason) || OF_THE_PS4.test(message)) return null;
+  const full = saysFull(message);
+  if (reason === "source_error" || OF_A_SERVER.test(message)) return full ? "err_no_space_server" : null;
+  if (!OF_THIS_COMPUTER.test(message)) return null;
+  if (full) return "err_no_space_here";
+  if (saysReadOnly(message)) return "err_read_only_here";
+  // A connection can be denied too: that is not about a file.
+  return reason !== "unreachable" && saysDenied(message) ? "err_denied_here" : null;
+}
+
 function joinDetails(...parts: (string | undefined)[]): string {
   const seen: string[] = [];
   for (const p of parts) {
@@ -399,6 +439,8 @@ export function explainReason(
   // A package in parts: which file it is about is in the engine's words.
   if (reason === "part_missing" || reason === "part_size" || reason === "part_foreign")
     return { key: `pkg_${reason}`, params: { file: partName(message) }, details: "" };
+  const elsewhere = code ? null : otherDiskKey(reason, message);
+  if (elsewhere) return { key: elsewhere, details };
   if (reason === "refused" || reason === undefined || reason === "") {
     if (code) {
       const key = installCodeKey(code);
@@ -432,7 +474,7 @@ export function explainError(err: unknown): PlainError {
       }
     }
   }
-  if (err instanceof Error) return { key: "err_request_failed", details: err.message };
+  if (err instanceof Error) return { key: otherDiskKey(undefined, err.message) ?? "err_request_failed", details: err.message };
   if (typeof err === "string") return explainReason(undefined, err);
   return { key: "err_request_failed", details: "" };
 }
@@ -527,6 +569,8 @@ export const ALL_ERROR_KEYS: readonly string[] = [
     "err_request_failed",
     "err_refused",
     "err_details",
+    "err_denied_here",
+    "err_no_space_server",
     "install_err_refused",
   ]),
 ];

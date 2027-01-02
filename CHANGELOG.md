@@ -12,6 +12,11 @@ What's new in PS4Upload, written for humans.
   once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
   game. Without the option nothing changes. Not tested on a PS4 yet.
 
+### Messages
+
+- **A full or locked disk of your computer or NAS is no longer blamed on the PS4.** The message names the right place, so
+  you free up space where it is needed.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

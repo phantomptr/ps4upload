@@ -10,7 +10,8 @@ export class NoRoomError extends EngineError {
   readonly need: number;
   readonly free: number;
   constructor(message: string, need: number, free: number) {
-    super("http", message, 507, "no_space");
+    // Not the engine's "no_space", which is about where a package being made goes.
+    super("http", message, 507, "no_room_here");
     this.need = need;
     this.free = free;
   }
