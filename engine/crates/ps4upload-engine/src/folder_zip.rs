@@ -438,6 +438,9 @@ async fn make(z: &mut Zip, c: &Client, addr: &str, root: &str, name: &str) -> Re
                 todo.push((p, n, e.mtime));
             } else if e.is_file() {
                 z.file(c, addr, &p, &n, (e.size, e.mtime)).await?;
+            } else if e.kind == gen::ENTRY_UNKNOWN {
+                // There, but the PS4 can't even say what it is (a damaged drive).
+                z.left_out.push(n);
             }
         }
     }
@@ -560,6 +563,36 @@ mod tests {
             let named = got.windows(said.len()).any(|w| w == said.as_bytes());
             assert_eq!(named, replaced);
         }
+    }
+
+    /// What the PS4 lists but can't look at is named in the zip, not left out without a word.
+    #[cfg(unix)]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_cannot_be_looked_at_is_named_in_the_zip() {
+        use futures_util::StreamExt;
+        use std::os::unix::fs::PermissionsExt;
+        let node = ps4upload_ava1::test_node::TestNode::start().await;
+        node.put("/data/Game/a.bin", vec![1; 10]);
+        node.put("/data/Game/shut/b.bin", vec![2; 10]);
+        let shut = node.local_path("/data/Game/shut");
+        let mode = |m| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(m)).unwrap();
+        mode(0o444); // its names can be listed, and nothing more
+        if std::fs::metadata(shut.join("b.bin")).is_ok() {
+            return mode(0o755); // root looks at anything
+        }
+        let pieces: Vec<Piece> = stream(
+            node.client.clone(),
+            node.console(),
+            "/data/Game".into(),
+            "Game".into(),
+            0,
+        )
+        .collect()
+        .await;
+        mode(0o755);
+        let bytes: Vec<u8> = pieces.into_iter().flat_map(|p| p.unwrap()).collect();
+        let said = b"Game/shut/b.bin\r\n";
+        assert!(bytes.windows(said.len()).any(|w| w == said));
     }
 
     /// A download that stopped keeps nothing for the next one: a file deleted on the PS4 since is

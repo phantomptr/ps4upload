@@ -20,6 +20,7 @@ What's new in PS4Upload, written for humans.
 
 - **A folder that can't be read to its end is an error now.** With a failing or pulled-out drive, copies and save backups
   could miss files and still look complete. Not tested on a PS4 yet.
+- **A folder downloaded as a zip names everything it is missing**, also files the PS4 can't even look at.
 - **What is in use can't be deleted, moved or ejected under it.** While an unzip, copy, upload, backup or install uses a
   file, folder or drive, the PS4 says it is busy. Not tested on a PS4 yet.
 - **A copy, move or backup on the PS4 no longer fills its drive.** One that doesn't fit, with a little space kept free, is
