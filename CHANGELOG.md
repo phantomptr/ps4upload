@@ -60,16 +60,6 @@ What's new in PS4Upload, written for humans.
 - **More of what you set up survives a power cut.** Paired devices, friends, stream destinations, the PS4s this computer
   trusts and the Tailscale setting could come back empty. They are on the disk now before they count as saved.
 
----
-
-## 14.0.26
-
-### API and AI agents
-
-- **A payload can wait for an install to finish.** With `wait_for_install`, the API and the `payloads_send` tool send it
-  once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
-  game. Without the option nothing changes. Not tested on a PS4 yet.
-
 ### Messages
 
 - **A full or locked disk of your computer or NAS is no longer blamed on the PS4.** The message names the right place, so
@@ -86,6 +76,16 @@ What's new in PS4Upload, written for humans.
 ### Phones
 
 - **Accounts fits on a small screen.** The form to pair for Remote Play squeezed its text into a column of single letters.
+
+---
+
+## 14.0.26
+
+### API and AI agents
+
+- **A payload can wait for an install to finish.** With `wait_for_install`, the API and the `payloads_send` tool send it
+  once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
+  game. Without the option nothing changes. Not tested on a PS4 yet.
 
 ### Speed test
 
