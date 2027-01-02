@@ -49,9 +49,14 @@ type ListState =
   | { state: "error"; error: unknown; connection: boolean }
   | { state: "ok"; items: Capture[]; truncated: boolean };
 
+/** Between two downloads given to the browser. */
+const BROWSER_GAP_MS = 700;
+
 /** A download or a delete of the selected captures. */
 interface Work {
   kind: "download" | "delete";
+  /** The browser downloads them: how it goes is in its own list, only what it was given is known. */
+  browser?: boolean;
   done: number;
   total: number;
   /** Bytes of the file being downloaded, and of all of them. */
@@ -172,9 +177,13 @@ function Gallery({ addr }: { addr: string }) {
 
   // ------------------------------------------------------------ download
 
-  /** In a browser: the browser downloads each one itself. */
-  const browserDownload = (caps: Capture[]) => {
-    for (const c of caps) {
+  /** In a browser: the browser downloads each one itself, onto the device it runs on. One after
+   *  another: of many started in the same moment it drops some without a word. */
+  const browserDownload = async (caps: Capture[]) => {
+    logAction(`captures download: ${caps.length} in the browser`);
+    setWork({ kind: "download", browser: true, done: 0, total: caps.length, bytes: 0, totalBytes: 0, finished: false });
+    for (const [i, c] of caps.entries()) {
+      if (i > 0) await new Promise((r) => setTimeout(r, BROWSER_GAP_MS));
       const a = document.createElement("a");
       a.href = captureFileUrl(addr, c.path, true);
       a.download = c.name;
@@ -182,7 +191,9 @@ function Gallery({ addr }: { addr: string }) {
       document.body.appendChild(a);
       a.click();
       a.remove();
+      setWork((w) => (w ? { ...w, done: i + 1 } : w));
     }
+    setWork((w) => (w ? { ...w, finished: true } : w));
   };
 
   /** In a phone's app several go one after another into Photos (or, where that is refused, the
@@ -230,7 +241,7 @@ function Gallery({ addr }: { addr: string }) {
   const download = async (caps: Capture[]) => {
     if (!caps.length) return;
     if (!desktop) {
-      browserDownload(caps);
+      await browserDownload(caps);
       return;
     }
     if (caps.length > 1 && isPhoneApp()) return phoneDownload(caps);
@@ -417,13 +428,13 @@ function Gallery({ addr }: { addr: string }) {
               <p className="text-sm font-medium">
                 {work.kind === "download"
                   ? work.finished && !work.error
-                    ? tr("captures_downloaded", { n: work.done })
+                    ? tr(work.browser ? "captures_in_browser" : "captures_downloaded", { n: work.done })
                     : tr("captures_downloading", { done: work.done, total: work.total })
                   : work.finished && !work.error
                     ? tr("captures_deleted", { n: work.done })
                     : tr("captures_deleting", { done: work.done, total: work.total })}
                 {work.kind === "download" && work.totalBytes > 0 && ` · ${formatBytes(work.bytes)} / ${formatBytes(work.totalBytes)}`}
-                {work.kind === "download" && !work.finished && (
+                {work.kind === "download" && !work.browser && !work.finished && (
                   <RateFigures
                     id={`captures-${work.dest ?? ""}`}
                     done={work.bytes}

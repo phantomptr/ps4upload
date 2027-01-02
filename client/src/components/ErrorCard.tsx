@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { getAiHelpText } from "../api/engine";
 import { recentAppLog } from "../lib/appLog";
 import { writeClipboard } from "../lib/clipboard";
-import { errorText } from "../lib/errorText";
+import { errorText, needsConnection } from "../lib/errorText";
 import { useConsoleRuntime, useConsoleStatusStore } from "../state/consoleStatus";
 import { useTr } from "../state/lang";
 import { useSelectedAddr, useSelectedConsole } from "../state/selectedConsole";
@@ -124,6 +124,27 @@ export function ErrorCard({ title, error, words, detail, onRetry, retrying = fal
     >
       {body}
     </Callout>
+  );
+}
+
+/** Something the person pressed that did not work. */
+export interface FailedAction {
+  /** The button's own words ("Restore"). */
+  action: string;
+  error: unknown;
+}
+
+/** A failed press, apart from a list that could not be read: it says what was pressed, and has no
+ *  Retry, which would only read the list again. The button is still there. */
+export function ActionFailed({ failed, onDismiss }: { failed: FailedAction; onDismiss: () => void }) {
+  const tr = useTr();
+  return (
+    <ErrorCard
+      title={tr("action_failed", { action: failed.action })}
+      error={failed.error}
+      action={needsConnection(failed.error) ? <OpenConnectionLink /> : undefined}
+      onDismiss={onDismiss}
+    />
   );
 }
 

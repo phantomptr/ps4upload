@@ -13,7 +13,7 @@ import { Badge, type BadgeTone } from "./Badge";
 import { Button } from "./Button";
 import { useConfirm } from "./ConfirmDialog";
 import { EmptyState } from "./EmptyState";
-import { ErrorCard } from "./ErrorCard";
+import { ActionFailed, ErrorCard, type FailedAction } from "./ErrorCard";
 import { FoldSection } from "./FoldSection";
 import { Spinner } from "./Spinner";
 import { Toggle } from "./Toggle";
@@ -38,6 +38,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
   const [list, setList] = useState<ConsolePackage[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [failed, setFailed] = useState<FailedAction | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [autoRemove, setAutoRemove] = useState(readAutoRemove);
   const { confirm, dialog } = useConfirm();
@@ -97,6 +98,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
     });
     if (!yes) return;
     setDeleting(true);
+    setFailed(null);
     try {
       for (const p of pkgs) {
         logAction(`delete package: ${p.path}`);
@@ -105,7 +107,8 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
         });
       }
     } catch (e) {
-      setError(e);
+      // Apart from the list's own failure: reading the list again below clears that one.
+      setFailed({ action: tr("delete"), error: e });
     } finally {
       setDeleting(false);
       await load();
@@ -134,6 +137,7 @@ function OnPs4List({ addr, onCount }: { addr: string; onCount: (n: number) => vo
           {tr("refresh")}
         </Button>
       </div>
+      {failed && <ActionFailed failed={failed} onDismiss={() => setFailed(null)} />}
       {error !== null && <ErrorCard error={error} onRetry={() => void load()} />}
       {list === null && loading && (
         <p aria-busy="true" className="flex items-center gap-2 text-sm text-[var(--color-muted)]">

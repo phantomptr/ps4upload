@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EngineError } from "../api/engine";
 import en from "../i18n/locales/en";
 import { interpolate } from "../i18n";
+import { NoRoomError } from "./browserUpload";
 import {
   ALL_ERROR_KEYS,
+  engineWords,
   errorText,
   explainError,
   explainInstallCode,
@@ -15,6 +17,7 @@ import {
   plainText,
   rpEndReason,
   rpEndText,
+  stayedText,
   withDetails,
 } from "./errorText";
 
@@ -165,6 +168,45 @@ describe("the helper's refusals (AVA1 codes and errno)", () => {
   });
 });
 
+describe("whose disk is full or locked", () => {
+  it.each([
+    // This computer's: the engine's words end in the system's own number.
+    [undefined, "/srv/saves/a: No space left on device (os error 28)", "err_no_space_here"],
+    ["internal", "/srv/saves/a: No space left on device (os error 28)", "err_no_space_here"],
+    // A copy from the PS4 that could not be written down here.
+    ["unreachable", "No space left on device (os error 28)", "err_no_space_here"],
+    ["internal", "Espace insuffisant sur le disque. (os error 112)", "err_no_space_here"],
+    ["internal", "could not write the file: Read-only file system (os error 30)", "err_read_only_here"],
+    ["internal", "Le support est protégé en écriture. (os error 19)", "err_read_only_here"],
+    [undefined, "/srv/saves: Permission denied (os error 13)", "err_denied_here"],
+    ["internal", "Zugriff verweigert (os error 5)", "err_denied_here"],
+    // A server's.
+    ["source_error", "games/a.pkg: the disk is full", "err_no_space_server"],
+    [undefined, "smb://nas/games/a.pkg: STATUS_DISK_FULL", "err_no_space_server"],
+    // The PS4's stay the PS4's.
+    ["refused", "refused (10): no room", "err_no_space"],
+    ["refused", "the PS4 refused the upload: write_errno_28", "err_no_space"],
+    [undefined, "fs_write_errno_30", "err_errno_read_only"],
+    ["no_room", "not enough free space on the PS4: the files need 5 bytes, 1 bytes are free", "err_no_space"],
+    // The same numbers, other things.
+    ["unreachable", "Host is down (os error 112)", "err_console_unreachable"],
+    ["internal", "Input/output error (os error 5)", "err_internal"],
+  ])("%s, %s", (reason, message, key) => {
+    expect(explainReason(reason, message).key).toBe(key);
+    expect(en[key], key).toBeTruthy();
+  });
+
+  it("files sent from a browser that the engine's computer has no room for", () => {
+    expect(explainError(new NoRoomError("Not enough free space on the computer running the engine.", 5, 1)).key).toBe("err_no_space_here");
+  });
+
+  it("also when the app itself could not write, and the engine's words stay under it", () => {
+    const p = explainError(new Error("No space left on device (os error 28)"));
+    expect(p).toEqual({ key: "err_no_space_here", details: "No space left on device (os error 28)" });
+    expect(failedWith(tr, "delete_failed", "/srv/a: Permission denied (os error 13)")).toContain(en.err_denied_here);
+  });
+});
+
 describe("PS4 install codes", () => {
   it("normalizes the way the PS4 and the engine write them", () => {
     expect(normalizeCode("0x80990088")).toBe("0x80990088");
@@ -211,6 +253,23 @@ describe("PS4 install codes", () => {
     const p = explainError(http(409, "refused", "the PS4 refused it (code 0x80990039)", "0x80990039"));
     expect(p.key).toBe("install_err_no_space");
     expect(p.details).toContain("0x80990039");
+  });
+});
+
+describe("what the engine said about a job", () => {
+  it("is ours where the reason or the text is known, with its own words under it", () => {
+    expect(engineWords(tr, "no_room", "needs 5 GB")).toBe(`${en.err_no_space}\nDetails: no_room · needs 5 GB`);
+    expect(engineWords(tr, null, "/srv/a: No space left on device (os error 28)")).toContain(en.err_no_space_here);
+    // Nothing known: its own words alone, not "That didn't work" in front of them.
+    expect(engineWords(tr, undefined, "the package has no entries")).toBe("the package has no entries");
+    expect(engineWords(tr, undefined, null)).toBe("");
+  });
+
+  it("a copy of a game that stayed is worded by its code, on a server or here", () => {
+    expect(stayedText(tr, { code: "in_use", why: "a job uses it" }, "a.pkg")).toContain("a.pkg is in use");
+    expect(stayedText(tr, { code: "read_only", why: "x" }, "a.pkg")).toBe(en["collection.rename_read_only"]);
+    expect(stayedText(tr, { code: "read_only", why: "x" }, "a.pkg", "NAS")).toContain("NAS doesn't let PS4Upload");
+    expect(stayedText(tr, { code: "other", why: "Permission denied (os error 13)" }, "a.pkg")).toContain(en.err_denied_here);
   });
 });
 

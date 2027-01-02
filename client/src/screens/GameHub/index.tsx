@@ -42,7 +42,7 @@ import { RenameDialog } from "../../components/RenameDialog";
 import { logAction } from "../../lib/appLog";
 import { nextToInstall, stateBadge } from "../../lib/collection";
 import { firmwareShortfall, updateFor } from "../../lib/collectionView";
-import { errorText } from "../../lib/errorText";
+import { errorText, stayedText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import {
   addOnCopy,
@@ -336,17 +336,11 @@ function Hub({
       if (failed && (on || failed.code)) {
         pushNotice(
           "critical",
-          failed.code === "in_use"
-            ? tr("collection.remove_in_use", { name: c.file })
-            : failed.code === "holds_others"
-              ? tr("collection.remove_holds_others", { name: c.file })
-              : failed.code === "read_only"
-              ? tr("collection.remove_read_only_server", { server })
-              : failed.code === "offline"
-                ? tr("collection.remove_offline", { server })
-                : `${tr("collection.delete_failed", { n: 1 })}: ${failed.why}`,
+          ["in_use", "holds_others", "read_only", "offline"].includes(failed.code)
+            ? stayedText(tr, failed, c.file, server)
+            : `${tr("collection.delete_failed", { n: 1 })}: ${stayedText(tr, failed, c.file, server)}`,
         );
-      } else if (failed) pushNotice("critical", `${tr(toTrash ? "collection.trash_failed" : "collection.delete_failed", { n: r.failed.length })}: ${failed.why}`);
+      } else if (failed) pushNotice("critical", `${tr(toTrash ? "collection.trash_failed" : "collection.delete_failed", { n: r.failed.length })}: ${stayedText(tr, failed, c.file)}`);
       else pushNotice("success", tr(toTrash ? "collection.trash_done" : "collection.delete_done", { n: r.removed.length }));
       await reload();
     } catch (e) {

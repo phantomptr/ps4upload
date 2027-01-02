@@ -22,7 +22,7 @@ import { Button, Callout, Spinner, useConfirm } from "../../components";
 import { NotActivatedNote } from "../../components/NotActivatedNote";
 import { ProgressBar } from "../../components/ProgressBar";
 import { canShowInFolder, showInFolder } from "../../lib/desktop";
-import { errorText } from "../../lib/errorText";
+import { engineWords, errorText } from "../../lib/errorText";
 import { formatBytes } from "../../lib/format";
 import { notActivatedIn } from "../../lib/saveActivation";
 import { errorWords, followTransfers, useActivity } from "../../state/activity";
@@ -414,7 +414,7 @@ function endedText(tr: Tr, v: ReceiveView, from: string): string {
       return refusedText(tr, v.error);
     default:
       if (v.reason === "unverified_sender") return tr("err_unverified_sender");
-      return tr("receive_failed", { why: v.error ?? "" }, "It didn't finish. {why}").trim();
+      return tr("receive_failed", { why: engineWords(tr, v.reason, v.error) }, "It didn't finish. {why}").trim();
   }
 }
 

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CalendarX2, Play } from "lucide-react";
 import { listSchedules, runSchedule, updateSchedule, type ScheduledTask } from "../api/engine";
-import { Button, Card, ErrorCard } from "../components";
+import { ActionFailed, Button, Card, ErrorCard, type FailedAction } from "../components";
 import type { ActivityEntry } from "../lib/activity";
 import { taskName } from "../lib/schedules";
 import { activityStats, STATS_DAYS } from "../lib/activityStats";
@@ -50,6 +50,7 @@ export function MissedSchedules() {
   const lang = useLangStore((s) => s.lang);
   const [tasks, setTasks] = useState<ScheduledTask[] | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [failed, setFailed] = useState<FailedAction | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const load = useCallback(async () => {
     setError(null);
@@ -65,14 +66,15 @@ export function MissedSchedules() {
   const dateText = (ms: number) => {
     return formatDate(ms, "datetime", lang);
   };
-  const act = async (id: string, what: string, job: () => Promise<void>) => {
+  const act = async (id: string, what: string, action: string, job: () => Promise<void>) => {
     setBusy(id);
+    setFailed(null);
     try {
       await job();
       logAction(`schedule: ${what}`);
       await load();
     } catch (e) {
-      setError(e);
+      setFailed({ action, error: e });
     } finally {
       setBusy(null);
     }
@@ -81,6 +83,7 @@ export function MissedSchedules() {
   if (!error && missed.length === 0) return null;
   return (
     <Card title={tr("activity_missed_title")}>
+      {failed && <ActionFailed failed={failed} onDismiss={() => setFailed(null)} />}
       {error ? (
         <ErrorCard error={error} onRetry={() => void load()} />
       ) : (
@@ -101,7 +104,7 @@ export function MissedSchedules() {
                 disabled={busy !== null || t.running}
                 leftIcon={<Play className="h-3.5 w-3.5" aria-hidden />}
                 onClick={() =>
-                  void act(t.id, "run missed", async () => {
+                  void act(t.id, "run missed", tr("schedule_run_now"), async () => {
                     await runSchedule(t.id);
                     await updateSchedule(t.id, { clearMissed: true });
                   })
@@ -113,7 +116,7 @@ export function MissedSchedules() {
                 size="sm"
                 variant="ghost"
                 disabled={busy !== null}
-                onClick={() => void act(t.id, "dismiss missed", () => updateSchedule(t.id, { clearMissed: true }))}
+                onClick={() => void act(t.id, "dismiss missed", tr("dismiss"), () => updateSchedule(t.id, { clearMissed: true }))}
               >
                 {tr("dismiss")}
               </Button>

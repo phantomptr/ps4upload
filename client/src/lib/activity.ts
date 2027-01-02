@@ -305,7 +305,7 @@ export function addEntry(entries: ActivityEntry[], entry: ActivityEntry): Activi
 export function transfersOutcome(
   ids: string[],
   items: Transfer[],
-): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string; paused: boolean } {
+): { outcome: ActivityOutcome; bytes: number; totalBytes: number; error?: string; reason?: string; paused: boolean } {
   let bytes = 0;
   let totalBytes = 0;
   let running = false;
@@ -313,6 +313,7 @@ export function transfersOutcome(
   let failed = false;
   let stopped = false;
   let error: string | undefined;
+  let reason: string | undefined;
   for (const id of ids) {
     const t = items.find((x) => x.id === id);
     if (!t) {
@@ -327,10 +328,10 @@ export function transfersOutcome(
       if (t.state !== "paused") moving = true;
     }
     else if (t.state === "failed") {
+      if (!failed) ({ error, reason } = t);
       failed = true;
-      error ??= t.error;
     } else if (t.state === "cancelled") stopped = true;
   }
   const outcome: ActivityOutcome = running ? "running" : failed ? "failed" : stopped ? "stopped" : "done";
-  return { outcome, bytes, totalBytes, error, paused: running && !moving };
+  return { outcome, bytes, totalBytes, error, reason, paused: running && !moving };
 }

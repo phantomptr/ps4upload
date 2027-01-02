@@ -53,8 +53,9 @@ export function AutoBackupCard({ addr }: { addr: string }) {
   const [state, setState] = useState<AutoBackupState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The folder window did not open. (`error` goes with the next look that works.) */
-  const [pickError, setPickError] = useState<string | null>(null);
+  /** A change, a backup now or the folder window that did not work. Apart from `error`, which goes
+   *  with the next look that works, a few seconds later. */
+  const [actionError, setActionError] = useState<string | null>(null);
   const [dir, setDir] = useState("");
   const [declined, setDeclined] = useState(readDeclined);
   const [progressOpen, setProgressOpen] = useState(false);
@@ -98,12 +99,13 @@ export function AutoBackupCard({ addr }: { addr: string }) {
 
   const change = async (c: AutoBackupChange, what: string) => {
     setBusy(true);
+    setActionError(null);
     try {
       setState(await setAutoBackup(c));
       setError(null);
       logAction(`saves: automatic backups: ${what}`);
     } catch (e) {
-      setError(errorText(tr, e));
+      setActionError(errorText(tr, e));
     } finally {
       setBusy(false);
     }
@@ -127,24 +129,25 @@ export function AutoBackupCard({ addr }: { addr: string }) {
 
   const runNow = async () => {
     setBusy(true);
+    setActionError(null);
     try {
       await runAutoBackup(addr);
       logAction("saves: automatic backup now");
       await load();
     } catch (e) {
-      setError(errorText(tr, e));
+      setActionError(errorText(tr, e));
     } finally {
       setBusy(false);
     }
   };
 
   const chooseDir = async () => {
-    setPickError(null);
+    setActionError(null);
     let picked: string | null;
     try {
       picked = await pickSaveFolder(tr("auto_backup_pick_folder"), state?.dir);
     } catch (e) {
-      setPickError(withDetails(tr, "dialog_failed", e));
+      setActionError(withDetails(tr, "dialog_failed", e));
       return;
     }
     if (picked) await change({ dir: picked }, "folder");
@@ -347,7 +350,7 @@ export function AutoBackupCard({ addr }: { addr: string }) {
         )}
         <BackupRunBar runs={runs} running={!!mine?.running} onOpen={() => setProgressOpen(true)} onStarted={() => void load()} />
         <p className="text-xs text-[var(--color-muted)]">{tr("auto_backup_same_ps4")}</p>
-        {pickError && <ErrorCard words={pickError} onDismiss={() => setPickError(null)} />}
+        {actionError && <ErrorCard words={actionError} onDismiss={() => setActionError(null)} />}
         {error && <ErrorCard words={error} onDismiss={() => setError(null)} />}
         {progressOpen && (
           <BackupProgressDialog onClose={() => setProgressOpen(false)} userName={(id) => userNames.get(id >>> 0)} />

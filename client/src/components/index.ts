@@ -58,7 +58,7 @@ export { Select, type SelectProps } from "./Select";
 export { Textarea, type TextareaProps } from "./Textarea";
 export { Toggle } from "./Toggle";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
-export { ErrorCard, OpenConnectionLink, SuccessCard, WarningCard, type ErrorCardProps } from "./ErrorCard";
+export { ActionFailed, ErrorCard, OpenConnectionLink, SuccessCard, WarningCard, type ErrorCardProps, type FailedAction } from "./ErrorCard";
 export { RootErrorBoundary, SectionErrorBoundary } from "./ErrorBoundary";
 export { OverflowMenu, type OverflowMenuItem, type OverflowMenuProps } from "./OverflowMenu";
 export { ProgressBar } from "./ProgressBar";

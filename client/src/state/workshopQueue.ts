@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import { EngineError, cancelPackageBuild, listPackageBuilds, packageBuildStatus, startPackageBuild } from "../api/engine";
 import { logAction } from "../lib/appLog";
-import { errorText } from "../lib/errorText";
+import { engineWords, errorText } from "../lib/errorText";
 import { PACKAGE_REASON_KEYS } from "../lib/packageBuild";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
 import { isQueued, moved, parseQueue, withoutFinished, type QueueChoices, type QueueGame } from "../lib/workshopQueue";
@@ -61,7 +61,7 @@ export const useWorkshopQueue = create<WorkshopQueue>((set, get) => {
         failures = 0;
         usePackageBuilds.getState().put(b);
         if (b.state !== "running") {
-          change(id, { status: b.state, output: b.output, ...(b.error ? { error: b.error } : {}) });
+          change(id, { status: b.state, output: b.output, ...(b.error ? { error: engineWords(tr, undefined, b.error) } : {}) });
           const item = get().items.find((i) => i.id === id);
           if (b.state === "done" && b.make === "pkg" && item?.installOn) useInstallQueue.getState().add(item.installOn, "computer", [b.output]);
           return;

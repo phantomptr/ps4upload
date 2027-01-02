@@ -6,8 +6,10 @@
  */
 import { create } from "zustand";
 import { cancelPackageBuild, packageBuildStatus, type PackageBuild } from "../api/engine";
+import { engineWords } from "../lib/errorText";
 import { buildBytes, buildOutcome } from "../lib/packageBuild";
 import { setStopper, useActivity } from "./activity";
+import { tr } from "./lang";
 
 const POLL_MS = 1000;
 /** Failed checks in a row (about 3 minutes) before a followed build counts as lost. */
@@ -75,7 +77,7 @@ async function pollLoop(): Promise<void> {
             followed.delete(entryId);
             finish(entryId, buildOutcome(b.state), {
               ...buildBytes(b.state === "done" ? 1 : b.progress, b.bytes),
-              ...(b.error ? { error: b.error } : {}),
+              ...(b.error ? { error: engineWords(tr, undefined, b.error) } : {}),
               detail: b.output,
             });
           }

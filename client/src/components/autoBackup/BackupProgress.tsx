@@ -16,7 +16,7 @@ import {
 } from "../../api/engine";
 import { formatBytes, formatDuration } from "../../lib/format";
 import { formatDate } from "../../lib/formatDate";
-import { errorText } from "../../lib/errorText";
+import { engineWords, errorText } from "../../lib/errorText";
 import {
   overall,
   pressOnce,
@@ -286,14 +286,14 @@ function RowView({
       {row.places.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-[var(--color-muted)]">
           {row.places.map((p) => (
-            <span key={p.place} title={p.error ?? undefined}>
+            <span key={p.place} title={p.error ? engineWords(tr, undefined, p.error) : undefined}>
               {placeLabel(p.place, tr)}: {stepLabel(p.step, p.pct, tr)}
             </span>
           ))}
         </div>
       )}
       {row.error && row.outcome !== "verified" && (
-        <p className="mt-1 break-words text-xs text-[var(--color-bad)]">{row.error}</p>
+        <p className="error-text mt-1 break-words text-xs text-[var(--color-bad)]">{engineWords(tr, undefined, row.error)}</p>
       )}
     </li>
   );

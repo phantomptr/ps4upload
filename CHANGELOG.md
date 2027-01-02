@@ -70,6 +70,23 @@ What's new in PS4Upload, written for humans.
   once, when no install runs or waits on that PS4 any more. You can cancel it, limit the wait, and tie it to the running
   game. Without the option nothing changes. Not tested on a PS4 yet.
 
+### Messages
+
+- **A full or locked disk of your computer or NAS is no longer blamed on the PS4.** The message names the right place, so
+  you free up space where it is needed.
+- **Messages use the names the pages have now.** Some sent you to a Transfers page that is called Activity & Logs today.
+- **A button that did not work says so.** A failed Undo, Restore or Delete looked as if the list could not be read, or was
+  not shown at all.
+- **Activity, shared folders and received shares explain errors in your language.** The technical line stays below it.
+
+### Screenshots & Clips
+
+- **In a browser, all the captures you pick are downloaded.** With more than ten at once, some were left out.
+
+### Phones
+
+- **Accounts fits on a small screen.** The form to pair for Remote Play squeezed its text into a column of single letters.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test

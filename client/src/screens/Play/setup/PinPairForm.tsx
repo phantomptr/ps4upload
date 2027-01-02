@@ -118,7 +118,7 @@ export function PinPairForm({
             data-testid="pin-pair-pin"
           />
         </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-[var(--color-muted)]">
+        <label className="flex min-w-0 flex-1 basis-[12rem] flex-col gap-1 text-xs text-[var(--color-muted)]">
           {tr("rp_pin_pair_account", undefined, "Account ID of the user you play as")}
           <input
             className="input py-1 font-mono"
@@ -135,7 +135,7 @@ export function PinPairForm({
           />
         </label>
         {onlineId !== null && (
-          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-[var(--color-muted)]">
+          <label className="flex min-w-0 flex-1 basis-[12rem] flex-col gap-1 text-xs text-[var(--color-muted)]">
             {tr("rp_pin_pair_online_id")}
             <input
               className="input py-1"

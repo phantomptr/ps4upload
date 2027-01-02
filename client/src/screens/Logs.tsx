@@ -17,7 +17,7 @@ import {
 } from "../api/engine";
 import { Button } from "../components/Button";
 import { Card, PageHeader } from "../components/Card";
-import { EmptyState, ErrorCard, OpenConnectionLink } from "../components";
+import { ActionFailed, EmptyState, ErrorCard, OpenConnectionLink, type FailedAction } from "../components";
 import { ConsoleLine, NeedConsole } from "../components/NeedConsole";
 import { Tabs } from "../components/Tabs";
 import { formatBytes } from "../lib/format";
@@ -466,6 +466,7 @@ function LogLevelCard({ addr }: { addr: string }) {
   const tr = useTr();
   const [level, setLevel] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [failed, setFailed] = useState<FailedAction | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const load = useCallback(async () => {
@@ -482,13 +483,13 @@ function LogLevelCard({ addr }: { addr: string }) {
   const choose = async (next: number) => {
     setBusy(true);
     setSaved(false);
-    setError(null);
+    setFailed(null);
     try {
       const r = await setHelperLogLevel(addr, next, next > 3 ? DETAIL_FOR_S : undefined);
       setLevel(r.level);
       setSaved(true);
     } catch (e) {
-      setError(e ?? new Error("failed"));
+      setFailed({ action: tr("logs_level_detail"), error: e });
     } finally {
       setBusy(false);
     }
@@ -499,6 +500,11 @@ function LogLevelCard({ addr }: { addr: string }) {
       {error !== null && (
         <div className="mb-3">
           <ErrorCard error={error} onRetry={() => void load()} />
+        </div>
+      )}
+      {failed && (
+        <div className="mb-3">
+          <ActionFailed failed={failed} onDismiss={() => setFailed(null)} />
         </div>
       )}
       <label className="flex flex-wrap items-center gap-2 text-sm">

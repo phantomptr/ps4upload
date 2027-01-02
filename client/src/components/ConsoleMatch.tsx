@@ -222,7 +222,7 @@ function Games({ from, to, found, mine }: { from: SavedConsole; to: SavedConsole
               <p role="status">
                 {tr("match_queued")}: {queued.size}.{" "}
                 <Link to="/transfers" className="font-medium text-[var(--color-accent-bright)] underline-offset-2 hover:underline">
-                  {tr("nav_transfers")}
+                  {tr("activity_logs_title")}
                 </Link>
               </p>
             )}

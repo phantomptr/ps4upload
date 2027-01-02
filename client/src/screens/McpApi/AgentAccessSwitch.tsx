@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { engineWords } from "../../lib/errorText";
 import { useTr, type Translator } from "../../state/lang";
 import { readAgentAccess, writeAgentAccess, type AgentAccess } from "./model";
 import { Toggle } from "./ui";
@@ -58,10 +59,10 @@ export function AgentAccessSwitch({ engineUrl }: { engineUrl: string }) {
       setError("");
       void writeAgentAccess(engineUrl, !canChange)
         .then(setAccess)
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+        .catch((e: unknown) => setError(engineWords(tr, undefined, e instanceof Error ? e.message : String(e))))
         .finally(() => setBusy(false));
     },
-    [engineUrl],
+    [engineUrl, tr],
   );
 
   return <AgentAccessView tr={tr} access={access} busy={busy} error={error} onChange={onChange} />;

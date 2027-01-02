@@ -69,7 +69,7 @@ test("it names the other PS4 and what goes there, then starts and shows in Activ
   await dialog.getByRole("button", { name: "See what will be copied" }).click();
   await expect(dialog.getByText("to Bedroom (192.0.2.20), into /data?")).toBeVisible();
   await dialog.getByRole("button", { name: "Copy to Bedroom" }).click();
-  await expect(page.getByText("Copying to Bedroom. See Activity for progress.")).toBeVisible();
+  await expect(page.getByText("Copying to Bedroom. See Activity & Logs for progress.")).toBeVisible();
   expect(sent.map((s) => s.path)).toEqual(["/api/ps4/fs/copy-to/check", "/api/ps4/fs/copy-to"]);
   expect(sent[1].body).toEqual({ addr: TEST_PS4.addr, path: "/data/one.pkg", to: OTHER.addr, dest: "/data", overwrite: false });
   expect(errors).toEqual([]);

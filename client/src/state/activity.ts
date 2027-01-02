@@ -27,7 +27,9 @@ import {
   type ActivityOutcome,
   type Ps4JobRef,
 } from "../lib/activity";
+import { engineWords, explainError, plainText } from "../lib/errorText";
 import { safeGetItem, safeSetItem } from "../lib/safeStorage";
+import { tr } from "./lang";
 
 const STORAGE_KEY = "ps4upload.activity.v1";
 const POLL_MS = 1500;
@@ -145,9 +147,12 @@ export function stopActivity(id: string): void {
   stoppers.get(id)?.();
 }
 
-/** The error's own words, for the history. */
+const rawWords = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** An error for the history: in the app's language where we know it, with its own words as details. */
 export function errorWords(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  const p = explainError(e);
+  return p.key === "err_request_failed" ? rawWords(e) : plainText(tr, p);
 }
 
 /** Runs `job` as an entry: done when it returns, failed when it throws (and rethrows). */
@@ -231,7 +236,7 @@ async function pollLoop(): Promise<void> {
             update(id, { bytes: r.bytes, totalBytes: r.totalBytes });
           } else {
             followed.delete(id);
-            finish(id, r.outcome, { bytes: r.bytes, totalBytes: r.totalBytes, error: r.error });
+            finish(id, r.outcome, { bytes: r.bytes, totalBytes: r.totalBytes, ...(r.outcome === "failed" ? { error: engineWords(tr, r.reason, r.error) } : {}) });
           }
         }
       } catch {
@@ -313,10 +318,12 @@ export async function followJob(id: string, job: Ps4JobRef): Promise<void> {
     else if (last.state === "cancelled" || last.error === "cancelled") end = { outcome: "stopped" };
     else end = { outcome: "failed", error: last.error };
   } catch (e) {
-    end = { outcome: "failed", error: errorWords(e) };
+    end = { outcome: "failed", error: rawWords(e) };
   }
   const { outcome, ...why } = end;
-  useActivity.getState().finish(id, outcome, { ...bytes, ...why });
+  // `end` keeps the raw text: the screen that shows it puts it in its own sentence.
+  const words = why.error ? { error: engineWords(tr, undefined, why.error) } : {};
+  useActivity.getState().finish(id, outcome, { ...bytes, ...why, ...words });
   put({ end });
 }
 
@@ -340,7 +347,7 @@ export async function followConsoleBackup(id: string, backup: string, first?: Co
       put(s);
       if (s.state === "done") return finish(id, "done", { bytes: s.bytes, totalBytes: s.bytes });
       if (s.state === "cancelled") return finish(id, "stopped");
-      if (s.state === "failed") return finish(id, "failed", { error: s.error ?? "" });
+      if (s.state === "failed") return finish(id, "failed", { error: engineWords(tr, undefined, s.error) });
     }
     await new Promise<void>((r) => setTimeout(r, BACKUP_POLL_MS));
     try {
@@ -351,7 +358,7 @@ export async function followConsoleBackup(id: string, backup: string, first?: Co
       // missed answer is asked again.
       const forgotten = e instanceof EngineError && e.status === 404;
       if (!forgotten && ++failures < MAX_POLL_FAILURES) continue;
-      if (s) put({ ...s, state: "failed", error: errorWords(e) });
+      if (s) put({ ...s, state: "failed", error: rawWords(e) });
       return finish(id, "failed", forgotten ? { error: errorWords(e) } : { errorKey: "activity_lost_engine" });
     }
   }
