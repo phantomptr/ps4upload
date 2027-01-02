@@ -16,6 +16,7 @@ What's new in PS4Upload, written for humans.
 
 - **A full or locked disk of your computer or NAS is no longer blamed on the PS4.** The message names the right place, so
   you free up space where it is needed.
+- **Messages use the names the pages have now.** Some sent you to a Transfers page that is called Activity & Logs today.
 
 ### Speed test
 
