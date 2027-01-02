@@ -185,6 +185,19 @@ impl Source for Shared {
                     gen::ENTRY_LINK => {
                         s.links.fetch_add(1, Ordering::Relaxed);
                     }
+                    // There, but the PS4 can't say what it is (a failing drive): asked once more, and a
+                    // copy that would be without it ends.
+                    gen::ENTRY_UNKNOWN => {
+                        let at = format!("{}/{}", path.trim_end_matches('/'), e.name);
+                        match s.block(epoch, || s.client.fs_stat(&s.console, &at)) {
+                            Ok(st) if st.kind == gen::ENTRY_FILE || st.kind == gen::ENTRY_DIR => {
+                                let m = Ps4Source::meta(st.kind, st.size, st.mtime, Some(st.mode));
+                                out.push((e.name, m));
+                            }
+                            Ok(_) => {}
+                            Err(e) => return Err(e),
+                        }
+                    }
                     // A socket or a device: nothing to copy.
                     _ => {}
                 }
@@ -549,6 +562,22 @@ mod tests {
             .await
             .unwrap();
         assert_eq!((c.manifest.files(), c.links, c.is_dir), (1, 1, true));
+    }
+
+    /// A file the PS4 can't look at is not left out without a word.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_damaged_file_in_a_folder_ends_the_copy() {
+        let a = TestNode::start().await;
+        a.put("/data/Game/a.bin", data(10));
+        a.put("/data/Game/b.bin", data(10));
+        a.damage("/data/Game/b.bin");
+        let e = contents(a.client.clone(), &a.console(), "/data/Game", Arc::default())
+            .await
+            .unwrap_err();
+        assert!(
+            e.message.contains("b.bin") || e.reason == FROM_UNREADABLE,
+            "{e}"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]

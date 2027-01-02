@@ -294,7 +294,8 @@ async fn tree(
                 let p = format!("{dir}/{}", e.name);
                 if e.kind == gen::ENTRY_DIR {
                     todo.push(p);
-                } else if e.kind == gen::ENTRY_FILE {
+                } else if matches!(e.kind, gen::ENTRY_FILE | gen::ENTRY_UNKNOWN) {
+                    // (One the PS4 can't look at fails when it is read, and is named then.)
                     total += e.size;
                     if total > max {
                         return Ok(None);

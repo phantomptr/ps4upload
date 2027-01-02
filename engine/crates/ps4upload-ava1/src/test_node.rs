@@ -53,6 +53,8 @@ type AccountKeys = (Option<String>, Option<String>, Option<i64>);
 #[derive(Default)]
 struct NodeState {
     jobs: Vec<FakeJob>,
+    /// Paths the drive can't read any more ([`TestNode::damage`]).
+    damaged: std::collections::HashSet<String>,
     /// The snapshots kept on it: (name, time, files).
     snapshots: Vec<(String, i64, u64)>,
     /// Processes `proc.kill` stopped.
@@ -1165,6 +1167,9 @@ fn handle(
             let Some(l) = local(root, &p.path).filter(|_| !protected(&p.path)) else {
                 return err(gen::ERR_PATH, "fs_stat_path_denied");
             };
+            if state.lock().unwrap().damaged.contains(&p.path) {
+                return err(gen::ERR_IO, "fs_stat_errno_5");
+            }
             match std::fs::metadata(&l) {
                 Ok(m) => ok(gen::FsStat {
                     kind: kind_of(&m),
@@ -1185,6 +1190,10 @@ fn handle(
             let Some(l) = local(root, &q.path).filter(|_| !protected(&q.path)) else {
                 return err(gen::ERR_PATH, "fs_list_dir_path_denied");
             };
+            let damaged = state.lock().unwrap().damaged.clone();
+            if damaged.contains(&q.path) {
+                return err(gen::ERR_IO, "fs_list_dir_opendir_errno_5");
+            }
             let rd = match std::fs::read_dir(&l) {
                 Ok(rd) => rd,
                 Err(e) => return io_err("fs_list_dir_opendir", &e),
@@ -1198,7 +1207,8 @@ fn handle(
                 .skip(skip)
                 .take(limit)
                 .map(|e| {
-                    let m = e.metadata().ok();
+                    let at = format!("{}/{}", q.path, e.file_name().to_string_lossy());
+                    let m = e.metadata().ok().filter(|_| !damaged.contains(&at));
                     gen::FsEntry {
                         name: e.file_name().to_string_lossy().into_owned(),
                         kind: m.as_ref().map(kind_of).unwrap_or(gen::ENTRY_UNKNOWN),
@@ -1256,6 +1266,9 @@ fn handle(
             let Some(l) = local(root, &q.path).filter(|_| !protected(&q.path)) else {
                 return err(gen::ERR_PATH, "fs_read_path_not_allowed");
             };
+            if state.lock().unwrap().damaged.contains(&q.path) {
+                return err(gen::ERR_IO, "fs_read_stat_failed_errno_5");
+            }
             let all = match std::fs::read(&l) {
                 Ok(b) => b,
                 Err(e) => return io_err("fs_read_stat_failed", &e),
@@ -1594,6 +1607,12 @@ impl TestNode {
                 j.state = 1;
             }
         }
+    }
+
+    /// What is at `path` can't be read any more, as on a failing drive: it is still in its folder's
+    /// list, and the PS4 can't say what it is.
+    pub fn damage(&self, path: &str) {
+        self.state.lock().unwrap().damaged.insert(path.to_string());
     }
 
     pub fn set_busy(&self, busy: serde_json::Value) {

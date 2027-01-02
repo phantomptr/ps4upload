@@ -163,14 +163,35 @@ pub(crate) async fn list_dir(
         .collect())
 }
 
+/// The saves on the PS4 (`only`: of one title). Fails when a part of them can't be read: a backup made
+/// by this list says that it has everything.
 pub(crate) async fn collect(
     c: &Client,
     addr: &str,
     only: Option<&str>,
 ) -> Result<Vec<TitleSaves>, ava1::Ava1Error> {
+    collect_(c, addr, only, false).await
+}
+
+/// `shown`: only to look at. A damaged folder is passed over then, so that the others still show.
+async fn collect_(
+    c: &Client,
+    addr: &str,
+    only: Option<&str>,
+    shown: bool,
+) -> Result<Vec<TitleSaves>, ava1::Ava1Error> {
+    // What the PS4 can't look at (`unknown`) counts as what its name says: reading it tells.
+    let passed = |e: &ava1::Ava1Error, at: &str| {
+        let gone = crate::is_missing(e);
+        let passed = gone || (shown && matches!(e, ava1::Ava1Error::Refused { .. }));
+        if passed && !gone {
+            ps4upload_core::clog!(Warn, "saves", "{at} on the PS4 can't be read: {e}");
+        }
+        passed
+    };
     let mut out = Vec::new();
     for (user, kind, _) in list_dir(c, addr, HOME).await? {
-        if kind != "dir" || !is_user_dir(&user) {
+        if !matches!(kind, "dir" | "unknown") || !is_user_dir(&user) {
             continue;
         }
         let root = format!("{HOME}/{user}/savedata");
@@ -178,17 +199,25 @@ pub(crate) async fn collect(
             Ok(t) => t,
             // A user with no saves. Any other failure is one: their saves would be left out of a
             // backup that says it has everything.
-            Err(e) if crate::is_missing(&e) => continue,
+            Err(e) if passed(&e, &root) => continue,
             Err(e) => return Err(e),
         };
         for (tid, kind, _) in titles {
-            if kind != "dir" || !crate::games::title_id_ok(&tid) || only.is_some_and(|o| o != tid) {
+            if !matches!(kind, "dir" | "unknown")
+                || !crate::games::title_id_ok(&tid)
+                || only.is_some_and(|o| o != tid)
+            {
                 continue;
             }
-            let files: Vec<gen::FsEntry> = list_entries(c, addr, &format!("{root}/{tid}"))
-                .await?
+            let at = format!("{root}/{tid}");
+            let files = match list_entries(c, addr, &at).await {
+                Ok(f) => f,
+                Err(e) if passed(&e, &at) => continue,
+                Err(e) => return Err(e),
+            };
+            let files: Vec<gen::FsEntry> = files
                 .into_iter()
-                .filter(|f| kind_name(f.kind) == "file")
+                .filter(|f| matches!(kind_name(f.kind), "file" | "unknown"))
                 .collect();
             let saves = saves_in(&files);
             if saves.is_empty() {
@@ -229,7 +258,7 @@ pub async fn list(State(st): State<AppState>, Query(q): Query<SavesQuery>) -> Re
     let Some(c) = st.client.clone() else {
         return no_client();
     };
-    match collect(&c, &addr, None).await {
+    match collect_(&c, &addr, None, true).await {
         Ok(t) => Json(json!({ "titles": t })).into_response(),
         Err(e) => ava1_err(&e),
     }

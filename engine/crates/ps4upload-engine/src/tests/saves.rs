@@ -697,6 +697,47 @@ async fn a_restore_never_takes_a_backup_that_was_cut_short() {
     assert_eq!(node.file(&format!("{SAVE}/sdimg_SAVE0")), Some(data(3000)));
 }
 
+/// What the PS4 can't read (a failing drive) is never left out of a backup without a word. The list on
+/// the screen goes on with the other games.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_damaged_save_fails_the_backup_and_not_the_list() {
+    let node = TestNode::start().await;
+    let other = SAVE.replace("CUSA00001", "CUSA00002");
+    for at in [SAVE, &other] {
+        for s in ["SAVE0", "SAVE1"] {
+            node.put(&format!("{at}/sdimg_{s}"), data(3000));
+            node.put(&format!("{at}/{s}.bin"), data(96));
+        }
+    }
+    let mut st = state(Some(node.client.clone()));
+    st.data_dir = Some(node.scratch().join("engine"));
+    let a = start(st).await;
+    let shown = async || {
+        let (code, v) = req(a, "GET", "/api/ps4/saves?addr=127.0.0.1", b"").await;
+        assert_eq!(code, 200, "{v}");
+        let titles = v["titles"].as_array().unwrap();
+        titles
+            .iter()
+            .map(|t| t["title_id"].to_string())
+            .collect::<Vec<_>>()
+    };
+    let backup = body(json!({"addr": "127.0.0.1", "title_id": "CUSA00001"}));
+    // One save, both of its files.
+    node.damage(&format!("{SAVE}/sdimg_SAVE1"));
+    node.damage(&format!("{SAVE}/SAVE1.bin"));
+    assert_eq!(shown().await.len(), 2);
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup).await;
+    assert_ne!(code, 200, "{v}");
+    // All of the game.
+    node.damage(SAVE);
+    assert_eq!(shown().await, ["\"CUSA00002\""]);
+    let (code, v) = req(a, "POST", "/api/ps4/saves/backup", &backup).await;
+    assert_ne!(code, 200, "{v}");
+    assert!(crate::saves::collect_all(&node.client, "127.0.0.1")
+        .await
+        .is_err());
+}
+
 /// A backup whose task ends in the middle of a file (Cancel) leaves no folder that looks like one.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_backup_that_is_dropped_leaves_nothing() {
