@@ -25,6 +25,11 @@ What's new in PS4Upload, written for humans.
 - **A long upload or install that just ended no longer vanishes from the list.** After hundreds of shorter ones it could
   go at once, and the queue said it was interrupted.
 
+### Automations
+
+- **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home
+  Assistant could still put the PS4 to rest. Not tested on a PS4 yet.
+
 ### Speed test
 
 - **The upload speed is measured right on fast networks.** Since 14.0.25 it could be too high, or missing, when the test
