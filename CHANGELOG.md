@@ -35,6 +35,11 @@ What's new in PS4Upload, written for humans.
 - **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home
   Assistant could still put the PS4 to rest. Not tested on a PS4 yet.
 
+### Cleanup and Health
+
+- **An unfinished upload that the PS4 cannot list right now is left alone.** It may be another computer's upload that
+  still runs, and could be offered for deletion. Not tested on a PS4 yet.
+
 ### Settings
 
 - **More of what you set up survives a power cut.** Paired devices, friends, stream destinations, the PS4s this computer
