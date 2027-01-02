@@ -146,7 +146,7 @@ static void each_use(path_hold_use_fn use, void *ctx) {
 
 /* How long a copy's size may be measured before it begins without (the same folders are listed again for
  * the copy right after, and the app waits). */
-#define COPY_MEASURE_MS 5000u
+#define COPY_MEASURE_MS 3000u
 
 /* job.copy: what it copies and where stay there until it is listed, when used_each tells of it; and the
  * drive keeps its reserve. */
@@ -179,7 +179,9 @@ static int job_copy(const uint8_t *body, uint32_t len, uint8_t *out, size_t cap,
         rc = mgmt_error(out, cap, out_len, AVA1_ERR_BUSY, "fs_copy_in_use");
         goto done;
     }
-    if (may_read(src, 0) && room_of(src, COPY_MEASURE_MS, &need) == 0 && room_on(dest, &total, &avail) == 0 &&
+    /* Only for a new place: what stands there already is replaced file by file, or is what an earlier try left,
+     * which AVA1 takes away first; or it is refused for being there. */
+    if (lstat(dest, &st) != 0 && may_read(src, 0) && room_of(src, COPY_MEASURE_MS, 0, &need) == 0 && room_on(dest, &total, &avail) == 0 &&
         !room_fits(need, total, avail)) {
         rc = mgmt_error(out, cap, out_len, AVA1_ERR_NO_SPACE, "fs_copy_no_space");
         goto done;
@@ -724,7 +726,7 @@ static void working_each(ava1_job_t *j, void *ctx) {
 }
 
 int ava1_payload_working(void) {
-    int yes = mq_needs_helper() || pkg_serve_open() > 0 || ms_busy();
+    int yes = pkg_serve_moving() || ms_busy(); /* (Minion's queue knows itself whether its install goes on) */
     if (!yes && g_data_on) ava1_job_foreach(working_each, &yes);
     return yes;
 }

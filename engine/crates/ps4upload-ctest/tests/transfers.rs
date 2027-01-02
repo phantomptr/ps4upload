@@ -705,6 +705,23 @@ async fn a_copy_without_room_is_refused_at_once() {
     }
     assert!(!std::path::Path::new(&format!("{d}/to")).exists());
     assert!(std::path::Path::new(&format!("{d}/src/big.bin")).exists());
+    // Into a place that is there, room is not the question: AVA1 replaces file by file, takes what an
+    // earlier try left away, or says that it is there.
+    std::fs::create_dir_all(format!("{d}/to")).unwrap();
+    std::fs::write(format!("{d}/to/mine"), b"x").unwrap();
+    let e = c
+        .job_copy(
+            CONSOLE,
+            &format!("{d}/src"),
+            &format!("{d}/to"),
+            false,
+            false,
+        )
+        .await;
+    assert!(
+        matches!(&e, Err(ava1::Ava1Error::Refused { code, .. }) if *code == ava1::gen::ERR_EXISTS),
+        "{e:?}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

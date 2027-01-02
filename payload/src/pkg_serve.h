@@ -43,6 +43,8 @@ int pkg_serve_reads(const char *path);
 void pkg_serve_each(path_hold_use_fn use, void *ctx);
 /* How many packages are served now. */
 int pkg_serve_open(void);
+/* 1 while the PS4 takes one: not when it has it paused, or is stuck, for TICK_STUCK_S (power_tick.h). */
+int pkg_serve_moving(void);
 /* The helper stops: every session ends; waits up to `wait_ms` for the thread. 1 when it is gone. */
 int pkg_serve_shutdown(int wait_ms);
 

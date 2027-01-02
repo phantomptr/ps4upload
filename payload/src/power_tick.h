@@ -45,6 +45,8 @@ power_tick_result_t power_tick(power_tick_state_t *st, const power_tick_ops_t *o
 #define TICK_CARRY_EVERY_S 60
 /* This long without an ask and without work, and the wish is over. (The app asks every 2 minutes.) */
 #define TICK_CARRY_GAP_S 300
+/* An install that got no further for this long does not keep the PS4 on. */
+#define TICK_STUCK_S 900
 
 typedef struct tick_carry {
     int on;

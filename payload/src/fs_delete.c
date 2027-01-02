@@ -125,11 +125,8 @@ static void remove_tree(del_t *d, const struct stat *st, int depth) {
         }
         closedir(dir);
         if (ava1_op_cancelled(d->c)) return;
-        if (err) { /* the folder is not empty then: say what really stopped it */
-            fail(d, err);
-            return;
-        }
-        if (rmdir(d->path) != 0) fail(d, errno);
+        /* Not read to its end, it is most likely not empty: then that is what stopped it. */
+        if (rmdir(d->path) != 0) fail(d, err ? err : errno);
         else ava1_op_add(d->c, 1, 0);
     }
 }

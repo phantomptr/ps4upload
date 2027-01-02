@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "apps.h"
+#include "power_tick.h"
 #ifndef MINION_QUEUE_HOST_TEST
 #include "ava1_glue.h"
 #endif
@@ -464,15 +465,18 @@ void mq_sig(char out[24]) {
 
 #ifndef MINION_QUEUE_HOST_TEST
 static int g_installing_now; /* the thread's own: it is in run() */
+static int64_t g_moved_ms;   /* and when that install last got further */
 static void keep_awake(void) {
     static int64_t last; /* the thread's own */
     if (now_ms() - last < 1000) return;
     last = now_ms();
-    apps_tick_carry(g_installing_now || ava1_payload_working());
+    /* One that is paused on the PS4, or stuck, is no reason to stay on all night. */
+    apps_tick_carry((g_installing_now && now_ms() - g_moved_ms < TICK_STUCK_S * 1000) || ava1_payload_working());
 }
 #else
 static int g_installing_now;
-static void keep_awake(void) { (void)g_installing_now; }
+static int64_t g_moved_ms;
+static void keep_awake(void) { (void)g_installing_now, (void)g_moved_ms; }
 #endif
 
 /* This thread is the one that looks whether the PS4 is to be kept awake: it waits for console calls
@@ -788,6 +792,7 @@ static void run(const mq_item_t *it) {
         (void)apps_json_str(r, strlen(r), "error", code, sizeof code);
         pthread_mutex_lock(&g_mu);
         if ((i = find_locked(it->id)) >= 0 && g_q[i].state == MQ_INSTALLING) {
+            if (tr > 0 && (uint64_t)tr != g_q[i].done) g_moved_ms = now_ms();
             g_q[i].done = tr > 0 ? (uint64_t)tr : 0;
             if (len > 0) g_q[i].size = (uint64_t)len;
         }
@@ -837,6 +842,7 @@ static void *worker(void *arg) {
             nap(g_tick < 500 ? g_tick : 500);
             continue;
         }
+        g_moved_ms = now_ms();
         g_installing_now = 1;
         run(it);
         g_installing_now = 0;

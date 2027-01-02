@@ -62,6 +62,7 @@ static void holds(void) {
     path_let_go(a);
     a = path_hold("/data/pkg/old.pkg", HOLD_TAKE);
     CHECK(a > 0 && can("/data/pkg", HOLD_INTO) && !can("/data/pkg/old.pkg/x", HOLD_INTO));
+    CHECK(!path_hold_taken("/data/pkg") && path_hold_taken("/data/pkg/old.pkg")); /* an upload into it goes on */
     path_let_go(a);
 
     /* an eject: nothing begins on that drive, and capitals do not count there */
@@ -131,11 +132,12 @@ static void rooms(void) {
     mkdir(at("t/in"), 0777);
     put("t/a", 1000);
     put("t/in/b", 234);
-    CHECK(room_of(at("t"), 60000, &n) == 0 && n == 1234);
-    CHECK(room_of(at("t/a"), 60000, &n) == 0 && n == 1000);
+    CHECK(room_of(at("t"), 60000, 0, &n) == 0 && n == 1234);
+    CHECK(room_of(at("t/a"), 60000, 0, &n) == 0 && n == 1000);
     CHECK(symlink("a", at("t/l")) == 0 && symlink("in", at("t/d")) == 0); /* as a copy takes them */
-    CHECK(room_of(at("t"), 60000, &n) == 0 && n == 2234);
-    CHECK(room_of(at("nothing"), 60000, &n) == 0 && n == 0);
+    CHECK(room_of(at("t"), 60000, 0, &n) == 0 && n == 2234);
+    CHECK(room_of(at("t"), 60000, 1, &n) == 0 && n == 1234); /* a snapshot takes none along */
+    CHECK(room_of(at("nothing"), 60000, 0, &n) == 0 && n == 0);
     CHECK(room_on(at("not/there/yet"), &total, &avail) == 0 && total > 0 && avail <= total);
 }
 

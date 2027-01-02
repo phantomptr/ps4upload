@@ -343,7 +343,7 @@ int backup_snapshot(const char *tag, const char *src, const backup_hooks_t *h, b
         rc = BACKUP_BUSY;
         goto unlock;
     }
-    if (room_of(src, BK_MEASURE_MS, &need) == 0 && room_on(tagdir, &total, &avail) == 0 && !room_fits(need, total, avail)) {
+    if (room_of(src, BK_MEASURE_MS, 1, &need) == 0 && room_on(tagdir, &total, &avail) == 0 && !room_fits(need, total, avail)) {
         rmdir(tagdir);
         rc = BACKUP_NO_SPACE;
         goto unlock;

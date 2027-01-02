@@ -1,6 +1,7 @@
 /* See pkg_serve.h. One thread owns the listener, starts a thread for each connection (at most
  * CONNS), and ends them all before it goes. */
 #include "pkg_serve.h"
+#include "power_tick.h"
 
 #include <arpa/inet.h>
 #include <errno.h>
@@ -49,6 +50,7 @@ typedef struct {
     int broken;  /* a part changed: nothing more is sent */
     pkg_parts_t *set;
     uint64_t last_ms;
+    uint64_t moved_ms; /* a piece of it was sent, or asked for */
 } session_t;
 
 /* The whole files given to the installer last. */
@@ -223,7 +225,7 @@ static int goes_on(uint32_t id) {
     pthread_mutex_lock(&g_mu);
     s = find_locked(id);
     ok = s && !s->broken;
-    if (ok) s->last_ms = mono_ms();
+    if (ok) s->last_ms = s->moved_ms = mono_ms();
     pthread_mutex_unlock(&g_mu);
     return ok;
 }
@@ -293,7 +295,7 @@ static int serve_one(conn_t *c, int fd, const char *req, uint8_t *buf) {
     pthread_mutex_lock(&g_mu);
     s = find_locked(id);
     if (s && !s->broken && (set = pkg_parts_dup(s->set)) != NULL) {
-        s->last_ms = mono_ms();
+        s->last_ms = s->moved_ms = mono_ms();
         c->session = id;
     }
     pthread_mutex_unlock(&g_mu);
@@ -583,7 +585,7 @@ uint32_t pkg_serve_start(pkg_parts_t *set, const char *name, char *url, size_t u
             s->task = -1;
             s->broken = 0;
             s->set = set;
-            s->last_ms = mono_ms();
+            s->last_ms = s->moved_ms = mono_ms();
             LOG("%08x: %u parts, %llu bytes", (unsigned)id, pkg_parts_count(set), (unsigned long long)pkg_parts_total(set));
             set = NULL;
         }
@@ -701,6 +703,14 @@ int pkg_serve_open(void) {
     n = open_locked();
     pthread_mutex_unlock(&g_mu);
     return n;
+}
+
+int pkg_serve_moving(void) {
+    int i, yes = 0;
+    pthread_mutex_lock(&g_mu);
+    for (i = 0; i < PKG_SERVE_MAX; i++) yes |= g_s[i].id && mono_ms() - g_s[i].moved_ms < TICK_STUCK_S * 1000u;
+    pthread_mutex_unlock(&g_mu);
+    return yes;
 }
 
 int pkg_serve_shutdown(int wait_ms) {

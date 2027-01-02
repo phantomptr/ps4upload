@@ -24,8 +24,9 @@ int path_hold(const char *path, int mode);
 int path_hold_quiet(const char *path, int mode);
 void path_let_go(int id); /* 0 and HOLD_NONE: nothing */
 
-/* 1 when `path` is in something being deleted, moved or ejected here (or the other way round). Asks
- * no transfers, so it may be called from within them. */
+/* 1 when `path` is, or is in, something being deleted, moved or ejected here. Something in it may be: a
+ * folder takes new files while an old one in it goes. Asks no transfers, so it may be called from within
+ * them. */
 int path_hold_taken(const char *path);
 
 /* `each` tells `use` about every path running transfers use, with its mode. Called with no lock held. */

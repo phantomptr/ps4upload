@@ -47,7 +47,8 @@ int room_on(const char *path, uint64_t *total, uint64_t *avail) {
 typedef struct {
     char path[PATH_MAX];
     uint64_t bytes, until;
-    int late;
+    int late, own;
+    dev_t dev;
 } sum_t;
 
 static uint64_t now_ms(void) {
@@ -68,6 +69,10 @@ static void sum(sum_t *s, size_t n, int depth) {
         k = snprintf(s->path + n, sizeof s->path - n, "/%s", e->d_name);
         if (k > 0 && (size_t)k < sizeof s->path - n && lstat(s->path, &st) == 0) {
             link = S_ISLNK(st.st_mode);
+            if (s->own && (link || st.st_dev != s->dev)) {
+                s->path[n] = 0;
+                continue;
+            }
             if (S_ISDIR(st.st_mode)) sum(s, n + (size_t)k, depth + 1);
             else if ((!link || stat(s->path, &st) == 0) && S_ISREG(st.st_mode)) s->bytes += (uint64_t)st.st_size;
         }
@@ -77,7 +82,7 @@ static void sum(sum_t *s, size_t n, int depth) {
     closedir(d);
 }
 
-int room_of(const char *path, unsigned ms, uint64_t *bytes) {
+int room_of(const char *path, unsigned ms, int own, uint64_t *bytes) {
     struct stat st;
     sum_t *s;
     int rc;
@@ -90,6 +95,8 @@ int room_of(const char *path, unsigned ms, uint64_t *bytes) {
     if (strlen(path) >= sizeof s->path || !(s = calloc(1, sizeof *s))) return -1;
     strcpy(s->path, path);
     s->until = now_ms() + ms;
+    s->own = own;
+    s->dev = st.st_dev;
     sum(s, strlen(path), 0);
     *bytes = s->bytes;
     rc = s->late ? -1 : 0;

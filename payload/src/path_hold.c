@@ -146,7 +146,8 @@ int path_hold_taken(const char *path) {
     if (!p) return 0;
     pthread_mutex_lock(&g_mu);
     for (i = 0; i < HOLDS_MAX && !yes; i++)
-        yes = g_h[i].id && g_h[i].mode == HOLD_TAKE && !g_h[i].quiet && touch(p, g_h[i].path);
+        yes = g_h[i].id && g_h[i].mode == HOLD_TAKE && !g_h[i].quiet && strlen(g_h[i].path) <= strlen(p) &&
+              touch(p, g_h[i].path);
     pthread_mutex_unlock(&g_mu);
     free(p);
     return yes;

@@ -69,6 +69,11 @@ fn job_failed(cause: &str) -> Response {
             "no_room",
             "the PS4's drive is full",
         ),
+        c if c.starts_with("backup_in_use") => (
+            StatusCode::CONFLICT,
+            "busy",
+            "something on the PS4 deletes, moves or ejects it right now: try again in a moment",
+        ),
         "backup_path_not_allowed" => (
             StatusCode::FORBIDDEN,
             "not_allowed",

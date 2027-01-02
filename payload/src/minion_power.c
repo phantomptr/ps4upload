@@ -273,8 +273,7 @@ static void remove_tree(del_t *d, const char *path, const struct stat *st, int d
         else remove_tree(d, p, &cst, depth + 1);
     }
     closedir(dir);
-    if (err) del_fail(d, path, err);
-    else if (rmdir(path) != 0) del_fail(d, path, errno);
+    if (rmdir(path) != 0) del_fail(d, path, err ? err : errno);
 }
 
 static int delete_held(const mc_item_t *it, uint64_t *freed, char *why, size_t cap) {

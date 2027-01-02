@@ -13,8 +13,9 @@ uint64_t room_reserve(uint64_t total);
 int room_fits(uint64_t need, uint64_t total, uint64_t avail);
 /* The drive `path` is on, or will be (its nearest folder that is there): 0, or -1 when it does not say. */
 int room_on(const char *path, uint64_t *total, uint64_t *avail);
-/* The bytes of the files in `path` (or of the file it is), links to files included as a copy takes them.
+/* The bytes of the files in `path` (or of the file it is), links to files included as a copy takes them;
+ * with `own` only what is in it itself: no links, and no other drive mounted inside.
  * -1 when that took longer than `ms`. What can't be read counts as nothing: the copy will say it. */
-int room_of(const char *path, unsigned ms, uint64_t *bytes);
+int room_of(const char *path, unsigned ms, int own, uint64_t *bytes);
 
 #endif
