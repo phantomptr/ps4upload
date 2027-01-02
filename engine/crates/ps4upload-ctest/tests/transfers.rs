@@ -633,6 +633,80 @@ async fn copy_and_move_on_the_ps4() {
     );
 }
 
+/// A copy that runs keeps what it reads and the place it writes to: a delete and a rename of either,
+/// or of the folder both are in, say busy. Once it is over they go through.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_deleted_or_renamed_under_a_copy() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let d = h.dir("held");
+    std::fs::create_dir_all(format!("{d}/in/src")).unwrap();
+    // (Empty on this computer's disk, as long as it is only read.)
+    let big = std::fs::File::create(format!("{d}/in/src/big.bin")).unwrap();
+    big.set_len(1 << 30).unwrap();
+    let (src, dest) = (format!("{d}/in/src"), format!("{d}/in/copy"));
+    let copy = c
+        .job_copy(CONSOLE, &src, &dest, false, false)
+        .await
+        .expect("job.copy");
+    for _ in 0..500 {
+        if std::path::Path::new(&dest).exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(1)).await;
+    }
+    for p in [&src, &dest, &format!("{d}/in"), &format!("{src}/big.bin")] {
+        let e = c.fs_rename(CONSOLE, p, &format!("{d}/away")).await;
+        assert!(
+            matches!(&e, Err(ava1::Ava1Error::Refused { code, .. }) if *code == ava1::gen::ERR_BUSY),
+            "{p}: {e:?}"
+        );
+        let args = json!({ "path": p }).to_string();
+        let job = c
+            .job_run(CONSOLE, gen::JOB_OP_DELETE, args.as_bytes())
+            .await
+            .unwrap();
+        let st = wait_job(&c, job, 20).await;
+        assert_eq!(st.code, Some(ava1::gen::ERR_BUSY), "{p}: {st:?}");
+    }
+    assert_eq!(c.job_status(CONSOLE, copy).await.unwrap().state, Some(0));
+    c.job_cancel(CONSOLE, copy).await.unwrap();
+    let args = json!({ "path": format!("{d}/in") }).to_string();
+    for _ in 0..100 {
+        let job = c
+            .job_run(CONSOLE, gen::JOB_OP_DELETE, args.as_bytes())
+            .await
+            .unwrap();
+        if wait_job(&c, job, 20).await.state == Some(1) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert!(!std::path::Path::new(&format!("{d}/in")).exists());
+}
+
+/// A copy that does not fit is refused before it writes anything.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_without_room_is_refused_at_once() {
+    let h = helper(Trust::Launcher);
+    let c = h.client();
+    let d = h.dir("room");
+    std::fs::create_dir_all(format!("{d}/src")).unwrap();
+    let big = std::fs::File::create(format!("{d}/src/big.bin")).unwrap();
+    big.set_len(8 << 40).unwrap(); // 8 TiB, none of it on the disk
+    for mv in [false, true] {
+        let e = c
+            .job_copy(CONSOLE, &format!("{d}/src"), &format!("{d}/to"), mv, false)
+            .await;
+        assert!(
+            matches!(&e, Err(ava1::Ava1Error::Refused { code, .. }) if *code == ava1::gen::ERR_NO_SPACE),
+            "{e:?}"
+        );
+    }
+    assert!(!std::path::Path::new(&format!("{d}/to")).exists());
+    assert!(std::path::Path::new(&format!("{d}/src/big.bin")).exists());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn job_list_shows_this_engines_jobs_and_cancel_stops_one() {
     let h = helper(Trust::Launcher);
