@@ -33,6 +33,7 @@ use axum::Json;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::awake::Moment;
 use crate::{api_err, ava1_err, missing_addr, need_addr, no_client, AppState};
 
 pub const ROOT: &str = "/data/nexHEN";
@@ -276,8 +277,9 @@ fn status_of(e: &Entry, stuck: bool) -> serde_json::Value {
 }
 
 /// Whether the entry has not changed for [`STALL`] (each look is remembered).
-fn is_stuck(addr: &str, e: &Entry, now: std::time::Instant) -> bool {
-    type Marks = std::collections::HashMap<(String, i64), (String, std::time::Instant)>;
+/// The time this computer slept is not counted: the package may come from here.
+fn is_stuck(addr: &str, e: &Entry, now: Moment) -> bool {
+    type Marks = std::collections::HashMap<(String, i64), (String, Moment)>;
     static MARKS: std::sync::OnceLock<std::sync::Mutex<Marks>> = std::sync::OnceLock::new();
     let mut m = MARKS
         .get_or_init(Default::default)
@@ -290,7 +292,7 @@ fn is_stuck(addr: &str, e: &Entry, now: std::time::Instant) -> bool {
     if slot.0 != mark {
         *slot = (mark, now);
     }
-    now.saturating_duration_since(slot.1) >= STALL
+    now.since(slot.1) >= STALL
 }
 
 /// How an install nexHEN's installer has stands; 404 `not_found` when it does not list it.
@@ -303,7 +305,7 @@ pub async fn install_status(addr: &str, task: i64) -> Result<serde_json::Value, 
         )));
     };
     match q.iter().find(|e| e.id == task - TASK_BASE) {
-        Some(e) => Ok(status_of(e, is_stuck(addr, e, std::time::Instant::now()))),
+        Some(e) => Ok(status_of(e, is_stuck(addr, e, Moment::now()))),
         None => Err(Box::new(api_err(
             StatusCode::NOT_FOUND,
             "not_found",
@@ -648,16 +650,19 @@ mod tests {
 
     #[test]
     fn an_entry_is_stuck_after_ten_minutes_without_a_change() {
-        let t = std::time::Instant::now();
-        let e = entry(1, "x", "installing", 10.0);
-        assert!(!is_stuck("stuck.test", &e, t));
-        assert!(!is_stuck("stuck.test", &e, t + STALL / 2));
-        assert!(is_stuck("stuck.test", &e, t + STALL));
-        assert!(!is_stuck(
-            "stuck.test",
-            &entry(1, "x", "installing", 10.1),
-            t + STALL
-        ));
+        let stuck = |pct| {
+            let e = entry(1, "x", "installing", pct);
+            is_stuck("stuck.test", &e, Moment::now())
+        };
+        assert!(!stuck(10.0));
+        // The computer slept for an hour, then the PS4 had nine minutes to go on.
+        crate::awake::sleep(STALL * 6);
+        assert!(!stuck(10.0));
+        crate::awake::pass(STALL - Duration::from_secs(60));
+        assert!(!stuck(10.0));
+        crate::awake::pass(Duration::from_secs(60));
+        assert!(stuck(10.0));
+        assert!(!stuck(10.1));
     }
 
     /// nexHEN's installer, as much as an install needs: queues what it is handed, done at the

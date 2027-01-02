@@ -25,6 +25,11 @@ What's new in PS4Upload, written for humans.
 - **A long upload or install that just ended no longer vanishes from the list.** After hundreds of shorter ones it could
   go at once, and the queue said it was interrupted.
 
+### Installs
+
+- **Windows: an install goes on after the computer slept.** The time asleep counted as the PS4's silence, so after hours
+  the package was no longer offered to it, and the install was given up. Not tested on a PS4 yet.
+
 ### Automations
 
 - **Rest mode waits for an install that another computer has just started.** For its first seconds, an automation or Home

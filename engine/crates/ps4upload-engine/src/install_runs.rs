@@ -853,7 +853,8 @@ pub fn follow(st: AppState, run: RunHandle) {
             .as_deref()
             .and_then(|t| t.parse().ok())
             .unwrap_or(-1);
-        let started = tokio::time::Instant::now();
+        // (Time this computer slept does not count: the PS4 went on, or waited for it.)
+        let started = crate::awake::Moment::now();
         let mut wait = Duration::from_millis(200);
         let mut failures = 0u32;
         let mut watched_fetch = snap.url.as_deref().and_then(token_of).is_none();
@@ -947,7 +948,7 @@ pub fn follow(st: AppState, run: RunHandle) {
         };
         let dir = installed_dir(snap.kind.as_deref(), snap.patch, &tid);
         let mut unsure = st.client.is_none();
-        let looked = tokio::time::Instant::now();
+        let looked = crate::awake::Moment::now();
         // The PS4 says the download ended a moment before it has put the game in place (over a
         // second for a 37 MB app): looked for again until it is there.
         loop {

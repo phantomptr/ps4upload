@@ -23,6 +23,7 @@ use axum::http::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::awake::Moment;
 use crate::games::Game;
 use crate::library::{cmp_version, status_on_ps4, Package};
 use crate::AppState;
@@ -1157,7 +1158,7 @@ impl World for Live<'_> {
         if !auto.spawn_pass(self.st.clone(), self.addr.to_string()) {
             return Saves::Later;
         }
-        let began = Instant::now();
+        let began = Moment::now();
         while auto.running_for(self.addr) {
             if began.elapsed() > ONE_WAIT {
                 return Saves::Done(bad("too_long", ""));
@@ -1192,7 +1193,7 @@ impl World for Live<'_> {
         let Some(id) = last["id"].as_str().map(String::from) else {
             return no(No::new("internal", "the scan has no id"));
         };
-        let began = Instant::now();
+        let began = Moment::now();
         while last["state"] == "running" {
             if began.elapsed() > ONE_WAIT {
                 return bad("too_long", "");
@@ -1225,7 +1226,8 @@ impl World for Live<'_> {
     }
 
     fn now(&self) -> Instant {
-        Instant::now()
+        // A limit is not over because this computer slept.
+        Moment::now().instant()
     }
 }
 
