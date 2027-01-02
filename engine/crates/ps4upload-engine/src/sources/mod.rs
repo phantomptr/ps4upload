@@ -535,7 +535,7 @@ impl RemoteFs for MemFs {
         self.dated.1.fetch_add(1, Ordering::SeqCst);
         match self.dated.0.load(Ordering::SeqCst) {
             0 => Err(RemoteError::Unsupported("no dates".into())),
-            t => Ok(Some(t).filter(|_| !path.ends_with("/none.bin"))),
+            t => Ok((!path.ends_with("/none.bin")).then_some(t)),
         }
     }
 
