@@ -51,8 +51,6 @@ pub struct Probe {
     pub ranges: bool,
     /// When the file was last changed (Unix seconds; 0: the server does not say).
     pub modified: u64,
-    /// The server's own mark for the file as it is now (`ETag`), or "".
-    pub etag: String,
     /// The file's name as the server gives it (`Content-Disposition`), or "".
     pub said_name: String,
     /// The last part of the address that answered, after every redirect.
@@ -123,11 +121,6 @@ fn last_modified(headers: &ureq::http::HeaderMap) -> u64 {
         .and_then(|v| crate::sources::webdav_fs::parse_http_date(v.trim()))
         .and_then(|t| u64::try_from(t).ok())
         .unwrap_or(0)
-}
-
-fn etag(headers: &ureq::http::HeaderMap) -> String {
-    let tag = headers.get("etag").and_then(|v| v.to_str().ok());
-    tag.unwrap_or_default().trim().to_string()
 }
 
 /// Whether links are kept away from this computer itself and its link-local neighbours: only when
@@ -451,7 +444,6 @@ fn look(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), RemoteErr
                         size,
                         ranges,
                         modified: last_modified(r.headers()),
-                        etag: etag(r.headers()),
                         said_name,
                         answered_name,
                         page,
@@ -509,7 +501,6 @@ fn one_byte(a: &ureq::Agent, url: &str) -> Result<(Probe, Option<String>), Remot
             size: total,
             ranges: true,
             modified: last_modified(r.headers()),
-            etag: etag(r.headers()),
             said_name,
             answered_name,
             page,
@@ -1462,21 +1453,16 @@ const SAMPLE: u64 = 64 << 10;
 /// The time the link's file is sent with. The PS4 goes on with an upload when the file's name, size
 /// and time are still the same, so a server that gives no time would have another file of that size
 /// joined to the first part of the old one. There the time says which file it is: some second of
-/// 1970 (no file's real one), made of the server's ETag, or without one of its bytes at a few
-/// places.
+/// 1970 (no file's real one), made of its bytes at a few places. (Not of an ETag: servers behind one
+/// name may each give their own, and every pause would start the upload over.)
 fn time_of(probe: &Probe, fetch: &Arc<Fetch>) -> Result<u64, RemoteError> {
     const YEAR_S: u64 = 365 * 24 * 3600;
     if probe.modified != 0 {
         return Ok(probe.modified);
     }
     let mut of = blake3::Hasher::new();
-    // A weak tag does not promise the same bytes.
-    if probe.etag.is_empty() || probe.etag.starts_with("W/") {
-        for from in sample_places(probe.size, SAMPLE) {
-            of.update(&Fetch::read(fetch, from, SAMPLE.min(probe.size - from))?);
-        }
-    } else {
-        of.update(probe.etag.as_bytes());
+    for from in sample_places(probe.size, SAMPLE) {
+        of.update(&Fetch::read(fetch, from, SAMPLE.min(probe.size - from))?);
     }
     let mut n = [0u8; 8];
     n.copy_from_slice(&of.finalize().as_bytes()[..8]);
@@ -1887,7 +1873,6 @@ mod tests {
                 size: 500_000,
                 ranges: false,
                 modified: 0,
-                etag: String::new(),
                 said_name: String::new(),
                 answered_name: p.answered_name.clone(),
                 page: false,
@@ -2010,6 +1995,7 @@ mod tests {
             (Some("W/\"one\""), Some("W/\"one\""), true),
             (None, None, false),
             (Some("\"one\""), Some("\"one\""), false),
+            (Some("\"one\""), Some("\"of another server\""), false),
         ]
         .into_iter()
         .enumerate()
@@ -2066,9 +2052,7 @@ mod tests {
             }
             cancel.store(true, Ordering::Relaxed);
             assert_eq!(first.await.unwrap().unwrap_err().reason, "cancelled");
-            if changed {
-                *file.lock().unwrap() = (new.clone(), then);
-            }
+            *file.lock().unwrap() = (if changed { &new } else { &old }.clone(), then);
             let up = run(256 << 20, Arc::default(), Arc::default()).await;
             let up = up.unwrap();
             let got = std::fs::read(node.local_path("/data/g.pkg")).unwrap();

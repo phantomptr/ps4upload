@@ -426,7 +426,7 @@ pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Resul
     let mut file = std::fs::File::create(&tmp)?;
     std::io::Write::write_all(&mut file, &bytes)?;
     // On the disk before it takes the name: after a power cut the file would be empty otherwise.
-    file.sync_all()?;
+    crate::save_files::flush_to_drive(&file)?;
     drop(file);
     std::fs::rename(&tmp, path).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);

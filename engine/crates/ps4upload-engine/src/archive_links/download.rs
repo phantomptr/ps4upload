@@ -298,7 +298,7 @@ impl Download {
         };
         fetch.stop();
         ended?;
-        out.sync_all().map_err(disk)?;
+        ps4upload_fpkg::durable::sync_all(&out).map_err(disk)?;
         drop(out);
         std::fs::rename(&part, &to).map_err(|e| Failure::disk(&to, &e))
     }

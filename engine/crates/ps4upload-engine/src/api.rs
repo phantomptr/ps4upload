@@ -111,7 +111,7 @@ pub async fn fs_stat(State(st): State<AppState>, Query(q): Query<PathQuery>) -> 
             "name": path.rsplit('/').find(|n| !n.is_empty()).unwrap_or("/"),
             "kind": kind_name(s.kind),
             "size": s.size,
-            "mtime": s.mtime,
+            "mtime": crate::real_time(Some(s.mtime)).unwrap_or(0),
             "mode": s.mode,
         }))
         .into_response(),

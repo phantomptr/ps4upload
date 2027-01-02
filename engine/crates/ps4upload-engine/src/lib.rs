@@ -2088,6 +2088,12 @@ pub(crate) fn status_json(s: &gen::NodeStatus) -> serde_json::Value {
     v
 }
 
+/// A file's time as it is shown: none for one before 1980. A PS4 has none of those, and what came from
+/// a link that gives no date carries a made-up one of 1970 (link.rs, `time_of`).
+pub(crate) fn real_time(mtime: Option<u64>) -> Option<u64> {
+    mtime.filter(|t| *t >= 315_532_800)
+}
+
 /// What the helper says runs there now (`{"uploads","install","extract","saves","queue"}`, 0: no;
 /// `queue`: packages Minion still installs, which outlive the helper but not a PS4 at rest); None
 /// for a helper that does not say.
@@ -2157,7 +2163,7 @@ async fn fs_list(State(st): State<AppState>, Query(q): Query<ListQuery>) -> Resp
                         "name": e.name,
                         "kind": kind_name(e.kind),
                         "size": e.size,
-                        "mtime": e.mtime,
+                        "mtime": real_time(e.mtime),
                         "mode": e.mode,
                     })
                 })

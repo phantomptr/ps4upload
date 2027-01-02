@@ -66,7 +66,7 @@ fn save_to(path: &Path, config: &Value) -> std::io::Result<()> {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(&serde_json::to_vec_pretty(config)?)?;
         // On the disk before the rename: a crash leaves the old file or the new one.
-        f.sync_all()?;
+        crate::save_files::flush_to_drive(&f)?;
         drop(f);
         std::fs::rename(&tmp, path)
     })();

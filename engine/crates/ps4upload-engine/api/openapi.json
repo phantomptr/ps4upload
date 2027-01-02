@@ -26232,7 +26232,10 @@
                       "type": "string"
                     },
                     "mode": {},
-                    "mtime": {},
+                    "mtime": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "name": {},
                     "size": {}
                   },

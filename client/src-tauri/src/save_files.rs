@@ -48,7 +48,7 @@ pub async fn sync_file(path: String) -> Result<(), String> {
 
 /// `File::sync_all`; a network share or a drive that knows no such thing is no failure (a Mac asks
 /// for more than a share can do, and gets the plain one there).
-fn flush_to_drive(f: &std::fs::File) -> std::io::Result<()> {
+pub(crate) fn flush_to_drive(f: &std::fs::File) -> std::io::Result<()> {
     let known = |e: &std::io::Error| {
         #[cfg(unix)]
         let odd = matches!(

@@ -200,9 +200,9 @@ pub trait RemoteFs: Send + Sync {
     fn forget_unread(&self, _path: &str) {}
     async fn stat(&self, path: &str) -> Result<Entry, RemoteError>;
     /// When the file was last changed (Unix seconds), asked by itself: for a listing that did not
-    /// say. None when the server can't tell.
-    async fn modified(&self, _path: &str) -> Option<i64> {
-        None
+    /// say. None when it has none; `Unsupported` from a server that never tells.
+    async fn modified(&self, _path: &str) -> Result<Option<i64>, RemoteError> {
+        Ok(None)
     }
     async fn open(&self, path: &str) -> Result<Arc<dyn RemoteFile>, RemoteError>;
     /// [`Self::open`] for a file a listing just gave `size` bytes to, without a question of its
@@ -395,7 +395,8 @@ pub(crate) struct MemFs {
     fail_lists: AtomicUsize,
     fail_writes: AtomicUsize,
     lose_renames: AtomicUsize,
-    /// What [`RemoteFs::modified`] answers, and how often it was asked. 0: it can't tell.
+    /// What [`RemoteFs::modified`] answers, and how often it was asked. 0: it never tells; and
+    /// never for a file called `none.bin`.
     pub dated: Arc<(std::sync::atomic::AtomicI64, AtomicUsize)>,
 }
 
@@ -530,9 +531,12 @@ impl RemoteFile for MemFile {
 #[cfg(test)]
 #[async_trait::async_trait]
 impl RemoteFs for MemFs {
-    async fn modified(&self, _path: &str) -> Option<i64> {
+    async fn modified(&self, path: &str) -> Result<Option<i64>, RemoteError> {
         self.dated.1.fetch_add(1, Ordering::SeqCst);
-        Some(self.dated.0.load(Ordering::SeqCst)).filter(|t| *t != 0)
+        match self.dated.0.load(Ordering::SeqCst) {
+            0 => Err(RemoteError::Unsupported("no dates".into())),
+            t => Ok(Some(t).filter(|_| !path.ends_with("/none.bin"))),
+        }
     }
 
     fn login_dir(&self) -> Option<String> {

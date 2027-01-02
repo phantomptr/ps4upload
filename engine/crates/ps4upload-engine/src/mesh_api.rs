@@ -531,7 +531,8 @@ pub(crate) async fn others_on(st: &AppState, addr: &str) -> Result<Vec<Value>, S
     match text(c, addr, gen::METHOD_MESH_STATE, &all, OTHERS_WAIT).await {
         Ok(Some(v)) => {
             let mut busy = busy_in(&v);
-            busy.extend(installer_in(&v));
+            let holds = installer_in(&v);
+            busy.extend(holds.filter(|h| !busy.iter().any(|b| b["id"] == h["id"])));
             Ok(busy)
         }
         Ok(None) => Err("this helper does not say which devices use the PS4".into()),

@@ -229,7 +229,7 @@ impl EntrySink for Writer<'_> {
         }
         // On the disk before the list says it is unpacked: a power cut must not leave a short package.
         out.flush()
-            .and_then(|()| out.get_ref().sync_all())
+            .and_then(|()| ps4upload_fpkg::durable::sync_all(out.get_ref()))
             .map_err(|e| self.failed(&to, e))?;
         self.whole += 1;
         Ok(())

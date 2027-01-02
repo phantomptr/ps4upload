@@ -1525,20 +1525,29 @@ impl RemoteFs for FtpFs {
         }
     }
 
-    async fn modified(&self, path: &str) -> Option<i64> {
+    async fn modified(&self, path: &str) -> Result<Option<i64>, RemoteError> {
         let full = under(&self.home, path);
-        let mut s = self.control("a file date").await.ok()?;
+        let mut s = self.control("a file date").await?;
         match tokio::time::timeout(STEP, s.mdtm(full.as_str())).await {
-            Ok(at) => {
-                let at = jiff::tz::TimeZone::UTC.to_timestamp(at.ok()?).ok()?;
-                Some(at.as_second()).filter(|t| *t > 0)
+            Ok(Ok(at)) => {
+                let at = jiff::tz::TimeZone::UTC.to_timestamp(at);
+                Ok(at.ok().map(|t| t.as_second()).filter(|t| *t > 0))
             }
+            // The command itself, not this file.
+            Ok(Err(FtpError::UnexpectedResponse(r)))
+                if matches!(r.status.code(), 500 | 502 | 504) =>
+            {
+                Err(RemoteError::Unsupported("the server gives no dates".into()))
+            }
+            Ok(Err(FtpError::ConnectionError(e))) => Err(RemoteError::Io(e.to_string())),
+            Ok(Err(_)) => Ok(None),
             Err(_) => {
                 // Its answer may still come, and would be taken for the next command's.
-                if let Ok(new) = self.sign_in_again().await {
-                    *s = new;
-                }
-                None
+                *s = self.sign_in_again().await?;
+                Err(RemoteError::Io(format!(
+                    "{}: no answer about the date of a file",
+                    self.host
+                )))
             }
         }
     }
@@ -2180,9 +2189,9 @@ mod tests {
         };
         let fs = FtpFs::connect(&conn, &secret, false).await.unwrap();
         let name = fs.list("/", None).await.unwrap().entries[0].name.clone();
-        let asked = fs.modified(&format!("/{name}")).await;
+        let asked = fs.modified(&format!("/{name}")).await.unwrap();
         assert_eq!(asked, Some(1_794_111_060)); // 2026-11-08 04:11:00 UTC
-        assert_eq!(fs.modified("/other.bin").await, None);
+        assert_eq!(fs.modified("/other.bin").await.unwrap(), None);
     }
 
     #[tokio::test]

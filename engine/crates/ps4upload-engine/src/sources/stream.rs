@@ -112,18 +112,29 @@ impl Server {
 
     /// The dates a listing of `dir` left out, asked for one by one: an upload that goes on later
     /// knows by its date that a file is still the same, and would join two of one size otherwise.
-    /// Only for files that are sent in pieces. A server that can't tell one is not asked again.
-    async fn dates(fs: &dyn super::RemoteFs, dir: &str, entries: &mut [Entry]) {
+    /// Only for files that are sent in pieces. A server that never tells is not asked again.
+    async fn dates(
+        fs: &dyn super::RemoteFs,
+        dir: &str,
+        entries: &mut [Entry],
+        cancel: &AtomicBool,
+    ) -> Result<(), RemoteError> {
         for e in entries {
             if e.is_dir || e.mtime.is_some() || e.size <= SMALL_FILE {
                 continue;
             }
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
             let at = format!("{}/{}", dir.trim_end_matches('/'), e.name);
             match fs.modified(&at).await {
-                Some(t) => e.mtime = Some(t),
-                None => return,
+                Ok(t) => e.mtime = t,
+                Err(RemoteError::Unsupported(_)) => break,
+                // As if the list itself had broken off: without its date the file would start over.
+                Err(e) => return Err(e),
             }
         }
+        Ok(())
     }
 
     fn meta(e: &Entry) -> SourceMeta {
@@ -201,7 +212,7 @@ impl Source for Shared {
             .unwrap_or_else(|e| e.into_inner())
             .enter(rel)
             .map_err(|e| s.note(SERVER, e.to_string()))?;
-        let (at, epoch) = (s.full(rel), s.now());
+        let (at, epoch, cancel) = (s.full(rel), s.now(), &*s.cancel);
         let mut out: Vec<(String, SourceMeta)> = Vec::new();
         let mut cursor = None;
         loop {
@@ -216,7 +227,7 @@ impl Source for Shared {
                         async move {
                             let mut page = fs.list(&at, cursor).await?;
                             super::listed_whole(&*fs, &at, false)?;
-                            Server::dates(&*fs, &at, &mut page.entries).await;
+                            Server::dates(&*fs, &at, &mut page.entries, cancel).await?;
                             Ok(page)
                         }
                     })
@@ -244,7 +255,7 @@ impl Source for Shared {
 
     fn stat(&self, rel: &str) -> io::Result<SourceMeta> {
         let s = &self.0;
-        let at = s.full(rel);
+        let (at, cancel) = (s.full(rel), &*s.cancel);
         let e = s.block(s.now(), async {
             s.remote
                 .pool
@@ -256,7 +267,7 @@ impl Source for Shared {
                             .trim_end_matches('/')
                             .rsplit_once('/')
                             .map_or("", |d| d.0);
-                        Server::dates(&*fs, dir, std::slice::from_mut(&mut e)).await;
+                        Server::dates(&*fs, dir, std::slice::from_mut(&mut e), cancel).await?;
                         Ok(e)
                     }
                 })
@@ -430,8 +441,13 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn a_date_the_list_leaves_out_is_asked_for() {
         let big = vec![7u8; SMALL_FILE as usize + 1];
-        for (date, asks) in [(1_700_000_000i64, 3), (0, 2)] {
-            let mem = MemFs::new(&[("/g/a.bin", &big), ("/g/b.bin", &big), ("/g/small", b"x")]);
+        for (date, asks) in [(1_700_000_000i64, 4), (0, 2)] {
+            let mem = MemFs::new(&[
+                ("/g/a.bin", &big),
+                ("/g/none.bin", &big),
+                ("/g/z.bin", &big),
+                ("/g/small", b"x"),
+            ]);
             let dated = mem.dated.clone();
             dated.0.store(date, Ordering::SeqCst);
             let remote = pool::testing::remote_with(mem, None);
@@ -445,7 +461,8 @@ mod tests {
                     .await
                     .unwrap();
             for (name, m) in all.unwrap() {
-                let want = if name == "small" { 0 } else { date as u64 };
+                let none = ["small", "none.bin"].contains(&name.as_str());
+                let want = if none { 0 } else { date as u64 };
                 assert_eq!(m.mtime, want, "{name}");
             }
             assert_eq!(one.unwrap().mtime, date as u64);

@@ -583,7 +583,7 @@ pub(crate) mod testing {
         ) -> Result<crate::sources::Page, RemoteError> {
             self.0.list(p, c).await
         }
-        async fn modified(&self, p: &str) -> Option<i64> {
+        async fn modified(&self, p: &str) -> Result<Option<i64>, RemoteError> {
             self.0.modified(p).await
         }
         async fn stat(&self, p: &str) -> Result<crate::sources::Entry, RemoteError> {

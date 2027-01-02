@@ -317,7 +317,7 @@ impl Search {
                     "name": h.name,
                     "kind": h.kind,
                     "size": h.size,
-                    "mtime": h.mtime,
+                    "mtime": crate::real_time(Some(h.mtime)).unwrap_or(0),
                 })
             })
             .collect();
